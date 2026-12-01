@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261201-agenda-acoes">
+  <link rel="stylesheet" href="/styles.css?v=20261201-agenda-busca">
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
 </head>
 <body data-product="panel">
@@ -207,7 +207,13 @@
           <div class="professional-filter-head"><strong>Profissional</strong></div>
           <div id="agenda-professional-filter" class="agenda-professional-filter" role="group" aria-label="Filtrar agenda por profissional"></div>
         </div>
-        <div class="agenda-calendar panel"><div id="agenda-week" class="agenda-week"></div><div id="agenda-mobile-list" class="agenda-mobile-list"></div></div>
+        <div class="agenda-search-tools">
+          <label>Buscar na semana<input id="agenda-search" type="search" placeholder="Nome do cliente ou serviço" autocomplete="off" maxlength="120"></label>
+          <label>Situação<select id="agenda-status"><option value="">Todas</option><option value="agendado">Agendados</option><option value="confirmado">Confirmados</option><option value="em_andamento">Em andamento</option><option value="concluido">Concluídos</option><option value="cancelado">Cancelados</option><option value="nao_compareceu">Não compareceram</option></select></label>
+          <button id="agenda-clear-search" type="button" class="button button-outline" hidden>Limpar filtros</button>
+          <p id="agenda-results" role="status"></p>
+        </div>
+        <div id="agenda-calendar" class="agenda-calendar panel"><div id="agenda-week" class="agenda-week"></div><div id="agenda-mobile-list" class="agenda-mobile-list"></div></div>
         <div id="appointments" class="hidden"></div>
       </section>
 
@@ -416,6 +422,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261201-agenda-acoes"></script>
+  <script src="/app.js?v=20261201-agenda-busca"></script>
 </body>
 </html>

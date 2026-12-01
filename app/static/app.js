@@ -23,7 +23,7 @@ let customerClients = [];
 let financeExpenses = [];
 let sessionContext = null;
 let toastTimer;
-let agendaWeekAnchor = null;
+let agendaWeekRequest = 0;
 let agendaWeekDays = [];
 let agendaWeekAppointments = [];
 let appointmentCache = new Map();
@@ -278,17 +278,35 @@ function bindNavigation() {
   $('#menu-close').onclick = closeSidebar;
   $('#overlay').onclick = closeSidebar;
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeSidebar(); });
-  $('#agenda-date').onchange = () => { agendaWeekAnchor = startOfWeek(new Date($('#agenda-date').value + 'T12:00:00')); loadAppointments().catch((error) => toast(error.message)); };
+  const refreshWeek = () => loadAppointments().catch((error) => toast(error.message));
+  const moveWeek = (offset) => {
+    const date = $('#agenda-date');
+    date.value = isoDate(addDays(new Date((date.value || localDate()) + 'T12:00:00'), offset));
+    refreshWeek();
+  };
+  $('#agenda-date').onchange = refreshWeek;
+  $('#agenda-search').oninput = renderAgendaCalendar;
+  $('#agenda-status').onchange = renderAgendaCalendar;
+  $('#agenda-clear-search').onclick = () => {
+    $('#agenda-search').value = '';
+    $('#agenda-status').value = '';
+    renderAgendaCalendar();
+    $('#agenda-search').focus();
+  };
   $('#agenda-professional-filter').onclick = (event) => {
     const button = event.target.closest('[data-agenda-professional]');
     if (!button) return;
     $('#agenda-barber').value = button.dataset.agendaProfessional;
     localStorage.setItem('agendaProfessional', button.dataset.agendaProfessional);
+    $('#agenda-professional-filter').querySelectorAll('button[data-agenda-professional]').forEach((item) => {
+      item.classList.toggle('is-active', item === button);
+      item.setAttribute('aria-pressed', String(item === button));
+    });
     renderAgendaCalendar();
   };
-  $('#agenda-prev').onclick = () => { agendaWeekAnchor = addDays(agendaWeekAnchor || new Date($('#agenda-date').value + 'T12:00:00'), -7); $('#agenda-date').value = isoDate(agendaWeekAnchor); loadAppointments().catch((error) => toast(error.message)); };
-  $('#agenda-next').onclick = () => { agendaWeekAnchor = addDays(agendaWeekAnchor || new Date($('#agenda-date').value + 'T12:00:00'), 7); $('#agenda-date').value = isoDate(agendaWeekAnchor); loadAppointments().catch((error) => toast(error.message)); };
-  $('#agenda-today').onclick = () => { agendaWeekAnchor = new Date(); $('#agenda-date').value = localDate(); loadAppointments().catch((error) => toast(error.message)); };
+  $('#agenda-prev').onclick = () => moveWeek(-7);
+  $('#agenda-next').onclick = () => moveWeek(7);
+  $('#agenda-today').onclick = () => { $('#agenda-date').value = localDate(); refreshWeek(); };
   $('#account-logo-file').onchange = (event) => {
     const file = event.target.files?.[0];
     if (file) $('#account-logo-preview').src = URL.createObjectURL(file);
@@ -967,6 +985,7 @@ async function loadAppointmentsLegacy() {
 const isoDate = (date) => { const d = new Date(date); const offset = d.getTimezoneOffset() * 60000; return new Date(d.getTime() - offset).toISOString().slice(0, 10); };
 const addDays = (date, days) => { const next = new Date(date); next.setDate(next.getDate() + days); return next; };
 const startOfWeek = (date) => { const d = new Date(date); d.setHours(12, 0, 0, 0); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d; };
+const normalizeSearch = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function renderAgendaProfessionalFilter(appointments) {
   const active = barbers.filter((barber) => barber.ativo);
   const selected = $('#agenda-barber').value;
@@ -992,23 +1011,55 @@ function renderAgendaProfessionalFilter(appointments) {
   $('#agenda-professional-filter').innerHTML = all + professionals;
 }
 async function loadAppointments() {
-  const selected = new Date($('#agenda-date').value + 'T12:00:00'); agendaWeekAnchor = startOfWeek(selected);
-  agendaWeekDays = Array.from({ length: 7 }, (_, index) => addDays(agendaWeekAnchor, index));
-  agendaWeekAppointments = await api(`/agendamentos/semana?inicio=${isoDate(agendaWeekDays[0])}&fim=${isoDate(agendaWeekDays[6])}`);
-  rememberAppointments(agendaWeekAppointments);
-  renderAgendaCalendar();
+  const request = ++agendaWeekRequest;
+  const input = $('#agenda-date');
+  if (!input.value) input.value = localDate();
+  const weekStart = startOfWeek(new Date(input.value + 'T12:00:00'));
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const calendar = $('#agenda-calendar');
+  calendar.setAttribute('aria-busy', 'true');
+  $('#agenda-results').textContent = 'Carregando a semana…';
+  try {
+    const appointments = await api(`/agendamentos/semana?inicio=${isoDate(days[0])}&fim=${isoDate(days[6])}`);
+    if (request !== agendaWeekRequest) return;
+    agendaWeekDays = days;
+    agendaWeekAppointments = appointments;
+    rememberAppointments(appointments);
+    renderAgendaProfessionalFilter(appointments);
+    calendar.removeAttribute('aria-busy');
+    renderAgendaCalendar();
+  } catch (error) {
+    if (request !== agendaWeekRequest) return;
+    $('#agenda-results').textContent = 'Não foi possível atualizar a semana. Tente novamente.';
+    throw error;
+  } finally {
+    if (request === agendaWeekRequest) calendar.removeAttribute('aria-busy');
+  }
 }
 
 function renderAgendaCalendar() {
   const days = agendaWeekDays;
   if (!days.length) return;
   const barber = $('#agenda-barber').value;
-  renderAgendaProfessionalFilter(agendaWeekAppointments);
-  const appointments = barber
-    ? agendaWeekAppointments.filter((item) => Number(item.barbeiro_id) === Number(barber))
-    : agendaWeekAppointments;
+  const query = normalizeSearch($('#agenda-search').value.trim());
+  const statusFilter = $('#agenda-status').value;
+  const filtered = Boolean(query || statusFilter);
+  const appointments = agendaWeekAppointments.filter((item) => {
+    const status = item.status === 'realizado' ? 'concluido' : item.status || 'agendado';
+    return (!barber || Number(item.barbeiro_id) === Number(barber))
+      && (!statusFilter || status === statusFilter)
+      && (!query || normalizeSearch(`${item.cliente_nome || ''} ${item.servico || ''}`).includes(query));
+  });
+  $('#agenda-clear-search').hidden = !filtered;
+  if (!$('#agenda-calendar').hasAttribute('aria-busy')) {
+    $('#agenda-results').textContent = filtered
+      ? (appointments.length ? `${appointments.length} ${appointments.length === 1 ? 'resultado' : 'resultados'} na semana` : 'Nenhum atendimento encontrado. Altere ou limpe os filtros.')
+      : '';
+  }
   $('#agenda-range').textContent = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-  const today = localDate(); const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
+  const today = localDate();
+  const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
+  const emptyDay = filtered ? 'Sem resultados' : 'Sem agendamentos';
   const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small></div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item)}</div></article>`; };
   const addForDay = (day) => {
     const key = isoDate(day);
@@ -1016,8 +1067,9 @@ function renderAgendaCalendar() {
     const label = day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
     return `<button class="agenda-add-day" type="button" data-action="add-appointment" data-date="${key}" aria-label="Agendar para ${label}">+ Agendar</button>`;
   };
-  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${list.map(card).join('') || '<div class="agenda-empty">Sem agendamentos</div>'}${addForDay(day)}</div></div>`; }).join('');
-  $('#agenda-mobile-list').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${list.map(card).join('') || '<p class="agenda-empty">Sem agendamentos</p>'}${addForDay(day)}</section>`; }).join('');
+  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${list.map(card).join('') || `<div class="agenda-empty">${emptyDay}</div>`}${addForDay(day)}</div></div>`; }).join('');
+  const mobileDays = filtered ? days.filter((day) => byDay(day).length) : days;
+  $('#agenda-mobile-list').innerHTML = mobileDays.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${list.map(card).join('') || `<p class="agenda-empty">${emptyDay}</p>`}${addForDay(day)}</section>`; }).join('');
 }
 
 function renderClients(query = '') {
@@ -1215,13 +1267,12 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
 
   const search = $('#appointment-customer-search');
   const results = $('#appointment-customer-results');
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   let clients;
   const render = () => {
-    const query = normalize(search.value.trim());
+    const query = normalizeSearch(search.value.trim());
     if (query.length < 2) { results.textContent = ''; return; }
     if (!clients) { results.textContent = 'Buscando clientes…'; return; }
-    const match = clients.filter((client) => normalize(client.nome).includes(query)
+    const match = clients.filter((client) => normalizeSearch(client.nome).includes(query)
       || (/\d/.test(query) && customerPhone(client.telefone).includes(customerPhone(query))));
     results.innerHTML = match.slice(0, 5).map((client) =>
       `<button type="button" data-customer="${Number(client.id)}"><b>${escapeHTML(client.nome)}</b><small>${escapeHTML(client.telefone || '')}</small></button>`
@@ -1269,11 +1320,13 @@ function openAppointment(id = null, preset = {}) {
         data.cliente_email = data.cliente_email.trim() || null;
       }
       await api('/agendamentos/' + appointment.id, { method: 'PUT', body: JSON.stringify(data) });
+      if (!$('#agenda').classList.contains('hidden')) $('#agenda-date').value = data.data_hora.slice(0, 10);
       refreshAfterAppointment('Agendamento atualizado');
     });
     return;
   }
-  const date = preset.date || dateValue.slice(0, 10);
+  const agendaDate = $('#agenda').classList.contains('hidden') ? '' : $('#agenda-date').value;
+  const date = preset.date || (agendaDate >= localDate() ? agendaDate : dateValue.slice(0, 10));
   const searchClients = !barberMode && !preset.cliente_nome;
   fields(`<div class="grid2">${barberField}<label>Serviço<select name="servico_id" required>${serviceOptions}</select></label><label>Dia<input name="appointment_date" type="date" value="${escapeHTML(date)}" required></label><label>Hora<input name="appointment_time" type="time" required></label></div>
     <div class="appointment-form-hint">Horários sugeridos<div id="appointment-availability" class="appointment-options" role="status"></div></div>

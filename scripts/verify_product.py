@@ -125,6 +125,8 @@ def run():
                 new_customers = []
                 appointment_changes = []
                 agenda_record = {}
+                delayed_weeks = []
+                delay_week_requests = False
                 def panel_route(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/api/"):
@@ -153,6 +155,9 @@ def run():
                             data = {"id": 42}
                             agenda_record.update(manual_appointments[-1], id=42, status="agendado", barbeiro_nome="Leonardo")
                         elif path == "/api/agendamentos/semana":
+                            if delay_week_requests:
+                                delayed_weeks.append(route)
+                                return
                             data = [agenda_record] if agenda_record else []
                         elif path == "/api/agendamentos/42":
                             appointment_changes.append(route.request.method)
@@ -226,6 +231,30 @@ def run():
                 page.get_by_role("dialog", name="Cancelar este horário?").get_by_role("button", name="Cancelar horário").click()
                 card.get_by_text("Cancelado", exact=True).wait_for()
                 assert appointment_changes == ["PUT", "DELETE"]
+                page.fill("#agenda-search", "joao")
+                card.wait_for()
+                page.locator("#agenda-status").select_option("confirmado")
+                page.get_by_text("Nenhum atendimento encontrado.", exact=False).wait_for()
+                assert card.count() == 0
+                page.locator("#agenda-status").select_option("cancelado")
+                card.wait_for()
+                page.click("#agenda-clear-search")
+                assert page.locator("#agenda-search").input_value() == ""
+                selected_date = page.locator("#agenda-date").input_value()
+                delay_week_requests = True
+                week_api = "**/api/agendamentos/semana?**"
+                with page.expect_request(week_api):
+                    page.click("#agenda-next")
+                with page.expect_request(week_api):
+                    page.click("#agenda-prev")
+                assert len(delayed_weeks) == 2
+                delayed_weeks[1].fulfill(json=[agenda_record])
+                page.locator('#agenda-calendar:not([aria-busy="true"])').wait_for()
+                delayed_weeks[0].fulfill(json=[])
+                page.wait_for_timeout(100)
+                assert page.locator("#agenda-date").input_value() == selected_date
+                assert card.count() == 1, "Resposta antiga substituiu a semana selecionada"
+                delay_week_requests = False
                 page.locator('#agenda [data-action="add-customer"]').click()
                 form.locator('[name="cliente_nome"]').fill("Cliente Novo")
                 form.locator('[name="cliente_telefone"]').fill("(11) 98888-1234")
@@ -234,7 +263,7 @@ def run():
                 assert new_customers == [{"nome": "Cliente Novo", "telefone": "11988881234", "email": None}]
                 assert not errors, errors
                 page.close()
-            print("PASS: agenda, quick booking and customer registration at 390, 768, 1440px")
+            print("PASS: agenda filters, week navigation, booking actions and customer registration at 390, 768, 1440px")
             for width in [390, 768, 1440]:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())
