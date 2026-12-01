@@ -170,6 +170,14 @@ class BarberSelfUpdate(BaseModel):
         return normalize_brazilian_phone(value)
 
 
+class CustomerCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    nome: str = Field(min_length=2, max_length=160)
+    telefone: str = Field(pattern=r"^[0-9]{10,11}$")
+    email: EmailStr | None = None
+
+
 class Appointment(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 

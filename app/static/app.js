@@ -322,8 +322,9 @@ function bindNavigation() {
         cliente_nome: client.nome || '',
         cliente_telefone: client.telefone || '',
         cliente_email: client.email || ''
-      } : {});
+      } : { date: actionButton.dataset.date });
     }
+    if (action === 'add-customer') openCustomer();
     if (action === 'edit-appointment') openAppointment(id);
     if (action === 'confirm') confirmAppointment(id);
     if (action === 'complete') concludeAppointment(id);
@@ -1005,8 +1006,14 @@ function renderAgendaCalendar() {
   $('#agenda-range').textContent = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`;
   const today = localDate(); const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
   const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small></div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item, true)}</div></article>`; };
-  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${list.map(card).join('') || '<div class="agenda-empty">Horários livres</div>'}</div></div>`; }).join('');
-  $('#agenda-mobile-list').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${list.map(card).join('') || '<p class="agenda-empty">Horários livres</p>'}</section>`; }).join('');
+  const addForDay = (day) => {
+    const key = isoDate(day);
+    if (key < today) return '';
+    const label = day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+    return `<button class="agenda-add-day" type="button" data-action="add-appointment" data-date="${key}" aria-label="Agendar para ${label}">+ Agendar</button>`;
+  };
+  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${list.map(card).join('') || '<div class="agenda-empty">Sem agendamentos</div>'}${addForDay(day)}</div></div>`; }).join('');
+  $('#agenda-mobile-list').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${list.map(card).join('') || '<p class="agenda-empty">Sem agendamentos</p>'}${addForDay(day)}</section>`; }).join('');
 }
 
 function renderClients(query = '') {
@@ -1082,11 +1089,12 @@ async function removeClient(id) {
   await loadClients();
 }
 
-function fields(html, title, handler) {
+function fields(html, title, handler, submitLabel = 'Salvar alterações') {
   const modal = $('#modal');
   $('#modal-title').textContent = title;
   $('#modal-fields').innerHTML = html;
   $('#modal-error').textContent = '';
+  $('#modal-submit').textContent = submitLabel;
   bindImagePreview();
   $('#modal-form').onsubmit = async (event) => {
     event.preventDefault();
@@ -1136,6 +1144,103 @@ function nextAppointmentDateTime() {
   return new Date(next.getTime() - offset).toISOString().slice(0, 16);
 }
 
+function customerFields(preset = {}) {
+  return `<div class="grid2"><label>Nome do cliente<input name="cliente_nome" autocomplete="name" minlength="2" maxlength="160" value="${escapeHTML(preset.cliente_nome || '')}" required></label><label>WhatsApp com DDD<input name="cliente_telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" value="${escapeHTML(preset.cliente_telefone || '')}" placeholder="(00) 00000-0000" required></label><label>E-mail <small>Opcional</small><input name="cliente_email" type="email" autocomplete="email" value="${escapeHTML(preset.cliente_email || '')}" placeholder="cliente@email.com"></label></div>`;
+}
+
+function customerPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  return /^55\d{10,11}$/.test(digits) ? digits.slice(2) : digits;
+}
+
+function openCustomer() {
+  fields(`${customerFields()}<p class="appointment-form-hint">O cadastro salva o contato para quando você quiser agendar.</p>`, 'Novo cliente', async (data) => {
+    const customer = await api('/clientes', { method: 'POST', body: JSON.stringify({
+      nome: data.cliente_nome,
+      telefone: customerPhone(data.cliente_telefone),
+      email: data.cliente_email.trim() || null
+    }) });
+    customerClients = [customer, ...customerClients];
+    if (!$('#clientes').classList.contains('hidden')) {
+      loadClients().catch(() => toast('Cliente salvo. Atualize a lista para conferir.'));
+    }
+  }, 'Cadastrar cliente');
+}
+
+function bindAppointmentSuggestions({ barberMode, searchClients }) {
+  const form = $('#modal-form');
+  const date = form.elements.appointment_date;
+  const time = form.elements.appointment_time;
+  const availability = $('#appointment-availability');
+  let requestId = 0;
+  const loadSlots = async () => {
+    const current = ++requestId;
+    const selectedBarber = barberMode ? sessionContext.barbeiro_id : form.elements.barbeiro_id.value;
+    const service = form.elements.servico_id.value;
+    if (!date.value || !selectedBarber || !service) {
+      availability.textContent = 'Escolha o dia, o profissional e o serviço para ver sugestões.';
+      return;
+    }
+    availability.textContent = 'Consultando horários…';
+    try {
+      const params = new URLSearchParams({ data: date.value, barbeiro_id: selectedBarber, servico_id: service });
+      const result = await api('/agendamentos/horarios-disponiveis?' + params);
+      if (current !== requestId || !availability.isConnected) return;
+      availability.innerHTML = result.horarios.map((hour) => `<button type="button" data-time="${escapeHTML(hour)}" aria-pressed="${hour === time.value}">${escapeHTML(hour)}</button>`).join('')
+        || 'Nenhum horário sugerido. Escolha outro dia ou informe a hora manualmente.';
+    } catch {
+      if (current === requestId && availability.isConnected) {
+        availability.textContent = 'Não foi possível consultar os horários. Você pode informar a hora manualmente.';
+      }
+    }
+  };
+  const syncTime = () => availability.querySelectorAll('button[data-time]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.time === time.value));
+  });
+  availability.onclick = (event) => {
+    const button = event.target.closest('button[data-time]');
+    if (!button) return;
+    time.value = button.dataset.time;
+    syncTime();
+  };
+  time.onchange = syncTime;
+  [date, form.elements.servico_id, form.querySelector('select[name="barbeiro_id"]')]
+    .forEach((control) => { control.onchange = loadSlots; });
+  loadSlots();
+  if (!searchClients) return;
+
+  const search = $('#appointment-customer-search');
+  const results = $('#appointment-customer-results');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let clients;
+  const render = () => {
+    const query = normalize(search.value.trim());
+    if (query.length < 2) { results.textContent = ''; return; }
+    if (!clients) { results.textContent = 'Buscando clientes…'; return; }
+    const match = clients.filter((client) => normalize(client.nome).includes(query)
+      || (/\d/.test(query) && customerPhone(client.telefone).includes(customerPhone(query))));
+    results.innerHTML = match.slice(0, 5).map((client) =>
+      `<button type="button" data-customer="${Number(client.id)}"><b>${escapeHTML(client.nome)}</b><small>${escapeHTML(client.telefone || '')}</small></button>`
+    ).join('') || 'Nenhum cliente encontrado. Preencha os dados abaixo para cadastrar um novo.';
+  };
+  search.oninput = render;
+  results.onclick = (event) => {
+    const button = event.target.closest('button[data-customer]');
+    if (!button) return;
+    const client = clients.find((item) => Number(item.id) === Number(button.dataset.customer));
+    form.elements.cliente_nome.value = client.nome || '';
+    form.elements.cliente_telefone.value = client.telefone || '';
+    form.elements.cliente_email.value = client.email || '';
+    search.value = '';
+    render();
+    form.elements.cliente_nome.focus();
+  };
+  search.addEventListener('focus', async () => {
+    try { clients = await api('/clientes'); render(); }
+    catch { results.textContent = 'Busca indisponível. Você pode preencher os dados manualmente.'; }
+  }, { once: true });
+}
+
 function openAppointment(id = null, preset = {}) {
   const barberMode = sessionContext?.perfil === 'barbeiro';
   const active = barbers.filter((barber) => barber.ativo);
@@ -1146,7 +1251,8 @@ function openAppointment(id = null, preset = {}) {
   const dateValue = appointment
     ? new Date(appointment.data_hora).toLocaleString('sv-SE').slice(0, 16)
     : nextAppointmentDateTime();
-  const barberOptions = active.map((item) => `<option value="${item.id}"${Number(item.id) === Number(appointment?.barbeiro_id) ? ' selected' : ''}>${escapeHTML(item.nome)}</option>`).join('');
+  const selectedBarber = appointment?.barbeiro_id || $('#agenda-barber').value;
+  const barberOptions = active.map((item) => `<option value="${item.id}"${Number(item.id) === Number(selectedBarber) ? ' selected' : ''}>${escapeHTML(item.nome)}</option>`).join('');
   const serviceOptions = services.map((service) => `<option value="${service.id}"${Number(service.id) === Number(appointment?.servico_id) ? ' selected' : ''}>${escapeHTML(service.nome)} · ${money(service.preco)}</option>`).join('');
   const barberField = `<label>Responsável pelo atendimento<select name="barbeiro_id" required${barberMode ? ' disabled' : ''}>${barberOptions}</select>${barberMode ? `<input name="barbeiro_id" type="hidden" value="${sessionContext.barbeiro_id}"><small>Seu acesso permite agendar somente para você.</small>` : ''}</label>`;
   if (appointment) {
@@ -1165,14 +1271,29 @@ function openAppointment(id = null, preset = {}) {
     });
     return;
   }
-  fields(`<div class="grid2"><label>Cliente<input name="cliente_nome" value="${escapeHTML(preset.cliente_nome || '')}" required></label><label>Telefone<input name="cliente_telefone" type="tel" value="${escapeHTML(preset.cliente_telefone || '')}" required></label><label>E-mail do cliente<input name="cliente_email" type="email" value="${escapeHTML(preset.cliente_email || '')}" placeholder="cliente@email.com"><small>Opcional. Envia a confirmação da reserva.</small></label>${barberField}<label>Data e hora<input name="data_hora" type="datetime-local" value="${dateValue}" required></label><label>Serviço<select name="servico_id" required>${serviceOptions}</select></label></div><label>Observações<textarea name="observacoes" maxlength="500" rows="3" placeholder="Preferências ou informações importantes"></textarea></label>`, 'Novo agendamento', async (data) => {
+  const date = preset.date || dateValue.slice(0, 10);
+  const searchClients = !barberMode && !preset.cliente_nome;
+  fields(`<div class="grid2">${barberField}<label>Serviço<select name="servico_id" required>${serviceOptions}</select></label><label>Dia<input name="appointment_date" type="date" value="${escapeHTML(date)}" required></label><label>Hora<input name="appointment_time" type="time" required></label></div>
+    <div class="appointment-form-hint">Horários sugeridos<div id="appointment-availability" class="appointment-options" role="status"></div></div>
+    <fieldset class="appointment-customer"><legend>Cliente</legend>
+      ${searchClients ? '<label>Buscar cliente pelo nome ou telefone<input id="appointment-customer-search" type="search" autocomplete="off"></label><div id="appointment-customer-results" class="appointment-options" aria-live="polite"></div>' : ''}
+      ${customerFields(preset)}<p class="appointment-form-hint">Salvaremos o contato. Se houver e-mail, enviaremos a confirmação.</p>
+    </fieldset>
+    <details class="appointment-notes"><summary>Adicionar observações</summary><label>Observações<textarea name="observacoes" maxlength="500" rows="2"></textarea></label></details>`, 'Novo agendamento', async (data) => {
     data.barbeiro_id = Number(data.barbeiro_id);
     data.servico_id = Number(data.servico_id);
     data.cliente_email = data.cliente_email.trim() || null;
+    data.data_hora = data.appointment_date + 'T' + data.appointment_time;
+    delete data.appointment_date;
+    delete data.appointment_time;
+    if (!/^\d{10,11}$/.test(customerPhone(data.cliente_telefone))) throw new Error('Informe um telefone com DDD e 10 ou 11 dígitos.');
     await api('/agendamentos', { method: 'POST', body: JSON.stringify(data) });
-    await loadDashboard();
-    if (!$('#agenda').classList.contains('hidden')) await loadAppointments();
-  });
+    const agendaVisible = !$('#agenda').classList.contains('hidden');
+    if (agendaVisible) $('#agenda-date').value = data.data_hora.slice(0, 10);
+    Promise.all([loadDashboard(), agendaVisible ? loadAppointments() : Promise.resolve()])
+      .catch(() => toast('Agendamento salvo. Atualize a agenda para conferir.'));
+  }, 'Salvar agendamento');
+  bindAppointmentSuggestions({ barberMode, searchClients });
 }
 
 async function updateAppointmentStatus(id, status, successMessage) {

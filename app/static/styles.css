@@ -1993,3 +1993,27 @@ html[data-theme="dark"] .hint a { color: #dce900; }
   .attendance-chart svg, .finance-line-chart svg { min-width: 0; width: 100%; }
   .chart-grid text, .chart-value { font-size: 8px; }
 }
+.agenda-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.agenda-quick-actions .button { min-height: 44px; }
+.agenda-add-day {
+  width: 100%; min-height: 44px; padding: 8px; border: 1px dashed var(--line, #c7c8ca);
+  border-radius: 8px; background: transparent; color: var(--ink); font-weight: 700;
+}
+.agenda-add-day:hover { background: var(--accent-soft); color: #222600; }
+.agenda-mobile-day .agenda-add-day { width: calc(100% - 24px); margin: 0 12px; }
+.appointment-customer { min-width: 0; margin: 18px 0 0; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line, #d7d8db); }
+.appointment-customer legend { font-weight: 800; }
+.appointment-form-hint { margin: 10px 0; color: var(--muted); font-size: 13px; }
+.appointment-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.appointment-options button, .appointment-notes summary {
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--line, #c7c8ca);
+  border-radius: 8px; background: transparent; color: var(--ink); text-align: left;
+}
+.appointment-options button[aria-pressed="true"] { background: var(--accent-soft); color: #222600; border-color: #777c28; }
+.appointment-options button small { display: block; }
+.appointment-notes { margin: 12px 0; }
+.appointment-notes summary { cursor: pointer; line-height: 26px; }
+@media (max-width: 600px) {
+  .agenda-quick-actions { width: 100%; }
+  .agenda-quick-actions .button { flex: 1 1 auto; }
+}

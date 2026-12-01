@@ -121,6 +121,8 @@ def run():
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.add_init_script("localStorage.setItem('token','synthetic-test'); localStorage.setItem('name','Leonardo'); localStorage.setItem('cortaflow-theme','light');")
+                manual_appointments = []
+                new_customers = []
                 def panel_route(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/api/"):
@@ -132,6 +134,21 @@ def run():
                             data = {"nome": "Barbearia Central", "slug": "central", "telefone": "11999999999", "email_notificacoes": "teste@example.com"}
                         elif path == "/api/barbearia/barbeiros":
                             data = [{"id": 1, "nome": "Leonardo", "ativo": True, "comissao_percentual": 40}]
+                        elif path == "/api/servicos":
+                            data = [{"id": 7, "nome": "Corte", "preco": 30, "duracao_minutos": 30, "ativo": True}]
+                        elif path == "/api/clientes":
+                            if route.request.method == "POST":
+                                new_customers.append(route.request.post_data_json)
+                                data = {"id": 9, **new_customers[-1]}
+                            else:
+                                data = [{"id": 8, "nome": "João Teste", "telefone": "11999999999", "email": "joao@example.com"}]
+                        elif path == "/api/agendamentos/horarios-disponiveis":
+                            params = parse_qs(urlparse(route.request.url).query)
+                            assert params["barbeiro_id"] == ["1"] and params["servico_id"] == ["7"]
+                            data = {"horarios": ["14:30"]}
+                        elif path == "/api/agendamentos" and route.request.method == "POST":
+                            manual_appointments.append(route.request.post_data_json)
+                            data = {"id": 42}
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
                         elif path == "/api/push/config":
@@ -164,9 +181,31 @@ def run():
                 page.locator("#agenda:not(.hidden)").wait_for()
                 page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agenda overflow at {width}"
+                page.locator('[data-agenda-professional="1"]').click()
+                day_action = page.locator(".agenda-add-day:visible").last
+                chosen_day = day_action.get_attribute("data-date")
+                day_action.click()
+                form = page.locator("#modal-form")
+                assert form.locator('[name="appointment_date"]').input_value() == chosen_day
+                assert form.locator('[name="barbeiro_id"]').input_value() == "1"
+                page.get_by_role("button", name="14:30").click()
+                page.fill("#appointment-customer-search", "joao")
+                page.get_by_role("button", name="João Teste").click()
+                assert form.locator('[name="cliente_email"]').input_value() == "joao@example.com"
+                assert form.evaluate("(form) => form.scrollWidth <= form.clientWidth + 1")
+                page.get_by_role("button", name="Salvar agendamento").click()
+                page.locator("#modal").wait_for(state="hidden")
+                assert manual_appointments[0]["data_hora"] == chosen_day + "T14:30"
+                assert manual_appointments[0]["cliente_telefone"] == "11999999999"
+                page.locator('#agenda [data-action="add-customer"]').click()
+                form.locator('[name="cliente_nome"]').fill("Cliente Novo")
+                form.locator('[name="cliente_telefone"]').fill("(11) 98888-1234")
+                page.get_by_role("button", name="Cadastrar cliente").click()
+                page.locator("#modal").wait_for(state="hidden")
+                assert new_customers == [{"nome": "Cliente Novo", "telefone": "11988881234", "email": None}]
                 assert not errors, errors
                 page.close()
-            print("PASS: panel, theme switch and agenda navigation at 390, 768, 1440px")
+            print("PASS: agenda, quick booking and customer registration at 390, 768, 1440px")
             for width in [390, 768, 1440]:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())

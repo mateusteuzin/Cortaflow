@@ -2173,10 +2173,17 @@ def available(shop_id:int, day:date, barber_id:int|None, duration:int=30):
     return slots
 
 @app.get("/api/agendamentos/horarios-disponiveis")
-def owner_slots(data:date,barbeiro_id:int|None=None,user=Depends(panel_user)):
+def owner_slots(data:date,barbeiro_id:int|None=None,servico_id:int|None=None,user=Depends(panel_user)):
     if user.get("perfil") == "barbeiro":
         barbeiro_id=user["barbeiro_id"]
-    return {"horarios":available(user["barbearia_id"],data,barbeiro_id)}
+    shop_id = user["barbearia_id"]
+    if servico_id is None:
+        return {"horarios": available(shop_id, data, barbeiro_id)}
+    service = one("SELECT duracao_minutos FROM servicos WHERE id=%s AND barbearia_id=%s AND ativo",
+                  (servico_id, shop_id))
+    if not service:
+        raise HTTPException(404, "Serviço não encontrado")
+    return {"horarios": available(shop_id, data, barbeiro_id, service["duracao_minutos"])}
 
 def validate_public_selection(shop_id:int,barbeiro_id:int,servico_id:int):
     barber=one("SELECT id FROM barbeiros WHERE id=%s AND barbearia_id=%s AND ativo",(barbeiro_id,shop_id))
@@ -2382,6 +2389,23 @@ def barber_report(barber_id:int,user=Depends(current_user)):
 def loyalty_report(user=Depends(current_user)):
     require_plan(user, "profissional", "fidelidade")
     return all_rows("SELECT *,10-(total_cortes%%10) cortes_para_premio FROM fidelidade_cliente WHERE barbearia_id=%s ORDER BY total_cortes DESC",(user["barbearia_id"],))
+
+@app.post("/api/clientes", status_code=201)
+def create_customer(data: CustomerCreate, user=Depends(panel_user)):
+    row = one(r"""INSERT INTO clientes(barbearia_id,nome,telefone,email)
+      SELECT %s,%s,%s,%s
+      WHERE NOT EXISTS (
+        SELECT 1 FROM clientes WHERE barbearia_id=%s
+        AND regexp_replace(telefone, '[^0-9]', '', 'g') IN (%s,%s)
+      )
+      ON CONFLICT (barbearia_id,telefone) DO NOTHING
+      RETURNING id,nome,telefone,email""",
+      (user["barbearia_id"], data.nome, data.telefone, data.email,
+       user["barbearia_id"], data.telefone, "55" + data.telefone))
+    if not row:
+        raise HTTPException(409, "Já existe um cliente com esse telefone nesta barbearia.")
+    return row
+
 
 @app.get("/api/clientes")
 def customer_relationships(user=Depends(current_user)):
