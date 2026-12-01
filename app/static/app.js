@@ -326,11 +326,11 @@ function bindNavigation() {
     }
     if (action === 'add-customer') openCustomer();
     if (action === 'edit-appointment') openAppointment(id);
-    if (action === 'confirm') confirmAppointment(id);
-    if (action === 'complete') concludeAppointment(id);
-    if (action === 'no-show') markNoShow(id);
-    if (action === 'cancel') cancelAppointment(id);
-    if (action === 'remove-appointment') removeAppointment(id);
+    const appointmentHandlers = {
+      confirm: confirmAppointment, complete: concludeAppointment, 'no-show': markNoShow,
+      cancel: cancelAppointment, 'remove-appointment': removeAppointment
+    };
+    if (Object.hasOwn(appointmentHandlers, action)) runAppointmentAction(id, appointmentHandlers[action]);
     if (action === 'remove-client') removeClient(id);
     if (action === 'edit-barber') openBarber(id);
     if (action === 'remove-barber') removeBarber(id);
@@ -847,11 +847,14 @@ function rememberAppointments(items) {
   items.forEach((item) => appointmentCache.set(Number(item.id), item));
 }
 
+const pendingAppointmentActions = new Set();
+
 function appointmentActionButton(action, id, icon, label, tone = '') {
-  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${id}" title="${escapeHTML(label)}" aria-label="${escapeHTML(label)}"><span aria-hidden="true">${icon}</span><b>${escapeHTML(label)}</b></button>`;
+  const disabled = pendingAppointmentActions.has(Number(id)) ? ' disabled' : '';
+  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${Number(id)}"${disabled}><span aria-hidden="true">${icon}</span><b>${escapeHTML(label)}</b></button>`;
 }
 
-function appointmentActions(appointment, compact = false) {
+function appointmentActions(appointment) {
   const status = appointment.status || 'agendado';
   const id = appointment.id;
   if (status === 'cancelado' || status === 'nao_compareceu') {
@@ -861,13 +864,14 @@ function appointmentActions(appointment, compact = false) {
     return appointmentActionButton('edit-appointment', id, '✎', 'Editar')
       + appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger');
   }
-  const edit = appointmentActionButton('edit-appointment', id, '↻', 'Reagendar');
-  const noShow = appointmentActionButton('no-show', id, '!', 'Não veio', 'warning');
-  const cancel = appointmentActionButton('cancel', id, '×', 'Cancelar', 'danger');
-  if (status === 'agendado') {
-    return edit + appointmentActionButton('confirm', id, '✓', 'Confirmar', 'success') + noShow + cancel;
-  }
-  return edit + appointmentActionButton('complete', id, '✓', compact ? 'Concluir' : 'Concluir atendimento', 'success') + noShow + cancel;
+  const primary = status === 'agendado'
+    ? appointmentActionButton('confirm', id, '✓', 'Confirmar', 'success')
+    : appointmentActionButton('complete', id, '✓', 'Concluir', 'success');
+  return `${primary}<details class="appointment-more"><summary>Mais ações</summary><div class="appointment-more-list">
+    ${appointmentActionButton('edit-appointment', id, '↻', 'Reagendar')}
+    ${appointmentActionButton('no-show', id, '!', 'Não compareceu', 'warning')}
+    ${appointmentActionButton('cancel', id, '×', 'Cancelar horário', 'danger')}
+  </div></details>`;
 }
 
 function appointmentHTML(appointment) {
@@ -1005,7 +1009,7 @@ function renderAgendaCalendar() {
     : agendaWeekAppointments;
   $('#agenda-range').textContent = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`;
   const today = localDate(); const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
-  const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small></div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item, true)}</div></article>`; };
+  const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small></div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item)}</div></article>`; };
   const addForDay = (day) => {
     const key = isoDate(day);
     if (key < today) return '';
@@ -1249,7 +1253,7 @@ function openAppointment(id = null, preset = {}) {
   const appointment = id ? appointmentCache.get(Number(id)) : null;
   if (id && !appointment) return toast('Agendamento não encontrado. Atualize a agenda e tente novamente.');
   const dateValue = appointment
-    ? new Date(appointment.data_hora).toLocaleString('sv-SE').slice(0, 16)
+    ? new Date(appointment.data_hora).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T')
     : nextAppointmentDateTime();
   const selectedBarber = appointment?.barbeiro_id || $('#agenda-barber').value;
   const barberOptions = active.map((item) => `<option value="${item.id}"${Number(item.id) === Number(selectedBarber) ? ' selected' : ''}>${escapeHTML(item.nome)}</option>`).join('');
@@ -1265,9 +1269,7 @@ function openAppointment(id = null, preset = {}) {
         data.cliente_email = data.cliente_email.trim() || null;
       }
       await api('/agendamentos/' + appointment.id, { method: 'PUT', body: JSON.stringify(data) });
-      await loadDashboard();
-      await loadAppointments();
-      toast('Agendamento atualizado');
+      refreshAfterAppointment('Agendamento atualizado');
     });
     return;
   }
@@ -1298,9 +1300,33 @@ function openAppointment(id = null, preset = {}) {
 
 async function updateAppointmentStatus(id, status, successMessage) {
   await api('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ status }) });
-  toast(successMessage);
-  await loadDashboard();
-  if (!$('#agenda').classList.contains('hidden')) await loadAppointments();
+  await refreshAfterAppointment(successMessage);
+}
+
+async function refreshAfterAppointment(successMessage) {
+  const updates = [loadDashboard()];
+  if (!$('#agenda').classList.contains('hidden')) updates.push(loadAppointments());
+  const results = await Promise.allSettled(updates);
+  toast(results.some((result) => result.status === 'rejected')
+    ? `${successMessage}. Atualize a página se a agenda ainda mostrar o estado anterior.`
+    : successMessage);
+}
+
+async function runAppointmentAction(id, handler) {
+  if (!Number.isInteger(id) || id < 1 || pendingAppointmentActions.has(id) || $('#confirm-modal[open]')) return;
+  const origin = document.activeElement;
+  const buttons = () => $$(`.appointment-action[data-id="${id}"]`);
+  pendingAppointmentActions.add(id);
+  buttons().forEach((button) => { button.disabled = true; });
+  try {
+    await handler(id);
+  } catch (error) {
+    toast(error.message || 'Não foi possível atualizar o agendamento. Tente novamente.');
+  } finally {
+    pendingAppointmentActions.delete(id);
+    buttons().forEach((button) => { button.disabled = false; });
+    if (origin?.isConnected && document.activeElement === document.body) origin.focus({ preventScroll: true });
+  }
 }
 
 async function confirmAppointment(id) {
@@ -1326,18 +1352,17 @@ async function markNoShow(id) {
 }
 
 function confirmAction({ title = 'Confirmar ação', message = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', tone = 'danger' } = {}) {
-  let dialog = document.querySelector('#confirm-modal');
-  if (!dialog) {
-    dialog = document.createElement('dialog');
-    dialog.id = 'confirm-modal';
-    dialog.innerHTML = `<form method="dialog" class="confirm-modal-form">
-      <div class="confirm-modal-icon" aria-hidden="true">!</div>
-      <div class="confirm-modal-copy"><span class="eyebrow">CONFIRMAÇÃO</span><h2 id="confirm-modal-title"></h2><p id="confirm-modal-message"></p></div>
-      <div class="confirm-modal-actions"><button type="button" class="button button-ghost" data-confirm-cancel></button><button type="button" class="button button-primary" data-confirm-ok></button></div>
-    </form>`;
-    document.body.appendChild(dialog);
-  }
-  const form = dialog.querySelector('form');
+  if ($('#confirm-modal')) return Promise.resolve(false);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'confirm-modal';
+  dialog.setAttribute('aria-labelledby', 'confirm-modal-title');
+  dialog.setAttribute('aria-describedby', 'confirm-modal-message');
+  dialog.innerHTML = `<form method="dialog" class="confirm-modal-form">
+    <div class="confirm-modal-icon" aria-hidden="true">!</div>
+    <div class="confirm-modal-copy"><h2 id="confirm-modal-title"></h2><p id="confirm-modal-message"></p></div>
+    <div class="confirm-modal-actions"><button type="submit" value="back" class="button button-ghost" data-confirm-cancel autofocus></button><button type="submit" value="yes" class="button button-primary" data-confirm-ok></button></div>
+  </form>`;
+  document.body.appendChild(dialog);
   const ok = dialog.querySelector('[data-confirm-ok]');
   const cancel = dialog.querySelector('[data-confirm-cancel]');
   const icon = dialog.querySelector('.confirm-modal-icon');
@@ -1347,57 +1372,33 @@ function confirmAction({ title = 'Confirmar ação', message = '', confirmLabel 
   cancel.textContent = cancelLabel;
   icon.className = `confirm-modal-icon ${tone}`;
   return new Promise((resolve) => {
-    let settled = false;
-    const finish = (value) => { if (settled) return; settled = true; dialog.close(); resolve(value); };
-    const onCancel = (event) => { event.preventDefault(); finish(false); };
-    const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); finish(false); } };
-    const onOk = async () => {
-      ok.disabled = true; cancel.disabled = true; ok.classList.add('is-loading');
-      await new Promise((r) => setTimeout(r, 220));
-      finish(true);
-    };
-    dialog.addEventListener('cancel', onCancel, { once: true });
-    dialog.addEventListener('keydown', onKey, { once: false });
-    cancel.onclick = () => finish(false);
-    ok.onclick = onOk;
-    dialog.addEventListener('close', () => { dialog.removeEventListener('keydown', onKey); ok.disabled = false; cancel.disabled = false; ok.classList.remove('is-loading'); }, { once: true });
+    dialog.addEventListener('close', () => {
+      const confirmed = dialog.returnValue === 'yes';
+      dialog.remove();
+      resolve(confirmed);
+    }, { once: true });
     dialog.showModal();
-    ok.focus();
   });
 }
 
 async function concludeAppointment(id) {
   const warning = 'Ao concluir este agendamento, o e-mail e o telefone associados serão removidos permanentemente. Deseja continuar?';
   if (!await confirmAction({ title: 'Concluir atendimento?', message: warning, confirmLabel: 'Concluir atendimento', cancelLabel: 'Voltar', tone: 'success' })) return;
-  const actionButton = document.querySelector(`[data-action="complete"][data-id="${id}"]`);
-  try {
-    if (actionButton) {
-      actionButton.disabled = true;
-      actionButton.textContent = 'Concluindo...';
-    }
-    const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH' });
-    if (actionButton) {
-      actionButton.classList.add('is-completed');
-      actionButton.textContent = '✓ Concluído';
-    }
-    toast(result.message || 'Agendamento concluído e dados de contato removidos com sucesso.');
-    await loadDashboard();
-    if (!$('#agenda').classList.contains('hidden')) await loadAppointments();
-  } catch (error) {
-    if (actionButton) {
-      actionButton.disabled = false;
-      actionButton.textContent = 'Concluir';
-    }
-    toast(error.message || 'Não foi possível concluir o agendamento. Os dados foram preservados.');
-  }
+  const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH' });
+  await refreshAfterAppointment(result.message || 'Atendimento concluído');
 }
 
 async function cancelAppointment(id) {
-  if (!confirm('Cancelar este horário?')) return;
+  const appointment = appointmentCache.get(id);
+  const time = appointment && new Date(appointment.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  if (!await confirmAction({
+    title: 'Cancelar este horário?',
+    message: appointment ? `${appointment.cliente_nome} · ${time}. O horário voltará a ficar disponível.` : 'O horário voltará a ficar disponível.',
+    confirmLabel: 'Cancelar horário',
+    cancelLabel: 'Manter horário'
+  })) return;
   await api('/agendamentos/' + id, { method: 'DELETE' });
-  toast('Agendamento cancelado');
-  await loadDashboard();
-  if (!$('#agenda').classList.contains('hidden')) await loadAppointments();
+  await refreshAfterAppointment('Agendamento cancelado');
 }
 
 async function removeAppointment(id) {
@@ -1408,9 +1409,7 @@ async function removeAppointment(id) {
     : 'O agendamento será removido definitivamente da agenda.';
   if (!await confirmAction({ title: completed ? 'Apagar atendimento concluído?' : 'Apagar agendamento?', message, confirmLabel: 'Apagar', cancelLabel: 'Voltar' })) return;
   await api('/agendamentos/' + id + '/remover', { method: 'DELETE' });
-  toast('Agendamento apagado');
-  await loadDashboard();
-  if (!$('#agenda').classList.contains('hidden')) await loadAppointments();
+  await refreshAfterAppointment('Agendamento apagado');
 }
 
 async function loadProducts() {

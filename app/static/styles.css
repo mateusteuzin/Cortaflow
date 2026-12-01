@@ -2013,6 +2013,37 @@ html[data-theme="dark"] .hint a { color: #dce900; }
 .appointment-options button small { display: block; }
 .appointment-notes { margin: 12px 0; }
 .appointment-notes summary { cursor: pointer; line-height: 26px; }
+
+.agenda-card-actions, .appointment-actions {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: start;
+}
+.agenda-card-actions > *, .appointment-actions > * { min-width: 0; }
+.agenda-card-actions > .appointment-action { flex: 1 0 100%; }
+.agenda-card-actions .appointment-more { width: 100%; }
+.appointment-more summary { list-style-position: inside; cursor: pointer; }
+.appointment-more-list { display: grid; gap: 4px; margin-top: 4px; }
+.agenda-card-actions .appointment-action,
+.appointment-actions .appointment-action,
+.appointment-more summary {
+  width: auto; height: auto; min-height: 44px; padding: 6px 9px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 700;
+  line-height: 1.3; overflow-wrap: anywhere;
+}
+.agenda-card-actions .appointment-action b { display: inline; }
+.appointment-more-list .appointment-action { justify-content: flex-start; text-align: left; }
+.appointment-more summary:hover { border-color: #aeb600; }
+.agenda-card-actions .appointment-action.success,
+.appointment-actions .appointment-action.success {
+  border-color: #90bd9b; background: #e7f7ec; color: #1e6337;
+}
+html[data-theme="dark"] :is(.agenda-card-actions, .appointment-actions) .appointment-action.success {
+  border-color: #52745b; background: #233a29; color: #b6dfbf;
+}
+:is(.agenda-card-actions, .appointment-actions) .appointment-action.danger { color: var(--red); }
+html[data-theme="dark"] :is(.agenda-card-actions, .appointment-actions) .appointment-action.danger { color: #ffb7ac; }
+.appointment-more summary:focus-visible, .appointment-action:focus-visible { outline: 2px solid #737c12; outline-offset: 2px; }
+.appointment-action:disabled { opacity: .65; cursor: wait; }
 @media (max-width: 600px) {
   .agenda-quick-actions { width: 100%; }
   .agenda-quick-actions .button { flex: 1 1 auto; }

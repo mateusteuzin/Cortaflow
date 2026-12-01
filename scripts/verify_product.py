@@ -123,6 +123,8 @@ def run():
                 page.add_init_script("localStorage.setItem('token','synthetic-test'); localStorage.setItem('name','Leonardo'); localStorage.setItem('cortaflow-theme','light');")
                 manual_appointments = []
                 new_customers = []
+                appointment_changes = []
+                agenda_record = {}
                 def panel_route(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/api/"):
@@ -149,6 +151,14 @@ def run():
                         elif path == "/api/agendamentos" and route.request.method == "POST":
                             manual_appointments.append(route.request.post_data_json)
                             data = {"id": 42}
+                            agenda_record.update(manual_appointments[-1], id=42, status="agendado", barbeiro_nome="Leonardo")
+                        elif path == "/api/agendamentos/semana":
+                            data = [agenda_record] if agenda_record else []
+                        elif path == "/api/agendamentos/42":
+                            appointment_changes.append(route.request.method)
+                            status = "cancelado" if route.request.method == "DELETE" else route.request.post_data_json["status"]
+                            agenda_record.update(status=status)
+                            data = agenda_record
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
                         elif path == "/api/push/config":
@@ -197,6 +207,25 @@ def run():
                 page.locator("#modal").wait_for(state="hidden")
                 assert manual_appointments[0]["data_hora"] == chosen_day + "T14:30"
                 assert manual_appointments[0]["cliente_telefone"] == "11999999999"
+                card = page.locator(".agenda-card:visible").filter(has_text="João Teste")
+                primary = card.get_by_role("button", name="Confirmar", exact=True)
+                assert primary.inner_text().find("Confirmar") >= 0
+                primary.click()
+                page.get_by_role("dialog", name="Confirmar este horário?").wait_for()
+                page.keyboard.press("Escape")
+                primary.wait_for()
+                assert not appointment_changes
+                primary.click()
+                page.get_by_role("button", name="Confirmar horário").click()
+                card.get_by_role("button", name="Concluir", exact=True).wait_for()
+                card.get_by_text("Mais ações", exact=True).click()
+                card.get_by_role("button", name="Reagendar").click()
+                assert form.locator('[name="data_hora"]').input_value() == chosen_day + "T14:30"
+                page.click("#modal-close")
+                card.get_by_role("button", name="Cancelar horário").click()
+                page.get_by_role("dialog", name="Cancelar este horário?").get_by_role("button", name="Cancelar horário").click()
+                card.get_by_text("Cancelado", exact=True).wait_for()
+                assert appointment_changes == ["PUT", "DELETE"]
                 page.locator('#agenda [data-action="add-customer"]').click()
                 form.locator('[name="cliente_nome"]').fill("Cliente Novo")
                 form.locator('[name="cliente_telefone"]').fill("(11) 98888-1234")
