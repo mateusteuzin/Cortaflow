@@ -1,7 +1,8 @@
-"""Real-browser product checks with synthetic data and no production services."""
+"""Product checks with synthetic data. Run with python -m scripts.verify_product."""
 import json
 import threading
 import time
+from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,18 @@ ARTIFACTS = ROOT / "artifacts" / "product-redesign"
 
 
 def run():
+    from app.services.email import _email_html
+
+    email_html = _email_html({
+        "id": 42,
+        "cliente_nome": "Cliente de teste",
+        "data_hora": datetime(2026, 12, 3, 15),
+        "servico": "Corte e barba",
+        "preco": 70,
+        "barbeiro_nome": "Profissional de teste",
+        "barbearia_nome": "Barbearia Central",
+        "barbearia_telefone": "(11) 99999-9999",
+    })
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -21,11 +34,12 @@ def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
-            for width, height in [(390, 844), (768, 1024), (1440, 900)]:
+            for width, height in [(320, 568), (390, 844), (768, 1024), (1440, 900)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 pending = []
+                submissions = []
                 def route_request(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/agendar/"):
@@ -39,6 +53,10 @@ def run():
                             pending.append(route)
                             return
                         elif path.endswith("/agendamentos"):
+                            submissions.append(route.request.post_data_json)
+                            if len(submissions) == 1:
+                                route.fulfill(status=409, json={"detail": "Horário indisponível"})
+                                return
                             data = {"id": 42}
                         else:
                             data = {"nome": "Barbearia Central", "endereco": "Rua Central, 100", "telefone": "11999999999"}
@@ -52,6 +70,9 @@ def run():
                             route.continue_()
                 page.route(base + "/**", route_request)
                 page.goto(base + "/agendar/central")
+                page.click("#find")
+                assert urlparse(page.locator("#lookup-whatsapp").get_attribute("href")).path == "/5511999999999"
+                page.locator("#lookup .close").click()
                 page.locator(".service-option").first.click()
                 page.locator(".professional").first.click()
                 page.wait_for_timeout(50)
@@ -70,14 +91,31 @@ def run():
                 page.click("#to-details")
                 page.fill("#name", "Cliente de teste")
                 page.fill("#phone", "11999999999")
+                page.fill("#client-email", "invalido")
+                page.click("#to-review")
+                assert page.locator("#client-email").evaluate("(field) => document.activeElement === field")
                 page.fill("#client-email", "teste@example.com")
+                page.click("#to-review")
+                page.click("#confirm")
+                page.locator('[data-step="1"] .error').get_by_text("Horário indisponível").wait_for()
+                pending[2].fulfill(json={"horarios": ["15:00"]})
+                page.locator(".slot").first.click()
+                page.click("#to-details")
+                assert page.locator("#client-email").input_value() == "teste@example.com"
+                page.check("#whatsapp-opt-in")
                 page.click("#to-review")
                 page.click("#confirm")
                 page.locator("#success:not(.hidden)").wait_for()
                 assert "#0042" in page.locator("#summary").inner_text()
+                assert [item["whatsapp_autorizado"] for item in submissions] == [False, True]
+                assert submissions[1]["cliente_email"] == "teste@example.com"
+                contact = urlparse(page.locator("#whatsapp").get_attribute("href"))
+                assert contact.netloc == "wa.me" and contact.path == "/5511999999999"
+                assert "#0042" in parse_qs(contact.query)["text"][0]
+                page.locator(".restart").scroll_into_view_if_needed()
                 assert not errors, errors
                 page.close()
-            print("PASS: booking race, selection, review and confirmation at 390, 768, 1440px")
+            print("PASS: booking, conflict recovery, email and WhatsApp at 320, 390, 768, 1440px")
             for width, height in [(390, 844), (768, 1024), (1440, 900)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
@@ -135,7 +173,8 @@ def run():
                 page.goto(base + "/app/static/preview-design.html")
                 page.screenshot(path=str(ARTIFACTS / f"landing-{width}.png"), full_page=True)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Landing overflow at {width}"
-                page.goto(base + "/artifacts/email-redesign/customer.html")
+                page.set_content(email_html)
+                assert urlparse(page.get_by_role("link", name="(11) 99999-9999").get_attribute("href")).path == "/5511999999999"
                 page.screenshot(path=str(ARTIFACTS / f"email-{width}.png"), full_page=True)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Email overflow at {width}"
                 page.close()

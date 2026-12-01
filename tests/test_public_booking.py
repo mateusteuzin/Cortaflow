@@ -125,9 +125,19 @@ class PublicBookingIsolationTests(unittest.TestCase):
     def test_complete_booking_uses_shop_resolved_from_slug(self, _shop, _selection, available, insert, _dispatch, _customer_email, _owner_email):
         data=appointment_data()
         available.return_value=[data.data_hora.strftime("%H:%M")]
-        result = main.public_create("barbearia-gold", data, BackgroundTasks())
+        notifications = BackgroundTasks()
+        result = main.public_create("barbearia-gold", data, notifications)
         self.assertEqual(result["id"], 52)
         self.assertEqual(insert.call_args.args[1], ACTIVE_SHOP["id"])
+        _dispatch.assert_called_once_with(notifications)
+        self.assertEqual(
+            [(task.func, task.args) for task in notifications.tasks],
+            [
+                (_customer_email, (52,)),
+                (_owner_email, (52,)),
+                (main.send_appointment_push, (52, "novo")),
+            ],
+        )
 
     @patch("app.main.available", return_value=[])
     @patch("app.main.validate_public_selection", return_value={"duracao_minutos": 30})

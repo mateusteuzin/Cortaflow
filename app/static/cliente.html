@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cliente.css?v=20260801-maps-v3">
+  <link rel="stylesheet" href="/cliente.css?v=20261201-booking">
   <link rel="stylesheet" href="/product-system.css?v=20260930">
 </head>
 <body data-product="booking">
@@ -70,11 +70,11 @@
       <section class="booking-shell" aria-label="Formulário de agendamento">
         <div class="progress">
           <div class="progress-head">
-            <div><span class="progress-kicker">RESERVE SUA CADEIRA</span><strong id="step-title">Escolha seu horário</strong></div>
+            <h2 id="step-title" tabindex="-1">Escolha seu horário</h2>
             <span id="step-label">Etapa 1 de 3</span>
           </div>
           <div class="progress-track"><i id="progress-bar"></i></div>
-          <div class="progress-steps" aria-hidden="true"><span class="active">Serviço</span><span>Seus dados</span><span>Confirmação</span></div>
+          <div class="progress-steps"><span class="active" aria-current="step">Serviço e horário</span><span>Seus dados</span><span>Confirmação</span></div>
         </div>
 
         <div id="loading" class="state" role="status"><span class="spinner"></span><p>Carregando serviços e profissionais...</p></div>
@@ -85,6 +85,8 @@
             <div id="barber-block" class="field-block muted-block"><div class="field-heading"><label>Escolha seu profissional</label><span class="field-hint">ESCOLHA 2</span></div><div id="barbers" class="professional-list"></div></div>
             <div id="date-block" class="field-block muted-block"><div class="field-heading"><label for="date">Qual o melhor dia?</label><span class="field-hint">ESCOLHA 3</span></div><input id="date" type="date"></div>
             <div id="time-block" class="field-block muted-block"><div class="field-row"><label>Horários disponíveis</label><small id="slot-count"></small></div><div id="slots" class="slot-grid"><p class="helper">Escolha um serviço e um profissional.</p></div></div>
+            <p id="booking-selection" class="booking-selection" role="status" hidden></p>
+            <p class="error" role="alert"></p>
             <button id="to-details" class="primary booking-cta" type="button" disabled><span>Continuar com meus dados</span><b>→</b></button>
           </section>
 
@@ -94,13 +96,14 @@
             <label class="input-label" for="phone">WhatsApp<input id="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="(00) 00000-0000"><small>Usado para contato sobre sua reserva.</small></label>
             <label class="input-label" for="client-email">E-mail<input id="client-email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@email.com"><small>Enviaremos os detalhes da reserva para este e-mail.</small></label>
             <label class="input-label" for="observations">Observações <span class="optional-label">opcional</span><textarea id="observations" maxlength="500" rows="3" placeholder="Preferências ou informações importantes"></textarea><small>O profissional responsável receberá esta informação.</small></label>
+            <label class="notification-option"><input id="whatsapp-opt-in" type="checkbox"> <span>Quero receber avisos sobre esta reserva pelo WhatsApp, quando disponível.</span></label>
+            <p class="error" role="alert"></p>
             <button id="to-review" class="primary" type="button"><span>Revisar agendamento</span><b>→</b></button>
           </section>
 
           <section class="step hidden" data-step="3">
-            <button class="back" type="button" data-back="2">← Voltar</button><span class="step-kicker">ÚLTIMA CONFERÊNCIA</span><h2>Seu momento está quase reservado.</h2><p class="description">Confira os detalhes antes de confirmar.</p><div id="review" class="review"></div><button id="confirm" class="primary" type="button"><span>Confirmar meu agendamento</span><b>✓</b></button><p class="legal">Ao confirmar, você concorda em receber mensagens relacionadas a este agendamento.</p>
+            <button class="back" type="button" data-back="2">← Voltar</button><h2>Confira os dados da reserva</h2><div id="review" class="review"></div><p class="error" role="alert"></p><button id="confirm" class="primary" type="button"><span>Confirmar meu agendamento</span><b>✓</b></button>
           </section>
-          <p id="error" class="error" role="alert"></p>
         </div>
       </section>
     </section>
@@ -119,7 +122,7 @@
       <div class="success-brand"><img class="shop-logo" src="/assets/cortaflow-icon-default.png" alt="" width="38" height="38"><span class="shop-brand-name">CORTAFLOW</span><strong><i></i> Confirmado</strong></div>
       <div class="success-icon">✓</div>
       <span class="step-kicker">RESERVA CONCLUÍDA</span>
-      <h2>Seu horário está reservado.</h2>
+      <h2 id="success-title" tabindex="-1">Seu horário está reservado.</h2>
       <p>Confira abaixo todos os detalhes do seu atendimento.</p>
       <div id="summary" class="summary"></div>
       <div class="reservation-guidance"><span>i</span><p><b>Antes de sair de casa</b>Chegue com 5 minutos de antecedência para aproveitar sua experiência com tranquilidade.</p></div>
@@ -127,7 +130,7 @@
     </div>
   </section>
 
-  <dialog id="lookup"><form method="dialog"><div class="dialog-head"><div><span class="step-kicker">CONSULTA RÁPIDA</span><h2>Minhas reservas</h2></div><button value="cancel" class="close" type="submit" aria-label="Fechar">×</button></div><p class="dialog-copy">Use o mesmo WhatsApp informado no agendamento.</p><label class="input-label" for="lookup-phone">Telefone<input id="lookup-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></label><button id="lookup-submit" type="button" class="primary"><span>Consultar agora</span><b>→</b></button><div id="lookup-result"></div></form></dialog>
-  <script src="/cliente.js?v=20260801-maps-v3"></script>
+  <dialog id="lookup" aria-labelledby="lookup-title"><form method="dialog"><div class="dialog-head"><h2 id="lookup-title">Minhas reservas</h2><button value="cancel" class="close" type="submit" aria-label="Fechar">×</button></div><p class="dialog-copy">Fale com a barbearia para consultar ou alterar seu atendimento.</p><a id="lookup-whatsapp" class="primary link-button" target="_blank" rel="noopener" hidden>Falar no WhatsApp</a><p id="lookup-unavailable" class="helper" hidden>Esta barbearia ainda não informou um número de contato nesta página.</p></form></dialog>
+  <script src="/cliente.js?v=20261201-booking"></script>
 </body>
 </html>

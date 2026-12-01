@@ -33,7 +33,10 @@ async function api(path, options = {}) {
     const response = await fetch('/api' + path, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
     const contentType = response.headers.get('content-type') || '';
     const data = contentType.includes('application/json') ? await response.json() : null;
-    if (!response.ok) throw new Error(data?.detail || 'Não foi possível concluir a operação.');
+    if (!response.ok) {
+      const message = typeof data?.detail === 'string' ? data.detail : 'Não foi possível concluir a operação. Confira os dados e tente novamente.';
+      throw Object.assign(new Error(message), { status: response.status });
+    }
     return data;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('A conexão demorou demais. Tente novamente.');
@@ -58,14 +61,22 @@ function setStep(step) {
   $('#step-label').textContent = `Etapa ${step} de 3`;
   $('#step-title').textContent = ['Escolha seu horário', 'Seus dados', 'Revise e confirme'][step - 1];
   $('#progress-bar').style.width = `${step * 33.33}%`;
-  $$('.progress-steps span').forEach((element, index) => element.classList.toggle('active', index < step));
-  $('#error').textContent = '';
-  requestAnimationFrame(() => {
-    const bookingShell = $('.booking-shell');
-    if (!bookingShell) return;
-    const target = bookingShell.getBoundingClientRect().top + window.scrollY - 16;
-    window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+  $$('.progress-steps span').forEach((element, index) => {
+    element.classList.toggle('active', index < step);
+    if (index === step - 1) element.setAttribute('aria-current', 'step');
+    else element.removeAttribute('aria-current');
   });
+  $$('.step .error').forEach((element) => { element.textContent = ''; });
+  $('#step-title').focus({ preventScroll: true });
+  $('.booking-shell').scrollIntoView({ block: 'start' });
+}
+
+function shopWhatsApp(message) {
+  const number = String(shop?.telefone || '').replace(/\D/g, '');
+  const destination = /^\d{10,11}$/.test(number) ? '55' + number : number;
+  return /^55\d{10,11}$/.test(destination)
+    ? 'https://wa.me/' + destination + '?text=' + encodeURIComponent(message)
+    : '';
 }
 
 async function init() {
@@ -137,8 +148,10 @@ async function loadSlots() {
   const requestId = ++availabilityRequest;
   slot = null;
   $('#to-details').disabled = true;
+  $('#booking-selection').hidden = true;
   $('#slot-count').textContent = '';
   if (!service || !barber || !dateInput.value) {
+    $('#slots').removeAttribute('aria-busy');
     $('#slots').innerHTML = '<p class="helper">Escolha um serviço, um profissional e uma data.</p>';
     return;
   }
@@ -148,7 +161,8 @@ async function loadSlots() {
   try {
     const result = await api(`${publicBase()}/horarios?data=${dateInput.value}&barbeiro_id=${barber.id}&servico_id=${service.id}`);
     if (requestId !== availabilityRequest) return;
-    $('#slot-count').textContent = result.horarios.length ? `${result.horarios.length} opções` : '';
+    const total = result.horarios.length;
+    $('#slot-count').textContent = total ? `${total} ${total === 1 ? 'opção' : 'opções'}` : '';
     $('#slots').innerHTML = result.horarios.map((hour) => `<button class="slot" type="button" aria-pressed="false" data-hour="${escapeHTML(hour)}">${escapeHTML(hour)}</button>`).join('') || '<p class="helper">Nenhum horário livre neste dia. Escolha outra data ou profissional.</p>';
     $$('.slot').forEach((button) => {
       button.onclick = () => {
@@ -158,6 +172,8 @@ async function loadSlots() {
           element.setAttribute('aria-pressed', String(element === button));
         });
         $('#to-details').disabled = false;
+        $('#booking-selection').textContent = `${service.nome} · ${formatDate(dateInput.value)} às ${slot} · ${money(service.preco)}`;
+        $('#booking-selection').hidden = false;
       };
     });
   } catch (error) {
@@ -168,7 +184,10 @@ async function loadSlots() {
   }
 }
 
-function showError(message) { $('#error').textContent = message; }
+function showError(message, field) {
+  $('.step:not(.hidden) .error').textContent = message;
+  if (field) $(field).focus();
+}
 function formatDate(value) { return new Date(value + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); }
 
 dateInput.onchange = loadSlots;
@@ -177,9 +196,9 @@ $$('[data-back]').forEach((button) => { button.onclick = () => setStep(Number(bu
 $('#phone').oninput = (event) => { event.target.value = phone(event.target.value); };
 
 $('#to-review').onclick = () => {
-  if ($('#name').value.trim().length < 2) return showError('Informe seu nome completo.');
-  if ($('#phone').value.replace(/\D/g, '').length < 10) return showError('Informe um WhatsApp válido.');
-  if (!$('#client-email').checkValidity()) return showError('Informe um e-mail válido.');
+  if ($('#name').value.trim().length < 2) return showError('Informe seu nome completo.', '#name');
+  if ($('#phone').value.replace(/\D/g, '').length < 10) return showError('Informe um WhatsApp válido.', '#phone');
+  if (!$('#client-email').checkValidity()) return showError('Informe um e-mail válido.', '#client-email');
   const icons = {
     person: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.1-5.4 7-5.4s6.3 1.9 7 5.4"/></svg>',
     calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 9h16M8 13h3M8 16h5"/></svg>',
@@ -211,9 +230,12 @@ $('#confirm').onclick = async () => {
   const button = $('#confirm');
   if (button.disabled || !service || !barber || !slot) return;
   button.disabled = true;
+  const back = $('[data-back="2"]');
+  back.disabled = true;
+  showError('');
   button.textContent = 'Confirmando...';
   try {
-    const appointment = await api(`${publicBase()}/agendamentos`, { method: 'POST', body: JSON.stringify({ barbeiro_id: barber.id, servico_id: service.id, cliente_nome: $('#name').value.trim(), cliente_telefone: $('#phone').value, cliente_email: $('#client-email').value.trim(), data_hora: `${dateInput.value}T${slot}:00`, servico: service.nome, preco: Number(service.preco), duracao_minutos: service.duracao_minutos, observacoes: $('#observations').value.trim(), whatsapp_autorizado: true }) });
+    const appointment = await api(`${publicBase()}/agendamentos`, { method: 'POST', body: JSON.stringify({ barbeiro_id: barber.id, servico_id: service.id, cliente_nome: $('#name').value.trim(), cliente_telefone: $('#phone').value, cliente_email: $('#client-email').value.trim(), data_hora: `${dateInput.value}T${slot}:00`, servico: service.nome, preco: Number(service.preco), duracao_minutos: service.duracao_minutos, observacoes: $('#observations').value.trim(), whatsapp_autorizado: $('#whatsapp-opt-in').checked }) });
     const reference = String(appointment.id).padStart(4, '0');
     const locationLogo = shop.logo_url
       ? `<span class="summary-shop-logo"><img src="${escapeHTML(shop.logo_url)}" alt="Logo da ${escapeHTML(shop.nome)}"></span>`
@@ -226,46 +248,35 @@ $('#confirm').onclick = async () => {
       ? `<a class="summary-maps" href="${escapeHTML(mapsUrl)}" target="_blank" rel="noopener">Ver no Maps <span aria-hidden="true">↗</span></a>`
       : '';
     $('#summary').innerHTML = `<div class="summary-highlight"><small>DATA E HORÁRIO</small><strong>${formatDate(dateInput.value)}</strong><b>${escapeHTML(slot)}</b></div><div class="summary-grid"><div><small>Serviço</small><b>${escapeHTML(service.nome)}</b></div><div><small>Profissional</small><b>${escapeHTML(barber.name)}</b></div><div><small>Duração</small><b>${service.duracao_minutos} minutos</b></div><div><small>Valor</small><b>${money(service.preco)}</b></div></div><div class="summary-location">${locationLogo}<p><small>LOCAL CONFIRMADO</small><b>${escapeHTML(shop.nome)}</b><em>${escapeHTML(address || 'Endereço informado pela barbearia')}</em>${mapsLink}</p><span class="summary-verified" aria-label="Local confirmado">✓</span></div><div class="summary-code"><span>NÚMERO DA RESERVA</span><b>#${escapeHTML(reference)}</b></div>`;
-    const shopPhone = String(shop.telefone || '').replace(/\D/g, '');
     const whatsapp = $('#whatsapp');
-    if (shopPhone.length >= 10) {
-      const destination = shopPhone.startsWith('55') ? shopPhone : `55${shopPhone}`;
-      whatsapp.href = `https://wa.me/${destination}?text=${encodeURIComponent(`Olá! Minha reserva #${reference} está confirmada para ${formatDate(dateInput.value)} às ${slot}.`)}`;
-      whatsapp.classList.remove('hidden');
-    } else {
-      whatsapp.classList.add('hidden');
-    }
+    const contact = shopWhatsApp(`Olá! Minha reserva #${reference} está confirmada para ${formatDate(dateInput.value)} às ${slot}.`);
+    if (contact) whatsapp.href = contact;
+    whatsapp.classList.toggle('hidden', !contact);
+    $$('body > header, body > main, body > footer').forEach((element) => { element.inert = true; });
+    document.body.classList.add('booking-confirmed');
     $('#success').classList.remove('hidden');
+    $('#success-title').focus({ preventScroll: true });
   } catch (error) {
-    setStep(1);
+    if (error.status === 409) {
+      setStep(1);
+      loadSlots();
+      $('#date').focus();
+    }
     showError(error.message);
-    await loadSlots();
   } finally {
     button.disabled = false;
+    back.disabled = false;
     button.innerHTML = '<span>Confirmar meu agendamento</span><b>✓</b>';
   }
 };
 
-$('#find').onclick = (event) => {
-  event.preventDefault();
+$('#find').onclick = () => {
+  const contact = shopWhatsApp('Olá! Gostaria de consultar uma reserva.');
+  const link = $('#lookup-whatsapp');
+  if (contact) link.href = contact;
+  link.hidden = !contact;
+  $('#lookup-unavailable').hidden = Boolean(contact);
   $('#lookup').showModal();
-  $('#lookup-result').textContent = 'Para consultar ou alterar uma reserva, entre em contato com a barbearia. Seu telefone sozinho não permite acessar dados pessoais.';
-  $('#lookup-phone').hidden = true;
-  $('#lookup-submit').hidden = true;
-  $('#lookup-phone').closest('label').hidden = true;
-  $('#lookup .dialog-copy').textContent = 'Fale com a barbearia para consultar ou alterar seu atendimento.';
 };
-$('#lookup-submit').onclick = async () => {
-  const value = $('#lookup-phone').value;
-  if (value.replace(/\D/g, '').length < 10) return;
-  $('#lookup-result').innerHTML = '<p class="helper">Consultando...</p>';
-  try {
-    const list = await api(`${publicBase()}/reservas/${encodeURIComponent(value)}`);
-    $('#lookup-result').innerHTML = list.length ? list.map((item) => `<div class="lookup-item"><b>${formatDate(item.data_hora.slice(0, 10))} às ${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><small>${escapeHTML(item.barbeiro_nome)} · ${escapeHTML(item.servico)} · ${escapeHTML(item.status)}</small></div>`).join('') : '<p class="helper">Nenhuma reserva recente encontrada para este número.</p>';
-  } catch (error) {
-    $('#lookup-result').innerHTML = `<p class="error">${escapeHTML(error.message)}</p>`;
-  }
-};
-$('#lookup-phone').oninput = (event) => { event.target.value = phone(event.target.value); };
 
 init();
