@@ -2099,10 +2099,10 @@ html[data-theme="dark"] :is(.agenda-card-actions, .appointment-actions) .appoint
 .payment-check::before { content: ''; width: 5px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 .payment-option input:checked + .payment-tile .payment-check { display: grid; }
 .payment-icon { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 9px; }
-.payment-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-.payment-icon--pix { color: #076650; background: #dbf7ee; }
-.payment-icon--dinheiro { color: #73531b; background: #fff0ce; }
-.payment-icon--cartao { color: #3c4c8e; background: #e7ecff; }
+.payment-icon img { display: block; width: 24px; height: 24px; }
+.payment-icon--pix { background: #dbf7ee; }
+.payment-icon--dinheiro { background: #fff0ce; }
+.payment-icon--cartao { background: #e7ecff; }
 .payment-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .finance-payments { margin: 0 0 16px; padding: 18px; }
 .finance-payments h2 { margin: 0; font-size: 17px; }

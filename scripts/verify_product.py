@@ -278,7 +278,10 @@ def run():
                 assert appointment_changes == ["PUT", "DELETE"]
                 for method in ["Pix", "Dinheiro", "Cartão"]:
                     assert form.get_by_role("radio", name=method).is_visible()
-                assert form.locator(".payment-icon svg:visible").count() == 3
+                for icon in ["pix", "dinheiro", "cartao"]:
+                    image = form.locator(f'.payment-icon img[src="/assets/payments/{icon}.svg"]')
+                    assert image.is_visible()
+                    assert image.evaluate("(image) => image.decode().then(() => image.naturalWidth === 48)")
                 assert not form.locator(".payment-option input:checked").count()
                 assert "30,00" in form.locator(".payment-summary-amount").inner_text()
                 form.get_by_role("radio", name="Dinheiro").focus()

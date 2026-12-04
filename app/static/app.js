@@ -12,11 +12,6 @@ const localDate = () => {
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 const statusLabel = { agendado: 'Agendado', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', realizado: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
 const paymentMethods = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', sem_registro: 'Sem registro' };
-const paymentIcons = {
-  pix: '<path d="M5 7h1.8c.7 0 1.1.2 1.6.7l2.3 2.3a1.8 1.8 0 0 0 2.6 0l2.3-2.3c.5-.5.9-.7 1.6-.7H19m-14 10h1.8c.7 0 1.1-.2 1.6-.7l2.3-2.3a1.8 1.8 0 0 1 2.6 0l2.3 2.3c.5.5.9.7 1.6.7H19"/><path d="M10.6 3.6a2 2 0 0 1 2.8 0l7 7a2 2 0 0 1 0 2.8l-7 7a2 2 0 0 1-2.8 0l-7-7a2 2 0 0 1 0-2.8z"/>',
-  dinheiro: '<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><circle cx="12" cy="12" r="2.4"/><path d="M6 10v4m12-4v4"/>',
-  cartao: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 9.5h18M6.5 14.5h3m3 0H14"/>'
-};
 
 let token = localStorage.getItem('token');
 let barbers = [];
@@ -1447,7 +1442,7 @@ async function concludeAppointment(id) {
     <label class="payment-option">
       <input type="radio" name="forma_pagamento" value="${method}" required>
       <span class="payment-tile">
-        <span class="payment-icon payment-icon--${method}" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">${paymentIcons[method]}</svg></span>
+        <span class="payment-icon payment-icon--${method}"><img src="/assets/payments/${method}.svg" alt="" width="24" height="24"></span>
         <strong>${paymentMethods[method]}</strong>
         <span class="payment-check" aria-hidden="true"></span>
       </span>
