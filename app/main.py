@@ -1136,9 +1136,12 @@ def subscription_details(user=Depends(current_user)):
         stripe_customer_id,stripe_subscription_id,data_assinatura
         FROM barbearias WHERE id=%s""",
         (user["barbearia_id"],))
+    return _subscription_payload(shop, bool(shop["stripe_customer_id"] and shop["stripe_subscription_id"]))
+
+
+def _subscription_payload(shop: dict, managed_by_stripe: bool) -> dict:
     plan = shop["subscription_plan"]
     period_end = shop["subscription_current_period_end"]
-    managed_by_stripe = bool(shop["stripe_customer_id"] and shop["stripe_subscription_id"])
     return {
         "active": bool(shop["plano_ativo"]),
         "plan": plan,
@@ -1492,6 +1495,44 @@ def access_context(user=Depends(panel_user)):
         "perfil": user["perfil"], "barbearia_id": user["barbearia_id"],
         "barbeiro_id": user.get("barbeiro_id"),
     }
+
+
+@app.get("/api/painel/contexto")
+def panel_context(user=Depends(authenticated_user)):
+    context = access_context(user)
+    if user["perfil"] == "barbeiro":
+        if not user["plano_ativo"]:
+            raise HTTPException(402, "Escolha uma assinatura para liberar o painel")
+    else:
+        context["assinatura"] = _subscription_payload(user, user["managed_by_stripe"])
+    return context
+
+
+@app.get("/api/painel/resumo")
+def panel_summary(data: date, user=Depends(current_user)):
+    inicio = datetime.combine(data, time.min)
+    fim = inicio + timedelta(days=1)
+    shop_id = user["barbearia_id"]
+    can_view_loyalty = "fidelidade" in PLAN_FEATURES.get(user["subscription_plan"] or "", set())
+    return one("""WITH agenda AS (
+        SELECT a.*, b.nome AS barbeiro_nome
+        FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id
+        WHERE a.barbearia_id=%s AND a.data_hora>=%s AND a.data_hora<%s
+    )
+    SELECT
+        (SELECT COALESCE(SUM(preco),0) FROM agenda WHERE status IN ('concluido','realizado')) AS total,
+        (SELECT COUNT(*) FROM agenda WHERE status IN ('concluido','realizado')) AS cortes,
+        (SELECT COALESCE(json_agg(agenda ORDER BY data_hora),'[]'::json) FROM agenda) AS agendamentos,
+        (SELECT COALESCE(json_agg(baixo_estoque ORDER BY nome),'[]'::json) FROM (
+            SELECT nome,quantidade_estoque FROM produtos
+            WHERE barbearia_id=%s AND quantidade_estoque<=3 ORDER BY nome LIMIT 2
+        ) baixo_estoque) AS estoque,
+        (SELECT COALESCE(json_agg(proximos ORDER BY total_cortes DESC),'[]'::json) FROM (
+            SELECT cliente_nome,cliente_telefone,total_cortes,10-(total_cortes%%10) AS cortes_para_premio
+            FROM fidelidade_cliente
+            WHERE %s AND barbearia_id=%s AND 10-(total_cortes%%10)<=2
+            ORDER BY total_cortes DESC LIMIT 2
+        ) proximos) AS fidelidade""", (shop_id, inicio, fim, shop_id, can_view_loyalty, shop_id))
 
 
 @app.get("/api/push/config")

@@ -410,7 +410,7 @@ async function start() {
   $('#today').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
   $('#agenda-date').value = localDate();
   try {
-    sessionContext = await api('/auth/contexto');
+    sessionContext = await api('/painel/contexto');
     localStorage.setItem('name', sessionContext.nome || 'gestor');
     applyAccessMode();
     if (sessionContext.perfil === 'barbeiro') {
@@ -422,8 +422,8 @@ async function start() {
       await loadDashboard();
       return;
     }
-    await confirmCheckout();
-    subscription = await api('/billing/subscription');
+    const confirmedCheckout = await confirmCheckout();
+    subscription = confirmedCheckout ? await api('/billing/subscription') : sessionContext.assinatura;
     applyPlanAccess(subscription);
     if (!subscription.active) {
       document.body.classList.add('subscription-locked');
@@ -431,8 +431,7 @@ async function start() {
       return;
     }
     document.body.classList.remove('subscription-locked');
-    await Promise.all([loadBarbers(), loadServices(), loadProfile()]);
-    await loadDashboard();
+    await Promise.all([loadDashboard(), loadBarbers(), loadServices(), loadProfile()]);
     if (location.hash === '#agenda') show('agenda');
   } catch (error) {
     if (/Sessão expirada|Autenticação|Token inválido/i.test(error.message)) {
@@ -464,6 +463,7 @@ async function confirmCheckout() {
     toast('Checkout cancelado. Nenhuma cobrança foi feita.');
   }
   if (checkout) history.replaceState({}, '', '/painel');
+  return checkout === 'sucesso' && Boolean(sessionId);
 }
 
 async function loadSubscription() {
@@ -940,19 +940,29 @@ function appointmentPaymentTag(appointment) {
 async function loadDashboard() {
   const today = localDate();
   const barberMode = sessionContext?.perfil === 'barbeiro';
-  const [rawReport, appointments, dashboardProducts, dashboardClients] = await Promise.all([
-    api(barberMode ? '/barbeiro/resumo?data=' + today : '/relatorios/dia?data=' + today),
-    api('/agendamentos?data=' + today),
-    barberMode ? Promise.resolve([]) : api('/produtos'),
-    barberMode ? Promise.resolve([]) : api('/relatorios/fidelidade')
-  ]);
+  let summary;
+  let appointments;
+  let dashboardProducts = [];
+  let dashboardClients = [];
+  let commission;
+  if (barberMode) {
+    const [individual, agenda] = await Promise.all([
+      api('/barbeiro/resumo?data=' + today),
+      api('/agendamentos?data=' + today)
+    ]);
+    summary = { total: individual.faturamento, cortes: individual.cortes };
+    appointments = agenda;
+    commission = individual.comissao;
+  } else {
+    summary = await api('/painel/resumo?data=' + today);
+    appointments = summary.agendamentos;
+    dashboardProducts = summary.estoque;
+    dashboardClients = summary.fidelidade;
+  }
   rememberAppointments(appointments);
-  const report = barberMode
-    ? { total: { total: rawReport.faturamento, cortes: rawReport.cortes } }
-    : rawReport;
-  $('#revenue').textContent = money(report.total.total);
-  $('#cuts').textContent = report.total.cortes;
-  if (barberMode) $('#team-count').textContent = money(rawReport.comissao);
+  $('#revenue').textContent = money(summary.total);
+  $('#cuts').textContent = summary.cortes;
+  if (barberMode) $('#team-count').textContent = money(commission);
   const upcoming = appointments.filter((appointment) => new Date(appointment.data_hora) > new Date() && !['cancelado', 'concluido', 'realizado', 'nao_compareceu'].includes(appointment.status));
   $('#upcoming-count').textContent = upcoming.length;
   $('#upcoming').innerHTML = upcoming.slice(0, 6).map(appointmentHTML).join('') || `<div class="list-empty">
@@ -968,7 +978,7 @@ async function loadDashboard() {
   $('#hero-next-detail').textContent = nextAppointment
     ? `${nextAppointment.cliente_nome} · ${nextAppointment.servico}`
     : 'nenhum atendimento próximo';
-  $('#hero-pace').textContent = `${Number(report.total.cortes || 0)} realizado${Number(report.total.cortes || 0) === 1 ? '' : 's'}`;
+  $('#hero-pace').textContent = `${Number(summary.cortes || 0)} realizado${Number(summary.cortes || 0) === 1 ? '' : 's'}`;
   $('#hero-pace-detail').textContent = upcoming.length
     ? `${upcoming.length} horário${upcoming.length === 1 ? '' : 's'} ainda pela frente`
     : 'dia concluído ou agenda livre';

@@ -172,8 +172,13 @@ def run():
                 def panel_route(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/api/"):
-                        if path == "/api/auth/contexto":
-                            data = {"perfil": "administrador", "nome": "Leonardo", "barbearia_id": 1}
+                        if path == "/api/painel/contexto":
+                            data = {"perfil": "administrador", "nome": "Leonardo", "barbearia_id": 1,
+                                    "assinatura": {"active": True, "plan": "premium",
+                                                   "features": ["relatorios", "financeiro", "exportacoes"]}}
+                        elif path == "/api/painel/resumo":
+                            data = {"total": 270, "cortes": 6, "agendamentos": [agenda_record] if agenda_record else [],
+                                    "estoque": [], "fidelidade": []}
                         elif path == "/api/billing/subscription":
                             data = {"active": True, "plan": "premium", "features": ["relatorios", "financeiro", "exportacoes"]}
                         elif path == "/api/barbearia/perfil":
