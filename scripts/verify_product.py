@@ -240,9 +240,9 @@ def run():
                                     "por_forma": {key: amount if method == key else 0 for key in ("pix", "dinheiro", "cartao")}}
                         elif path == "/api/financeiro/resumo":
                             method = agenda_record.get("forma_pagamento")
-                            data = {"faturamento_total": 30, "faturamento_servicos": 30, "faturamento_produtos": 0,
-                                    "comissoes": 0, "custos_produtos": 0, "despesas_total": 0, "lucro_liquido": 30,
-                                    "margem_liquida": 100, "recebimentos_servicos": {key: 30 if method == key else 0
+                            data = {"faturamento_total": 90, "faturamento_servicos": 80, "faturamento_produtos": 10,
+                                    "comissoes": 35, "custos_produtos": 5, "despesas_total": 20, "lucro_liquido": 30,
+                                    "margem_liquida": 33.333, "recebimentos_servicos": {key: 30 if method == key else 0
                                     for key in ("pix", "dinheiro", "cartao", "sem_registro")}}
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
@@ -410,6 +410,13 @@ def run():
                 page.click('[data-view="financeiro"]')
                 page.locator("#finance-payment-cartao").filter(has_text="30,00").wait_for()
                 assert page.locator("#finance-payment-pix").inner_text().endswith("0,00")
+                for selector, amount in (
+                    ("#finance-revenue", "90,00"), ("#finance-outflows", "60,00"),
+                    ("#finance-outflow-commissions", "35,00"), ("#finance-outflow-products", "5,00"),
+                    ("#finance-outflow-expenses", "20,00"), ("#finance-profit", "30,00"),
+                ):
+                    assert page.locator(selector).inner_text().endswith(amount)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 assert not errors, errors
                 page.close()
             print("PASS: agenda, customer registration, payment pending, receiving, cash and correction history at 360, 390, 768, 1024, 1440, 1920px")

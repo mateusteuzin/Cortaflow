@@ -1795,7 +1795,7 @@ function renderFinanceCharts(result) {
       : new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
     return `<text x="${x}" y="${height-5}" text-anchor="middle">${date ? label : '—'}</text>`;
   }).join('');
-  $('#finance-breakdown').innerHTML = `<div class="finance-line-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Fluxo de entradas e saídas"><g class="chart-grid">${grid}${labels}</g><path class="finance-income-line" d="${path('income')}"/><path class="finance-outflow-line" d="${path('outflow')}"/></svg></div>`;
+  $('#finance-breakdown').innerHTML = `<div class="finance-line-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Faturamento e despesas cadastradas ao longo do período"><g class="chart-grid">${grid}${labels}</g><path class="finance-income-line" d="${path('income')}"/><path class="finance-outflow-line" d="${path('outflow')}"/></svg></div>`;
   const groups = Object.values((result.despesas || []).reduce((all, item) => { const label = item.categoria_label || expenseCategories[item.categoria] || 'Outros'; all[label] = (all[label] || 0) + Number(item.valor || 0); return all; }, {}));
   const entries = Object.entries((result.despesas || []).reduce((all, item) => { const label = item.categoria_label || expenseCategories[item.categoria] || 'Outros'; all[label] = (all[label] || 0) + Number(item.valor || 0); return all; }, {}));
   const total = Number(result.despesas_total || 0);
@@ -1880,9 +1880,16 @@ async function loadFinance() {
   const barberFilter = barberId ? `&barbeiro_id=${encodeURIComponent(barberId)}` : '';
   const result = await api(`/financeiro/resumo?periodo=${period}&mes=${month}&ano=${year}${barberFilter}`);
   financeExpenses = result.despesas || [];
-  const outflows = Number(result.comissoes) + Number(result.custos_produtos) + Number(result.despesas_total);
+  const commissions = Number(result.comissoes);
+  const productCosts = Number(result.custos_produtos);
+  const expenses = Number(result.despesas_total);
+  const outflows = commissions + productCosts + expenses;
   $('#finance-revenue').textContent = money(result.faturamento_total);
   $('#finance-outflows').textContent = money(outflows);
+  $('#finance-outflow-commissions').textContent = money(commissions);
+  $('#finance-outflow-products').textContent = money(productCosts);
+  $('#finance-outflow-expenses').textContent = money(expenses);
+  $('#finance-outflow-scope').hidden = !barberId;
   $('#finance-profit').textContent = money(result.lucro_liquido);
   $('#finance-margin').textContent = `${Number(result.margem_liquida).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   $('#expense-total').textContent = money(result.despesas_total);
@@ -1894,13 +1901,6 @@ async function loadFinance() {
   $('#finance-payment-pending').hidden = !Number(payments.pendente);
   $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
   $('.finance-profit-card').classList.toggle('is-negative', Number(result.lucro_liquido) < 0);
-  const rows = [
-    ['Faturamento de serviços', result.faturamento_servicos, 'positive'],
-    ['Vendas de produtos', result.faturamento_produtos, 'positive'],
-    ['Comissões da equipe', -Number(result.comissoes), 'negative'],
-    ['Custos dos produtos', -Number(result.custos_produtos), 'negative'],
-    ['Despesas cadastradas', -Number(result.despesas_total), 'negative'],
-  ];
   renderFinanceCharts(result);
 }
 

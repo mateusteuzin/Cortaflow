@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261204-caixa">
+  <link rel="stylesheet" href="/styles.css?v=20261204-finance-breakdown">
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
 </head>
 <body data-product="panel">
@@ -280,9 +280,18 @@
         <div class="metrics finance-metrics">
           <article class="metric-card"><span>FATURAMENTO</span><strong id="finance-revenue">R$ 0,00</strong><small>serviços e produtos</small></article>
           <article class="metric-card"><span>SAÍDAS</span><strong id="finance-outflows">R$ 0,00</strong><small>comissões, custos e despesas</small></article>
-          <article class="metric-card finance-profit-card"><span>LUCRO LÍQUIDO</span><strong id="finance-profit">R$ 0,00</strong><small>resultado depois de todos os custos</small></article>
+          <article class="metric-card finance-profit-card"><span>LUCRO LÍQUIDO</span><strong id="finance-profit">R$ 0,00</strong><small>faturamento menos saídas</small></article>
           <article class="metric-card"><span>MARGEM</span><strong id="finance-margin">0%</strong><small>percentual que ficou no negócio</small></article>
         </div>
+        <section class="panel finance-outflow-details" aria-labelledby="finance-outflow-title">
+          <h2 id="finance-outflow-title">Composição das saídas</h2>
+          <dl class="finance-outflow-list">
+            <div><dt>Comissões dos barbeiros</dt><dd id="finance-outflow-commissions">R$ 0,00</dd></div>
+            <div><dt>Custo dos produtos vendidos</dt><dd id="finance-outflow-products">R$ 0,00</dd></div>
+            <div><dt>Despesas cadastradas</dt><dd id="finance-outflow-expenses">R$ 0,00</dd></div>
+          </dl>
+          <p id="finance-outflow-scope" hidden>Para ver as despesas da barbearia, selecione Toda a equipe.</p>
+        </section>
         <section class="panel finance-payments" aria-labelledby="finance-payments-title">
           <h2 id="finance-payments-title">Recebimentos por forma de pagamento</h2>
           <p>Pagamentos registrados para os serviços do período e profissional selecionados.</p>
@@ -292,15 +301,15 @@
             <div><dt>Cartão</dt><dd id="finance-payment-cartao">R$ 0,00</dd></div>
           </dl>
           <p id="finance-payment-pending" hidden>A receber pelos atendimentos do período <strong id="finance-payment-pending-value">R$ 0,00</strong></p>
-          <p id="finance-payment-legacy" hidden>Atendimentos sem forma registrada: <strong id="finance-payment-sem_registro">R$ 0,00</strong></p>
+          <p id="finance-payment-legacy" hidden>Atendimentos concluídos sem forma de pagamento informada: <strong id="finance-payment-sem_registro">R$ 0,00</strong></p>
         </section>
         <div class="finance-grid">
           <div class="panel finance-composition">
-            <div class="panel-head"><div><span class="eyebrow">MOVIMENTO DO PERÍODO</span><h2>Fluxo financeiro</h2></div><span class="finance-legend"><i></i> Entradas <i></i> Saídas</span></div>
+            <div class="panel-head"><div><span class="eyebrow">MOVIMENTO DO PERÍODO</span><h2>Fluxo financeiro</h2></div><span class="finance-legend"><i></i> Faturamento <i></i> Despesas cadastradas</span></div>
             <div id="finance-breakdown"></div>
           </div>
           <div class="panel expense-panel">
-            <div class="panel-head"><div><span class="eyebrow">CONTROLE DE SAÍDAS</span><h2>Despesas do mês</h2></div><strong id="expense-total">R$ 0,00</strong></div>
+            <div class="panel-head"><div><span class="eyebrow">CONTROLE DE SAÍDAS</span><h2>Despesas cadastradas</h2></div><strong id="expense-total">R$ 0,00</strong></div>
             <div id="expense-list"></div>
           </div>
         </div>
@@ -469,6 +478,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261204-brand"></script>
+  <script src="/app.js?v=20261204-finance-breakdown"></script>
 </body>
 </html>

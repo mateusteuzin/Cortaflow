@@ -2104,6 +2104,18 @@ html[data-theme="dark"] :is(.agenda-card-actions, .appointment-actions) .appoint
 .payment-icon--dinheiro { background: #fff0ce; }
 .payment-icon--cartao { background: #e7ecff; }
 .payment-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.finance-outflow-details { margin: 0 0 16px; padding: 18px; }
+.finance-outflow-details h2 { margin: 0; font-size: 17px; }
+.finance-outflow-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 20px; margin: 12px 0 0; }
+.finance-outflow-list > div { min-width: 0; padding-top: 9px; border-top: 1px solid var(--line); }
+.finance-outflow-list dt, .finance-outflow-details p { color: var(--muted); font-size: 13px; }
+.finance-outflow-list dd { margin: 4px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.finance-outflow-details p { margin: 10px 0 0; }
+@media (max-width: 620px) {
+  .finance-outflow-list { display: block; }
+  .finance-outflow-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; }
+  .finance-outflow-list dd { margin: 0; text-align: right; }
+}
 .finance-payments { margin: 0 0 16px; padding: 18px; }
 .finance-payments h2 { margin: 0; font-size: 17px; }
 .finance-payments p { margin: 5px 0 0; font-size: 13px; color: var(--muted); }
