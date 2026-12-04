@@ -41,6 +41,7 @@ def run():
                 pending = []
                 submissions = []
                 blackbarber = width in (360, 390, 1440, 1920)
+                mobile_blackbarber = blackbarber and width <= 680
                 slug = "blackbarber" if blackbarber else "central"
                 old_logo = base + "/uploads/old-shop-logo.png"
                 def route_request(route):
@@ -86,30 +87,69 @@ def run():
                     page.screenshot(path=str(ARTIFACTS / f"blackbarber-cover-{width}.png"))
                 else:
                     assert cover.get_attribute("src").endswith("/barber-hero.webp")
-                page.click("#find")
+                lookup_trigger = "#nav-reservations" if mobile_blackbarber else "#find"
+                page.click(lookup_trigger)
                 assert urlparse(page.locator("#lookup-whatsapp").get_attribute("href")).path == "/5511999999999"
                 page.locator("#lookup .close").click()
+                if mobile_blackbarber:
+                    assert page.locator(lookup_trigger).evaluate("(button) => document.activeElement === button")
                 page.locator(".service-option").first.click()
                 page.locator(".professional").first.click()
                 page.wait_for_timeout(50)
+                if mobile_blackbarber:
+                    page.locator("#change-booking-selection").click()
                 page.locator(".service-option").nth(1).click()
+                if mobile_blackbarber:
+                    page.locator(".professional").first.click()
                 page.wait_for_timeout(50)
-                assert len(pending) == 2, "Two availability requests expected"
-                pending[1].fulfill(json={"horarios": ["14:00"]})
+                assert len(pending) == (3 if mobile_blackbarber else 2)
+                pending[-1].fulfill(json={"horarios": ["14:00"]})
                 page.wait_for_timeout(50)
-                pending[0].fulfill(json={"horarios": ["09:00"]})
+                for stale in pending[:-1]:
+                    stale.fulfill(json={"horarios": ["09:00"]})
                 page.wait_for_timeout(100)
-                assert page.locator(".slot").first.inner_text() == "14:00", "Stale availability overwrote current service"
-                date_button = page.locator("#quick-dates [data-date]").nth(1)
+                visible_slots = page.locator(".slot:visible")
+                assert visible_slots.first.inner_text() == "14:00", "Stale availability overwrote current service"
+                request_count = len(pending)
+                if mobile_blackbarber:
+                    current_month = page.locator("#calendar-month").inner_text()
+                    assert page.locator("#previous-month").is_disabled()
+                    assert page.locator('.calendar-day[aria-current="date"]').count() == 1
+                    page.locator("#next-month").click()
+                    assert page.locator("#calendar-month").inner_text() != current_month
+                    page.locator("#previous-month").click()
+                    assert page.locator("#calendar-month").inner_text() == current_month
+                    page.locator("#next-month").click()
+                    assert len(pending) == request_count, "Browsing months queried availability"
+                    date_list = "#calendar-days"
+                    date_button = page.locator(f"{date_list} [data-date]:enabled").first
+                    assert date_button.bounding_box()["height"] >= 44
+                else:
+                    date_list = "#quick-dates"
+                    date_button = page.locator(f"{date_list} [data-date]").nth(1)
                 selected_day = date_button.get_attribute("data-date")
-                date_button.click()
-                page.locator(f'#quick-dates [data-date="{selected_day}"][aria-pressed="true"]').wait_for()
-                assert parse_qs(urlparse(pending[2].request.url).query)["data"] == [selected_day]
-                pending[2].fulfill(json={"horarios": ["14:00"]})
+                with page.expect_request(lambda request: "/horarios?" in request.url):
+                    date_button.click()
+                page.locator(f'{date_list} [data-date="{selected_day}"][aria-pressed="true"]').wait_for()
+                assert len(pending) == request_count + 1
+                assert parse_qs(urlparse(pending[-1].request.url).query)["data"] == [selected_day]
+                pending[-1].fulfill(json={"horarios": ["11:30", "12:00", "17:30", "18:00"] if mobile_blackbarber else ["14:00"]})
+                visible_slots.first.wait_for()
+                if mobile_blackbarber:
+                    assert visible_slots.all_inner_texts() == ["11:30"]
+                    page.get_by_role("button", name="Tarde", exact=True).click()
+                    assert visible_slots.all_inner_texts() == ["12:00", "17:30"]
+                    page.get_by_role("button", name="Noite", exact=True).click()
+                    assert visible_slots.all_inner_texts() == ["18:00"]
                 page.screenshot(path=str(ARTIFACTS / f"booking-{width}.png"), full_page=True)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Booking overflow at {width}"
-                page.locator(".slot").first.click()
-                assert page.locator(".slot").first.get_attribute("aria-pressed") == "true"
+                visible_slots.first.click()
+                assert visible_slots.first.get_attribute("aria-pressed") == "true"
+                if mobile_blackbarber:
+                    next_step = page.locator("#to-details").bounding_box()
+                    bottom_nav = page.locator(".booking-nav").bounding_box()
+                    assert next_step["y"] + next_step["height"] <= bottom_nav["y"]
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-calendar-{width}.png"))
                 page.click("#to-details")
                 page.fill("#name", "Cliente de teste")
                 page.fill("#phone", "11999999999")
@@ -130,8 +170,11 @@ def run():
                     assert fallback.locator("img").count() == 0
                 page.click("#confirm")
                 page.locator('[data-step="1"] .error').get_by_text("Horário indisponível").wait_for()
-                pending[3].fulfill(json={"horarios": ["15:00"]})
-                page.locator(".slot").first.click()
+                pending[-1].fulfill(json={"horarios": ["15:00"]})
+                visible_slots.first.click()
+                if mobile_blackbarber:
+                    assert page.get_by_role("button", name="Manhã", exact=True).is_disabled()
+                    assert page.get_by_role("button", name="Noite", exact=True).is_disabled()
                 page.click("#to-details")
                 assert page.locator("#client-email").input_value() == "teste@example.com"
                 page.check("#whatsapp-opt-in")
@@ -150,7 +193,7 @@ def run():
                 page.locator(".restart").scroll_into_view_if_needed()
                 assert not errors, errors
                 page.close()
-            print("PASS: booking, quick dates, conflict recovery, email and WhatsApp at 360, 390, 768, 1024, 1440, 1920px")
+            print("PASS: booking, dates, mobile calendar and shifts, conflict recovery, email and WhatsApp at 360, 390, 768, 1024, 1440, 1920px")
             for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []

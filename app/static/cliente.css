@@ -192,3 +192,68 @@ dialog::backdrop { background: #101010df; }
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+/* The monthly scheduler is available on BlackBarber's mobile booking page. */
+.monthly-calendar, .mobile-selection, .selected-slot-date, .slot-periods, .booking-nav { display: none; }
+.slot-group { display: contents; }
+
+@media (max-width: 680px) {
+  .blackbarber-booking { --booking-nav-height: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .blackbarber-booking main { padding-bottom: var(--booking-nav-height); }
+  .blackbarber-booking #find { display: none; }
+  .blackbarber-booking .identity-copy small { white-space: normal; }
+  .blackbarber-booking[data-mobile-stage="schedule"] .booking-intro { display: none; }
+  .blackbarber-booking[data-mobile-stage="schedule"] .mobile-selection {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-bottom: 1px solid var(--line); padding: 10px 0; color: var(--muted); font-size: 14px;
+  }
+  .blackbarber-booking[data-mobile-stage="schedule"] :is(#service-block, #barber-block),
+  .blackbarber-booking:not([data-mobile-stage="schedule"]) :is(#date-block, #time-block, #booking-actions),
+  .blackbarber-booking :is(.date-picker, #quick-dates) { display: none; }
+
+  .blackbarber-booking .monthly-calendar { display: block; }
+  .calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .calendar-header p { font-weight: 750; }
+  .calendar-header p::first-letter { text-transform: uppercase; }
+  .calendar-controls { display: flex; gap: 6px; }
+  .calendar-controls button, .calendar-day, .slot-periods button {
+    min-width: 0; min-height: 44px; border: 1px solid var(--control-line); border-radius: 6px;
+    padding: 4px; background: var(--raised); color: var(--text); font-size: 13px; font-weight: 650;
+  }
+  .calendar-controls button { display: grid; width: 44px; place-items: center; }
+  .calendar-controls svg, .booking-nav svg {
+    width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+  .calendar-weekdays { margin-bottom: 5px; text-align: center; color: var(--muted); font-size: 12px; }
+  .calendar-day[aria-current="date"] { border-color: var(--brass); box-shadow: inset 0 -2px var(--brass); }
+  .calendar-day[aria-pressed="true"], .slot-periods button[aria-pressed="true"] {
+    border-color: var(--action); background: var(--action); color: var(--action-ink); box-shadow: none;
+  }
+  .calendar-day:disabled, .calendar-controls button:disabled, .slot-periods button:disabled {
+    border-color: var(--line); background: var(--surface); color: var(--muted); opacity: .55;
+  }
+
+  .blackbarber-booking .selected-slot-date { display: block; margin: -4px 0 11px; color: var(--muted); font-size: 13px; }
+  .blackbarber-booking .slot-periods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; margin-bottom: 10px; }
+  .blackbarber-booking .slot-group:not(.is-shown) { display: none; }
+  .blackbarber-booking .booking-actions.has-selection { bottom: var(--booking-nav-height); }
+
+  .blackbarber-booking .booking-nav {
+    position: fixed; z-index: 4; inset: auto 0 0; display: grid; height: var(--booking-nav-height);
+    grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: 8px;
+    padding: 7px 15px calc(7px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line); background: var(--canvas);
+  }
+  .booking-nav button {
+    display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px;
+    padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+    color: var(--text); font-size: 13px; font-weight: 650;
+  }
+  .booking-nav button[aria-current="page"] { border-color: var(--action); color: var(--action); }
+  .blackbarber-booking.booking-confirmed .booking-nav { display: none; }
+}
+
+@media (min-width: 360px) and (max-width: 380px) {
+  .calendar-days { gap: 3px; }
+}

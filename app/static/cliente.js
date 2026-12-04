@@ -9,6 +9,9 @@ document.addEventListener('click', (event) => {
 const bookingMatch = location.pathname.match(/^\/agendar\/([^/]+)\/?$/);
 const bookingSlug = bookingMatch ? decodeURIComponent(bookingMatch[1]).toLowerCase() : '';
 const blackBarberBrand = bookingSlug === 'blackbarber';
+const mobileLayout = matchMedia('(max-width: 680px)');
+const useMobileBooking = () => blackBarberBrand && mobileLayout.matches;
+document.body.classList.toggle('blackbarber-booking', blackBarberBrand);
 const bookingCover = $('#booking-cover');
 bookingCover.classList.toggle('branded-cover', blackBarberBrand);
 bookingCover.src = blackBarberBrand ? '/assets/blackbarber-cover.webp' : '/assets/barber-hero.webp';
@@ -63,7 +66,7 @@ function setStep(step) {
   currentStep = step;
   $$('.step').forEach((element) => element.classList.toggle('hidden', Number(element.dataset.step) !== step));
   $('#step-label').textContent = `Etapa ${step} de 3`;
-  $('#step-title').textContent = ['Escolha seu horário', 'Seus dados', 'Revise e confirme'][step - 1];
+  updateStepTitle();
   $('#progress-bar').style.width = `${step * 33.33}%`;
   $$('.progress-steps span').forEach((element, index) => {
     element.classList.toggle('active', index < step);
@@ -117,6 +120,7 @@ async function init() {
     $('#shop-address').textContent = shop.endereco || 'Agendamento online';
     $$('.shop-brand-name').forEach((element) => { element.textContent = shop.nome; });
     $$('.shop-logo').forEach((image) => setShopImage(image));
+    $('.booking-nav').hidden = !blackBarberBrand;
     if (shop.endereco) {
       const map = $('#shop-map');
       map.href = mapsLink(shop.endereco);
@@ -177,16 +181,70 @@ async function loadBarbers() {
         element.classList.toggle('active', element === button);
         element.setAttribute('aria-pressed', String(element === button));
       });
+      if (blackBarberBrand) openMobileSchedule();
       if ($('#date-block').hidden) {
         $('#date-block').hidden = false;
         $('#time-block').hidden = false;
         $('#booking-actions').hidden = false;
-        showSection('#date-block', '.quick-date[aria-pressed="true"]');
+        if (!useMobileBooking()) showSection('#date-block', '.quick-date[aria-pressed="true"]');
       }
+      if (useMobileBooking()) showSection('#date-block', selectedDateButton);
       loadSlots();
     };
   });
 }
+
+function updateStepTitle() {
+  const mobileTitle = document.body.dataset.mobileStage === 'schedule' ? 'Data e horário' : 'Serviço e profissional';
+  $('#step-title').textContent = [useMobileBooking() ? mobileTitle : 'Escolha seu horário', 'Seus dados', 'Revise e confirme'][currentStep - 1];
+}
+
+function openMobileSchedule() {
+  document.body.dataset.mobileStage = 'schedule';
+  $('#mobile-selection-details').textContent = `${service.nome} · ${barber.name}`;
+  updateStepTitle();
+}
+
+$('#change-booking-selection').onclick = () => {
+  document.body.dataset.mobileStage = 'choices';
+  updateStepTitle();
+  showSection('#service-block', '.service-option[aria-checked="true"]');
+};
+mobileLayout.addEventListener('change', updateStepTitle);
+
+const turns = [
+  { label: 'Manhã', until: 12 },
+  { label: 'Tarde', until: 18 },
+  { label: 'Noite', until: 24 }
+];
+
+function renderSlots(hours) {
+  if (!hours.length) {
+    $('#slots').innerHTML = '<p class="helper">Nenhum horário livre neste dia. Escolha outra data ou profissional.</p>';
+    return;
+  }
+  const hourButton = (hour) => `<button class="slot" type="button" aria-pressed="false" data-hour="${escapeHTML(hour)}">${escapeHTML(hour)}</button>`;
+  if (!blackBarberBrand) {
+    $('#slots').innerHTML = hours.map(hourButton).join('');
+    return;
+  }
+  const groups = turns.map(() => []);
+  for (const hour of hours) {
+    const turn = turns.findIndex(({ until }) => Number(hour.split(':')[0]) < until);
+    if (turn >= 0) groups[turn].push(hour);
+  }
+  const first = groups.findIndex((group) => group.length);
+  $('#slot-periods').innerHTML = turns.map(({ label }, index) => `<button type="button" data-turn="${index}" aria-controls="slot-group-${index}" aria-pressed="${index === first}" ${groups[index].length ? '' : 'disabled'}>${label}</button>`).join('');
+  $('#slot-periods').hidden = false;
+  $('#slots').innerHTML = groups.map((group, index) => `<div class="slot-group${index === first ? ' is-shown' : ''}" id="slot-group-${index}">${group.map(hourButton).join('')}</div>`).join('');
+}
+
+$('#slot-periods').onclick = (event) => {
+  const chosen = event.target.closest('[data-turn]');
+  if (!chosen || chosen.disabled) return;
+  $$('#slot-periods button').forEach((button) => button.setAttribute('aria-pressed', String(button === chosen)));
+  $$('.slot-group').forEach((group) => group.classList.toggle('is-shown', group.id === chosen.getAttribute('aria-controls')));
+};
 
 async function loadSlots() {
   const requestId = ++availabilityRequest;
@@ -195,6 +253,8 @@ async function loadSlots() {
   $('#booking-selection').hidden = true;
   $('#booking-actions').classList.remove('has-selection');
   $('#slot-count').textContent = '';
+  $('#slot-periods').hidden = true;
+  $('#selected-slot-date').textContent = dateInput.value ? formatDate(dateInput.value) : '';
   if (!service || !barber || !dateInput.value) {
     $('#slots').removeAttribute('aria-busy');
     $('#slots').innerHTML = '<p class="helper">Escolha um serviço, um profissional e uma data.</p>';
@@ -207,7 +267,7 @@ async function loadSlots() {
     if (requestId !== availabilityRequest) return;
     const total = result.horarios.length;
     $('#slot-count').textContent = total ? `${total} ${total === 1 ? 'opção' : 'opções'}` : '';
-    $('#slots').innerHTML = result.horarios.map((hour) => `<button class="slot" type="button" aria-pressed="false" data-hour="${escapeHTML(hour)}">${escapeHTML(hour)}</button>`).join('') || '<p class="helper">Nenhum horário livre neste dia. Escolha outra data ou profissional.</p>';
+    renderSlots(result.horarios);
     $$('.slot').forEach((button) => {
       button.onclick = () => {
         slot = button.dataset.hour;
@@ -237,7 +297,7 @@ function showError(message, field) {
 function formatDate(value) { return new Date(value + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); }
 
 function showSection(section, target) {
-  if (!matchMedia('(max-width: 680px)').matches) return;
+  if (!mobileLayout.matches) return;
   $(section).scrollIntoView({ block: 'start', behavior: 'instant' });
   $(target)?.focus({ preventScroll: true });
 }
@@ -265,20 +325,62 @@ function renderQuickDates() {
   }).join('');
 }
 
-$('#quick-dates').onclick = (event) => {
+const firstOfMonth = (value) => new Date(value.getFullYear(), value.getMonth(), 1, 12);
+const currentMonth = firstOfMonth(new Date(dateInput.min + 'T12:00:00'));
+const monthTitle = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
+let shownMonth = currentMonth;
+const selectedDateButton = '#calendar-days [aria-pressed="true"]';
+
+function renderCalendar() {
+  const year = shownMonth.getFullYear();
+  const number = shownMonth.getMonth();
+  const offset = (shownMonth.getDay() + 6) % 7;
+  const days = new Date(year, number + 1, 0, 12).getDate();
+  const blanks = '<span class="calendar-spacer" aria-hidden="true"></span>';
+  $('#calendar-month').textContent = monthTitle.format(shownMonth);
+  $('#previous-month').disabled = shownMonth <= currentMonth;
+  $('#calendar-days').innerHTML = blanks.repeat(offset) + Array.from({ length: days }, (_, index) => {
+    const day = new Date(year, number, index + 1, 12);
+    const value = shortDate(day);
+    const isToday = value === dateInput.min;
+    const disabled = value < dateInput.min;
+    return `<button class="calendar-day" type="button" data-date="${value}" aria-label="${fullDate.format(day)}" ${isToday ? 'aria-current="date"' : ''} aria-pressed="${value === dateInput.value}" ${disabled ? 'disabled' : ''}>${index + 1}</button>`;
+  }).join('') + blanks.repeat((7 - (offset + days) % 7) % 7);
+}
+
+function changeMonth(offset) {
+  shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + offset, 1, 12);
+  renderCalendar();
+  if ($('#previous-month').disabled && document.activeElement === $('#previous-month')) {
+    ($(selectedDateButton) || $('#calendar-days button:not(:disabled)'))?.focus();
+  }
+}
+
+function pickDate(event) {
   const button = event.target.closest('[data-date]');
-  if (!button || button.dataset.date === dateInput.value) return;
+  if (!button || button.disabled || button.dataset.date === dateInput.value) return;
   dateInput.value = button.dataset.date;
   dateInput.dispatchEvent(new Event('change'));
-  $('.quick-date[aria-pressed="true"]')?.focus({ preventScroll: true });
-};
+  event.currentTarget.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+$('#quick-dates').onclick = pickDate;
+$('#calendar-days').onclick = pickDate;
+$('#previous-month').onclick = () => changeMonth(-1);
+$('#next-month').onclick = () => changeMonth(1);
 dateInput.onchange = () => {
-  if (!dateInput.validity.valid) dateInput.value = dateInput.min;
+  if (!dateInput.value || !dateInput.validity.valid) dateInput.value = dateInput.min;
   $('.step:not(.hidden) .error').textContent = '';
   renderQuickDates();
+  if (blackBarberBrand) {
+    shownMonth = firstOfMonth(new Date(dateInput.value + 'T12:00:00'));
+    renderCalendar();
+  }
   loadSlots();
 };
 renderQuickDates();
+if (blackBarberBrand) renderCalendar();
 $('#to-details').onclick = () => setStep(2);
 $$('[data-back]').forEach((button) => { button.onclick = () => setStep(Number(button.dataset.back)); });
 $('#phone').oninput = (event) => { event.target.value = phone(event.target.value); };
@@ -334,7 +436,7 @@ $('#confirm').onclick = async () => {
     const contact = shopWhatsApp(`Olá! Minha reserva #${reference} está confirmada para ${formatDate(dateInput.value)} às ${slot}.`);
     if (contact) whatsapp.href = contact;
     whatsapp.classList.toggle('hidden', !contact);
-    $$('body > header, body > main, body > footer').forEach((element) => { element.inert = true; });
+    $$('body > header, body > main, body > nav, body > footer').forEach((element) => { element.inert = true; });
     document.body.classList.add('booking-confirmed');
     $('#success').classList.remove('hidden');
     $('#success-title').focus({ preventScroll: true });
@@ -342,8 +444,12 @@ $('#confirm').onclick = async () => {
     if (error.status === 409) {
       setStep(1);
       loadSlots();
-      $('#time-block').scrollIntoView({ block: 'start' });
-      $('#date').focus({ preventScroll: true });
+      if (useMobileBooking()) {
+        showSection('#date-block', selectedDateButton);
+      } else {
+        $('#time-block').scrollIntoView({ block: 'start' });
+        $('#date').focus({ preventScroll: true });
+      }
     }
     showError(error.message);
   } finally {
@@ -353,13 +459,24 @@ $('#confirm').onclick = async () => {
   }
 };
 
-$('#find').onclick = () => {
+function openReservations() {
   const contact = shopWhatsApp('Olá! Gostaria de consultar uma reserva.');
   const link = $('#lookup-whatsapp');
   if (contact) link.href = contact;
   link.hidden = !contact;
   $('#lookup-unavailable').hidden = Boolean(contact);
   $('#lookup').showModal();
+}
+
+$('#find').onclick = openReservations;
+$('#nav-reservations').onclick = openReservations;
+$('#nav-book').onclick = () => {
+  const target = currentStep === 1 && useMobileBooking() && document.body.dataset.mobileStage === 'schedule'
+    ? '#date-block'
+    : '.booking-shell';
+  $(target).scrollIntoView({ block: 'start' });
+  if (target === '#date-block') $(selectedDateButton)?.focus({ preventScroll: true });
+  else $('#step-title').focus({ preventScroll: true });
 };
 
 init();
