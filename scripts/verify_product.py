@@ -40,6 +40,9 @@ def run():
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 pending = []
                 submissions = []
+                blackbarber = width in (360, 390, 1440, 1920)
+                slug = "blackbarber" if blackbarber else "central"
+                old_logo = base + "/uploads/old-shop-logo.png"
                 def route_request(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/agendar/"):
@@ -59,8 +62,12 @@ def run():
                                 return
                             data = {"id": 42}
                         else:
-                            data = {"nome": "Barbearia Central", "endereco": "Rua Central, 100", "telefone": "11999999999"}
+                            data = {"nome": "BlackBarber" if blackbarber else "Barbearia Central",
+                                    "endereco": "Rua Central, 100", "telefone": "11999999999",
+                                    "logo_url": old_logo}
                         route.fulfill(body=json.dumps(data), content_type="application/json")
+                    elif route.request.url == old_logo:
+                        route.fulfill(status=404)
                     else:
                         relative = path.lstrip("/")
                         file = ROOT / "app/static" / relative
@@ -69,7 +76,16 @@ def run():
                         else:
                             route.continue_()
                 page.route(base + "/**", route_request)
-                page.goto(base + "/agendar/central")
+                page.goto(f"{base}/agendar/{slug}")
+                page.wait_for_function("document.querySelector('#booking-cover').naturalWidth > 0")
+                cover = page.locator("#booking-cover")
+                if blackbarber:
+                    assert cover.get_attribute("src").endswith("/blackbarber-cover.webp")
+                    assert cover.evaluate("(image) => [image.naturalWidth, image.naturalHeight]") == [1536, 1024]
+                    assert cover.bounding_box()["width"] > cover.bounding_box()["height"]
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-cover-{width}.png"))
+                else:
+                    assert cover.get_attribute("src").endswith("/barber-hero.webp")
                 page.click("#find")
                 assert urlparse(page.locator("#lookup-whatsapp").get_attribute("href")).path == "/5511999999999"
                 page.locator("#lookup .close").click()
@@ -102,6 +118,16 @@ def run():
                 assert page.locator("#client-email").evaluate("(field) => document.activeElement === field")
                 page.fill("#client-email", "teste@example.com")
                 page.click("#to-review")
+                if blackbarber:
+                    mark = page.locator("#review .review-logo img")
+                    mark.wait_for()
+                    assert mark.get_attribute("src").endswith("/blackbarber-mark.webp")
+                    assert mark.evaluate("(image) => image.complete && image.naturalWidth > 0")
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-review-{width}.png"))
+                else:
+                    fallback = page.locator("#review .review-logo")
+                    assert fallback.inner_text() == "BC"
+                    assert fallback.locator("img").count() == 0
                 page.click("#confirm")
                 page.locator('[data-step="1"] .error').get_by_text("Horário indisponível").wait_for()
                 pending[3].fulfill(json={"horarios": ["15:00"]})
@@ -113,6 +139,9 @@ def run():
                 page.click("#confirm")
                 page.locator("#success:not(.hidden)").wait_for()
                 assert "#0042" in page.locator("#summary").inner_text()
+                if blackbarber:
+                    page.locator("#summary .summary-shop-logo img[src$='blackbarber-mark.webp']").wait_for()
+                    assert page.locator(".identity-logo").get_attribute("src").endswith("blackbarber-mark.webp")
                 assert [item["whatsapp_autorizado"] for item in submissions] == [False, True]
                 assert submissions[1]["cliente_email"] == "teste@example.com"
                 contact = urlparse(page.locator("#whatsapp").get_attribute("href"))

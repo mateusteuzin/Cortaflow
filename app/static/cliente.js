@@ -8,6 +8,10 @@ document.addEventListener('click', (event) => {
 });
 const bookingMatch = location.pathname.match(/^\/agendar\/([^/]+)\/?$/);
 const bookingSlug = bookingMatch ? decodeURIComponent(bookingMatch[1]).toLowerCase() : '';
+const blackBarberBrand = bookingSlug === 'blackbarber';
+const bookingCover = $('#booking-cover');
+bookingCover.classList.toggle('branded-cover', blackBarberBrand);
+bookingCover.src = blackBarberBrand ? '/assets/blackbarber-cover.webp' : '/assets/barber-hero.webp';
 const publicBase = () => `/public/barbearias/${encodeURIComponent(bookingSlug)}`;
 const today = () => {
   const now = new Date();
@@ -79,6 +83,30 @@ function shopWhatsApp(message) {
     : '';
 }
 
+function shopLogoSource() {
+  return blackBarberBrand ? '/assets/blackbarber-mark.webp' : shop.logo_url;
+}
+
+function setShopImage(image) {
+  const source = shopLogoSource();
+  if (!source) return;
+  image.addEventListener('error', () => {
+    image.src = '/assets/cortaflow-icon-default.png';
+    image.alt = 'CortaFlow';
+  }, { once: true });
+  image.src = source;
+  image.alt = `Logo da ${shop.nome}`;
+}
+
+function showShopMark(container) {
+  const source = shopLogoSource();
+  if (!source) return;
+  const image = new Image();
+  image.alt = `Logo da ${shop.nome}`;
+  image.addEventListener('load', () => container.replaceChildren(image), { once: true });
+  image.src = source;
+}
+
 async function init() {
   try {
     if (!bookingSlug) throw new Error('Barbearia não encontrada. Verifique se o link está correto.');
@@ -88,16 +116,7 @@ async function init() {
     $('#shop-initials').textContent = initials(shop.nome);
     $('#shop-address').textContent = shop.endereco || 'Agendamento online';
     $$('.shop-brand-name').forEach((element) => { element.textContent = shop.nome; });
-    $$('.shop-logo').forEach((image) => {
-      const fallback = '/assets/cortaflow-icon-default.png';
-      image.src = shop.logo_url || fallback;
-      image.alt = shop.logo_url ? `Logo da ${shop.nome}` : 'CortaFlow';
-      image.addEventListener('error', () => {
-        if (image.src.endsWith(fallback)) return;
-        image.src = fallback;
-        image.alt = 'CortaFlow';
-      }, { once: true });
-    });
+    $$('.shop-logo').forEach((image) => setShopImage(image));
     if (shop.endereco) {
       const map = $('#shop-map');
       map.href = mapsLink(shop.endereco);
@@ -274,15 +293,12 @@ $('#to-review').onclick = () => {
     scissors: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="m8.5 8.5 11 8M8.5 15.5l11-8"/></svg>',
     mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="m4 7 8 6 8-6"/></svg>'
   };
-  const shopLogo = shop.logo_url
-    ? `<img src="${escapeHTML(shop.logo_url)}" alt="Logo da ${escapeHTML(shop.nome)}">`
-    : `<span aria-hidden="true">${escapeHTML(initials(shop.nome))}</span>`;
   const barberVisual = barber.photo
     ? `<span class="review-avatar"><img src="${escapeHTML(barber.photo)}" alt="Foto de ${escapeHTML(barber.name)}"></span>`
     : `<span class="review-icon">${icons.person}</span>`;
   $('#review').innerHTML = `
     <div class="review-brand">
-      <span class="review-logo">${shopLogo}</span>
+      <span class="review-logo"><span aria-hidden="true">${escapeHTML(initials(shop.nome))}</span></span>
       <span class="review-brand-copy"><small>Seu atendimento em</small><b>${escapeHTML(shop.nome)}</b></span>
 
     </div>
@@ -292,6 +308,7 @@ $('#to-review').onclick = () => {
       <div class="review-item"><span class="review-icon">${icons.scissors}</span><span><small>Serviço escolhido</small><b>${escapeHTML(service.nome)}</b><em>${service.duracao_minutos} min · ${money(service.preco)}</em></span></div>
       <div class="review-item review-email"><span class="review-icon">${icons.mail}</span><span><small>E-mail de contato</small><b>${escapeHTML($('#client-email').value.trim())}</b></span></div>
     </div>`;
+  showShopMark($('#review .review-logo'));
   setStep(3);
 };
 
@@ -306,15 +323,13 @@ $('#confirm').onclick = async () => {
   try {
     const appointment = await api(`${publicBase()}/agendamentos`, { method: 'POST', body: JSON.stringify({ barbeiro_id: barber.id, servico_id: service.id, cliente_nome: $('#name').value.trim(), cliente_telefone: $('#phone').value, cliente_email: $('#client-email').value.trim(), data_hora: `${dateInput.value}T${slot}:00`, servico: service.nome, preco: Number(service.preco), duracao_minutos: service.duracao_minutos, observacoes: $('#observations').value.trim(), whatsapp_autorizado: $('#whatsapp-opt-in').checked }) });
     const reference = String(appointment.id).padStart(4, '0');
-    const locationLogo = shop.logo_url
-      ? `<span class="summary-shop-logo"><img src="${escapeHTML(shop.logo_url)}" alt="Logo da ${escapeHTML(shop.nome)}"></span>`
-      : `<span class="summary-shop-logo summary-shop-initials" aria-hidden="true">${escapeHTML(initials(shop.nome))}</span>`;
     const address = String(shop.endereco || '').trim();
     const mapsUrl = address ? mapsLink(address) : '';
     const mapsAnchor = mapsUrl
       ? `<a class="summary-maps" href="${escapeHTML(mapsUrl)}" target="_blank" rel="noopener">Ver no Maps <span aria-hidden="true">↗</span></a>`
       : '';
-    $('#summary').innerHTML = `<div class="summary-highlight"><small>DATA E HORÁRIO</small><strong>${formatDate(dateInput.value)}</strong><b>${escapeHTML(slot)}</b></div><div class="summary-grid"><div><small>Serviço</small><b>${escapeHTML(service.nome)}</b></div><div><small>Profissional</small><b>${escapeHTML(barber.name)}</b></div><div><small>Duração</small><b>${service.duracao_minutos} minutos</b></div><div><small>Valor</small><b>${money(service.preco)}</b></div></div><div class="summary-location">${locationLogo}<p><small>LOCAL DO ATENDIMENTO</small><b>${escapeHTML(shop.nome)}</b><em>${escapeHTML(address || 'Endereço informado pela barbearia')}</em>${mapsAnchor}</p></div><div class="summary-code"><span>NÚMERO DA RESERVA</span><b>#${escapeHTML(reference)}</b></div>`;
+    $('#summary').innerHTML = `<div class="summary-highlight"><small>DATA E HORÁRIO</small><strong>${formatDate(dateInput.value)}</strong><b>${escapeHTML(slot)}</b></div><div class="summary-grid"><div><small>Serviço</small><b>${escapeHTML(service.nome)}</b></div><div><small>Profissional</small><b>${escapeHTML(barber.name)}</b></div><div><small>Duração</small><b>${service.duracao_minutos} minutos</b></div><div><small>Valor</small><b>${money(service.preco)}</b></div></div><div class="summary-location"><span class="summary-shop-logo"><span aria-hidden="true">${escapeHTML(initials(shop.nome))}</span></span><p><small>LOCAL DO ATENDIMENTO</small><b>${escapeHTML(shop.nome)}</b><em>${escapeHTML(address || 'Endereço informado pela barbearia')}</em>${mapsAnchor}</p></div><div class="summary-code"><span>NÚMERO DA RESERVA</span><b>#${escapeHTML(reference)}</b></div>`;
+    showShopMark($('#summary .summary-shop-logo'));
     const whatsapp = $('#whatsapp');
     const contact = shopWhatsApp(`Olá! Minha reserva #${reference} está confirmada para ${formatDate(dateInput.value)} às ${slot}.`);
     if (contact) whatsapp.href = contact;
