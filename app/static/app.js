@@ -12,6 +12,8 @@ const localDate = () => {
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 const statusLabel = { agendado: 'Agendado', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', realizado: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
 const paymentMethods = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', sem_registro: 'Sem registro' };
+const recordedPaymentMethods = ['pix', 'dinheiro', 'cartao'];
+const shopTimeZone = 'America/Fortaleza';
 
 let token = localStorage.getItem('token');
 let barbers = [];
@@ -28,6 +30,8 @@ let agendaWeekRequest = 0;
 let agendaWeekDays = [];
 let agendaWeekAppointments = [];
 let appointmentCache = new Map();
+let cashAppointments = new Map();
+let cashRequest = 0;
 let deferredInstallPrompt = null;
 
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -163,13 +167,18 @@ async function logout({ revoke = true } = {}) {
 
 function show(view) {
   $$('.view').forEach((element) => element.classList.toggle('hidden', element.id !== view));
-  $$('nav button[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
-  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', relatorios: 'Relatórios', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
+  $$('nav button[data-view]').forEach((button) => {
+    const active = button.dataset.view === view;
+    button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa de hoje', financeiro: 'Financeiro', relatorios: 'Relatórios', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
   $('#title').textContent = label;
   const breadcrumb = $('#breadcrumb-current');
   if (breadcrumb) breadcrumb.textContent = label;
   closeSidebar();
-  const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, conta: loadProfile };
+  const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, caixa: loadCash, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, conta: loadProfile };
   if (loaders[view]) loaders[view]().catch((error) => toast(error.message));
 }
 
@@ -275,6 +284,11 @@ function bindAuth() {
 function bindNavigation() {
   $$('nav button[data-view]').forEach((button) => { button.onclick = () => show(button.dataset.view); });
   $$('[data-go]').forEach((button) => { button.onclick = () => show(button.dataset.go); });
+  $('#cash-refresh').onclick = () => loadCash();
+  $('#cash-outstanding-count').onclick = (event) => {
+    event.preventDefault();
+    $('#cash-pending-title').focus();
+  };
   $('#menu').onclick = () => $('.sidebar').classList.contains('open') ? closeSidebar() : openSidebar();
   $('#menu-close').onclick = closeSidebar;
   $('#overlay').onclick = closeSidebar;
@@ -345,6 +359,7 @@ function bindNavigation() {
     }
     if (action === 'add-customer') openCustomer();
     if (action === 'edit-appointment') openAppointment(id);
+    if (action === 'appointment-payment') openPayment(id, Boolean(actionButton.closest('#caixa')));
     const appointmentHandlers = {
       confirm: confirmAppointment, complete: concludeAppointment, 'no-show': markNoShow,
       cancel: cancelAppointment, 'remove-appointment': removeAppointment
@@ -870,7 +885,7 @@ const pendingAppointmentActions = new Set();
 
 function appointmentActionButton(action, id, icon, label, tone = '') {
   const disabled = pendingAppointmentActions.has(Number(id)) ? ' disabled' : '';
-  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${Number(id)}"${disabled}><span aria-hidden="true">${icon}</span><b>${escapeHTML(label)}</b></button>`;
+  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${Number(id)}"${disabled}>${icon ? `<span aria-hidden="true">${icon}</span>` : ''}<b>${escapeHTML(label)}</b></button>`;
 }
 
 function appointmentActions(appointment) {
@@ -880,8 +895,11 @@ function appointmentActions(appointment) {
     return appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger');
   }
   if (['concluido', 'realizado'].includes(status)) {
-    return appointmentActionButton('edit-appointment', id, '✎', 'Editar')
-      + appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger');
+    const payment = appointmentActionButton('appointment-payment', id, '', appointment.pagamento_pendente ? 'Registrar pagamento' : 'Pagamento');
+    return `${payment}<details class="appointment-more"><summary>Mais ações</summary><div class="appointment-more-list">
+      ${appointmentActionButton('edit-appointment', id, '✎', 'Editar')}
+      ${appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger')}
+    </div></details>`;
   }
   const primary = status === 'agendado'
     ? appointmentActionButton('confirm', id, '✓', 'Confirmar', 'success')
@@ -896,7 +914,13 @@ function appointmentActions(appointment) {
 function appointmentHTML(appointment) {
   const status = appointment.status || 'agendado';
   const actions = appointmentActions(appointment);
-  return `<div class="appointment"><div class="appointment-time">${new Date(appointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="appointment-info"><b>${escapeHTML(appointment.cliente_nome)}</b><small><strong>Responsável:</strong> ${escapeHTML(appointment.barbeiro_nome || 'Equipe')} · ${escapeHTML(appointment.servico)} · ${money(appointment.preco)}</small></div><span class="badge status-${escapeHTML(status)}">${escapeHTML(statusLabel[status] || status)}</span><div class="appointment-actions">${actions}</div></div>`;
+  return `<div class="appointment"><div class="appointment-time">${new Date(appointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="appointment-info"><b>${escapeHTML(appointment.cliente_nome)}</b><small><strong>Responsável:</strong> ${escapeHTML(appointment.barbeiro_nome || 'Equipe')} · ${escapeHTML(appointment.servico)} · ${money(appointment.preco)}</small>${appointmentPaymentTag(appointment)}</div><span class="badge status-${escapeHTML(status)}">${escapeHTML(statusLabel[status] || status)}</span><div class="appointment-actions">${actions}</div></div>`;
+}
+
+function appointmentPaymentTag(appointment) {
+  if (!['concluido', 'realizado'].includes(appointment.status)) return '';
+  const label = appointment.pagamento_pendente ? 'Pagamento pendente' : paymentMethods[appointment.forma_pagamento] || 'Pagamento sem registro';
+  return `<small class="appointment-payment-tag${appointment.pagamento_pendente ? ' is-pending' : ''}">${label}</small>`;
 }
 
 async function loadDashboard() {
@@ -1061,7 +1085,7 @@ function renderAgendaCalendar() {
   const today = localDate();
   const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
   const emptyDay = filtered ? 'Sem resultados' : 'Sem agendamentos';
-  const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small></div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item)}</div></article>`; };
+  const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small>${appointmentPaymentTag(item)}</div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item)}</div></article>`; };
   const addForDay = (day) => {
     const key = isoDate(day);
     if (key < today) return '';
@@ -1158,9 +1182,9 @@ function fields(html, title, handler, submitLabel = 'Salvar alterações') {
     const submit = $('#modal-submit');
     submit.disabled = true;
     try {
-      await handler(Object.fromEntries(new FormData(event.target)));
+      const message = await handler(Object.fromEntries(new FormData(event.target)));
       modal.close();
-      toast('Salvo com sucesso');
+      toast(typeof message === 'string' ? message : 'Salvo com sucesso');
     } catch (error) {
       $('#modal-error').textContent = error.message;
     } finally {
@@ -1361,9 +1385,11 @@ async function refreshAfterAppointment(successMessage) {
   const updates = [loadDashboard()];
   if (!$('#agenda').classList.contains('hidden')) updates.push(loadAppointments());
   const results = await Promise.allSettled(updates);
-  toast(results.some((result) => result.status === 'rejected')
+  const message = results.some((result) => result.status === 'rejected')
     ? `${successMessage}. Atualize a página se a agenda ainda mostrar o estado anterior.`
-    : successMessage);
+    : successMessage;
+  toast(message);
+  return message;
 }
 
 async function runAppointmentAction(id, handler) {
@@ -1435,28 +1461,131 @@ function confirmAction({ title = 'Confirmar ação', message = '', confirmLabel 
   });
 }
 
-async function concludeAppointment(id) {
-  const appointment = appointmentCache.get(id);
-  if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
-  const options = ['pix', 'dinheiro', 'cartao'].map((method) => `
+function paymentIcon(method) {
+  return `<span class="payment-icon payment-icon--${method}"><img src="/assets/payments/${method}.svg" alt="" width="24" height="24"></span>`;
+}
+
+function paymentOptions({ allowPending = false, current } = {}) {
+  const options = recordedPaymentMethods.map((method) => `
     <label class="payment-option">
-      <input type="radio" name="forma_pagamento" value="${method}" required>
+      <input type="radio" name="forma_pagamento" value="${method}"${method === current ? ' checked' : ''} required>
       <span class="payment-tile">
-        <span class="payment-icon payment-icon--${method}"><img src="/assets/payments/${method}.svg" alt="" width="24" height="24"></span>
+        ${paymentIcon(method)}
         <strong>${paymentMethods[method]}</strong>
         <span class="payment-check" aria-hidden="true"></span>
       </span>
     </label>`).join('');
-  fields(`<div class="payment-summary">
-      <div class="payment-summary-client"><span>Atendimento</span><strong>${escapeHTML(appointment.cliente_nome)}</strong><small>${escapeHTML(appointment.servico)}</small></div>
-      <div class="payment-summary-amount"><span>Valor do serviço</span><strong>${money(appointment.preco)}</strong></div>
-    </div>
-    <fieldset class="payment-methods"><legend>Como o cliente pagou?</legend><div class="payment-options">${options}</div></fieldset>
-    <p class="payment-note">O pagamento entra no Financeiro. O telefone e o e-mail são removidos deste agendamento ao concluir.</p>`,
-    'Concluir atendimento', async (data) => {
-      const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
-      refreshAfterAppointment(`Atendimento concluído · ${paymentMethods[result.agendamento.forma_pagamento]}`);
-    }, 'Registrar e concluir');
+  const pending = allowPending ? `
+    <label class="payment-option payment-option-pending">
+      <input type="radio" name="forma_pagamento" value="pendente" required>
+      <span class="payment-tile">
+        <span class="payment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+        <span><strong>Ainda não pagou</strong><small>O valor fica em A receber.</small></span>
+        <span class="payment-check" aria-hidden="true"></span>
+      </span>
+    </label>` : '';
+  return `<fieldset class="payment-methods"><legend>${allowPending ? 'Como o cliente pagou?' : 'Forma de pagamento'}</legend><div class="payment-options">${options}${pending}</div></fieldset>`;
+}
+
+function paymentSummary(appointment) {
+  return `<div class="payment-summary">
+    <div class="payment-summary-client"><span>Atendimento</span><strong>${escapeHTML(appointment.cliente_nome)}</strong><small>${escapeHTML(appointment.servico)}</small></div>
+    <div class="payment-summary-amount"><span>Valor do serviço</span><strong>${money(appointment.preco)}</strong></div>
+  </div>`;
+}
+
+async function concludeAppointment(id) {
+  const appointment = appointmentCache.get(id);
+  if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
+  fields(`${paymentSummary(appointment)}
+    ${paymentOptions({ allowPending: true })}
+    <p class="payment-note" id="payment-destination" aria-live="polite">Os pagamentos recebidos aparecem no Caixa de hoje.</p>`,
+  'Concluir atendimento', async (data) => {
+    const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
+    const saved = result.agendamento;
+    const status = saved.pagamento_pendente ? 'Pagamento pendente' : paymentMethods[saved.forma_pagamento];
+    return refreshAfterAppointment(`Atendimento concluído · ${status}`);
+  }, 'Registrar e concluir');
+  const form = $('#modal-form');
+  form.querySelectorAll('[name="forma_pagamento"]').forEach((option) => option.addEventListener('change', () => {
+    const pending = option.value === 'pendente';
+    $('#modal-submit').textContent = pending ? 'Concluir com pagamento pendente' : 'Registrar e concluir';
+    $('#payment-destination').textContent = pending
+      ? 'Registre o pagamento na Agenda ou no Caixa quando o cliente pagar.'
+      : 'Os pagamentos recebidos aparecem no Caixa de hoje.';
+  }));
+}
+
+function openPayment(id, fromCash) {
+  const appointment = (fromCash ? cashAppointments : appointmentCache).get(id);
+  if (!appointment) return toast('Atendimento não encontrado. Atualize a lista.');
+  if ($('#modal').open) return;
+  const current = recordedPaymentMethods.includes(appointment.forma_pagamento) ? appointment.forma_pagamento : null;
+  const title = current ? 'Corrigir forma de pagamento' : 'Registrar pagamento';
+  const status = appointment.pagamento_pendente ? 'Pagamento pendente' : paymentMethods[current] || 'Pagamento sem registro';
+  fields(`${paymentSummary(appointment)}
+    <p class="payment-current">Situação atual <strong>${status}</strong></p>
+    ${paymentOptions({ current })}
+    ${current ? '<div id="payment-reason" hidden><label>Motivo da correção<textarea name="motivo" rows="2" maxlength="240" disabled></textarea></label></div>' : ''}
+    <details class="payment-history">
+      <summary>Histórico de pagamento</summary>
+      <div class="payment-history-content" aria-live="polite"></div>
+    </details>`, title, async (data) => {
+    if (current === data.forma_pagamento) throw new Error('Escolha a forma correta para salvar a alteração.');
+    if (current && !data.motivo?.trim()) throw new Error('Informe o motivo da correção.');
+    await api('/agendamentos/' + id + '/pagamento', { method: 'PATCH', body: JSON.stringify(data) });
+    if (fromCash) {
+      await loadCash();
+      requestAnimationFrame(() => {
+        const rowAction = $('#caixa [data-action="appointment-payment"][data-id="' + id + '"]');
+        if (!$('#caixa').classList.contains('hidden')) (rowAction || $('#cash-received-title')).focus({ preventScroll: Boolean(current) });
+      });
+      return current ? 'Forma de pagamento corrigida' : 'Pagamento registrado';
+    }
+    return refreshAfterAppointment(current ? 'Forma de pagamento corrigida' : 'Pagamento registrado');
+  }, current ? 'Salvar correção' : 'Registrar pagamento');
+  const form = $('#modal-form');
+  if (current) {
+    const reason = $('#payment-reason');
+    const input = reason.querySelector('textarea');
+    form.querySelectorAll('[name="forma_pagamento"]').forEach((option) => option.addEventListener('change', () => {
+      const changed = option.value !== current;
+      reason.hidden = !changed;
+      input.disabled = !changed;
+      input.required = changed;
+    }));
+  }
+  const history = form.querySelector('.payment-history');
+  history.addEventListener('toggle', () => {
+    if (history.open && !history.dataset.loaded) loadPaymentHistory(id, history);
+  });
+}
+
+async function loadPaymentHistory(id, history) {
+  const content = history.querySelector('.payment-history-content');
+  history.dataset.loaded = 'true';
+  content.textContent = 'Carregando histórico…';
+  try {
+    const result = await api('/agendamentos/' + id + '/pagamento/historico');
+    const events = result.historico || [];
+    if (!events.length) {
+      content.textContent = 'Nenhuma atualização registrada.';
+      return;
+    }
+    content.innerHTML = `<ol>${events.map((event) => {
+      const previous = paymentMethods[event.forma_anterior] || 'Sem registro';
+      const next = paymentMethods[event.forma_nova] || 'Pagamento pendente';
+      const description = event.acao === 'corrigido' ? `${previous} → ${next}` : next;
+      const stamp = new Date(event.criado_em).toLocaleString('pt-BR', {
+        timeZone: shopTimeZone, dateStyle: 'short', timeStyle: 'short'
+      });
+      return `<li><strong>${description}</strong><small>${escapeHTML(event.usuario_nome || 'Usuário')} · ${stamp}</small>${event.motivo ? `<p>${escapeHTML(event.motivo)}</p>` : ''}</li>`;
+    }).join('')}</ol>`;
+  } catch {
+    delete history.dataset.loaded;
+    content.innerHTML = '<p>Não foi possível carregar o histórico.</p><button type="button" class="button button-outline">Tentar novamente</button>';
+    content.querySelector('button').onclick = () => loadPaymentHistory(id, history);
+  }
 }
 
 async function cancelAppointment(id) {
@@ -1535,9 +1664,10 @@ function applyAccessMode() {
   $$('.nav-label, #public-booking-link, .quick-actions, .professional-filter-wrap').forEach((element) => element.classList.toggle('hidden', barberMode));
   $('#barber-account-form').classList.toggle('hidden', !barberMode);
   $$('nav button[data-view]').forEach((button) => {
-    button.classList.toggle('hidden', barberMode && !['dashboard', 'agenda', 'relatorios', 'conta'].includes(button.dataset.view));
+    button.classList.toggle('hidden', barberMode && !['dashboard', 'agenda', 'caixa', 'relatorios', 'conta'].includes(button.dataset.view));
   });
   if (barberMode) {
+    $('#cash-description').textContent = 'Acompanhe os pagamentos e as pendências dos seus atendimentos.';
     $('#metric-revenue-label').textContent = 'MEU FATURAMENTO HOJE';
     $('#metric-revenue-note').textContent = 'somente meus serviços realizados';
     $('#metric-team-label').textContent = 'MINHA COMISSÃO HOJE';
@@ -1663,6 +1793,72 @@ function renderFinanceCharts(result) {
   $('#expense-list').innerHTML = `<div class="expense-visual"><div class="expense-donut" style="background:conic-gradient(${stops})"><span><b>${money(total)}</b><small>Total</small></span></div><ul class="expense-legend-list">${legend}</ul></div>`;
 }
 
+function cashRow(item, pending) {
+  const id = Number(item.id);
+  const method = recordedPaymentMethods.includes(item.forma_pagamento) ? item.forma_pagamento : null;
+  const timestamp = pending ? item.data_hora : item.pago_em;
+  const stamp = timestamp ? new Date(timestamp).toLocaleString('pt-BR', {
+    ...(pending ? {} : { timeZone: shopTimeZone }),
+    ...(pending ? { day: '2-digit', month: 'short' } : {}),
+    hour: '2-digit',
+    minute: '2-digit'
+  }) : '';
+  const action = pending ? 'Registrar pagamento' : 'Corrigir / histórico';
+  const client = escapeHTML(item.cliente_nome || 'Cliente');
+  return `<li class="cash-row">
+    <div class="cash-client"><strong>${client}</strong><small>${escapeHTML(item.servico || 'Atendimento')}${item.barbeiro_nome ? ` · ${escapeHTML(item.barbeiro_nome)}` : ''}</small></div>
+    <div class="cash-row-method">${method ? `${paymentIcon(method)}<span>${paymentMethods[method]}</span>` : '<span>Em aberto</span>'}${stamp ? `<time datetime="${escapeHTML(timestamp)}">${stamp}</time>` : ''}</div>
+    <strong class="cash-row-value">${money(item.preco)}</strong>
+    <button type="button" class="button button-outline cash-row-button" data-action="appointment-payment" data-id="${id}" aria-label="${action} de ${client}">${action}</button>
+  </li>`;
+}
+
+async function loadCash() {
+  const request = ++cashRequest;
+  const section = $('#caixa');
+  const content = $('#cash-content');
+  const status = $('#cash-status');
+  const refresh = $('#cash-refresh');
+  status.textContent = 'Carregando caixa…';
+  section.setAttribute('aria-busy', 'true');
+  refresh.disabled = true;
+  try {
+    const result = await api('/financeiro/caixa-hoje');
+    if (request !== cashRequest) return;
+    const received = result.recebimentos || [];
+    const pending = result.pendencias || [];
+    cashAppointments = new Map(received.map((item) => [Number(item.id), item]));
+    pending.forEach((item) => cashAppointments.set(Number(item.id), { ...item, pagamento_pendente: true }));
+    const date = $('#cash-date');
+    date.dateTime = result.data;
+    const formattedDate = new Date(result.data + 'T12:00:00').toLocaleDateString('pt-BR', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+    date.textContent = formattedDate[0].toLocaleUpperCase('pt-BR') + formattedDate.slice(1);
+    $('#cash-received').textContent = money(result.recebido);
+    $('#cash-received-count').textContent = received.length === 1 ? '1 pagamento recebido' : `${received.length} pagamentos recebidos`;
+    $('#cash-outstanding').textContent = money(result.a_receber);
+    $('#cash-outstanding-count').textContent = pending.length === 1 ? 'Ver 1 pendência' : pending.length ? `Ver ${pending.length} pendências` : 'Nenhuma pendência';
+    $('#cash-outstanding-count').hidden = !pending.length;
+    $('#cash-method-totals').innerHTML = recordedPaymentMethods.map((method) => `<div><dt>${paymentIcon(method)}${paymentMethods[method]}</dt><dd>${money(result.por_forma?.[method])}</dd></div>`).join('');
+    $('#cash-pending').innerHTML = pending.map((item) => cashRow(item, true)).join('');
+    $('#cash-movements').innerHTML = received.map((item) => cashRow(item, false)).join('');
+    $('#cash-pending-empty').hidden = Boolean(pending.length);
+    $('#cash-received-empty').hidden = Boolean(received.length);
+    content.hidden = false;
+    status.textContent = '';
+  } catch (error) {
+    if (request !== cashRequest) return;
+    content.hidden = true;
+    status.textContent = `Não foi possível carregar o caixa. ${error.message} Use Atualizar para tentar novamente.`;
+  } finally {
+    if (request === cashRequest) {
+      refresh.disabled = false;
+      section.removeAttribute('aria-busy');
+    }
+  }
+}
+
 async function loadFinance() {
   setupFinanceFilters();
   const period = $('#finance-period').value;
@@ -1682,6 +1878,8 @@ async function loadFinance() {
   for (const method of Object.keys(paymentMethods)) {
     $('#finance-payment-' + method).textContent = money(payments[method] || 0);
   }
+  $('#finance-payment-pending-value').textContent = money(payments.pendente);
+  $('#finance-payment-pending').hidden = !Number(payments.pendente);
   $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
   $('.finance-profit-card').classList.toggle('is-negative', Number(result.lucro_liquido) < 0);
   const rows = [

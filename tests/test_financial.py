@@ -72,17 +72,39 @@ class FinancialCalculationTests(unittest.TestCase):
     @patch("app.main.all_rows")
     @patch("app.main.one", return_value={"nome": "BlackBarber"})
     def test_totals_separate_payment_methods_and_unrecorded_appointments(self, _shop, rows):
+        services = [{"preco": Decimal(amount), "comissao": Decimal(0), "forma_pagamento": method}
+                    for amount, method in [("15.50", "pix"), ("10", "pix"), ("20", "dinheiro"),
+                                           ("35", "cartao"), ("40", None)]]
+        services.append({"preco": Decimal("30"), "comissao": Decimal(0), "pagamento_pendente": True})
         rows.side_effect = [
-            [{"preco": Decimal(amount), "comissao": Decimal(0), "forma_pagamento": method}
-             for amount, method in [("15.50", "pix"), ("10", "pix"), ("20", "dinheiro"),
-                                    ("35", "cartao"), ("40", None)]],
+            services,
             [{"total_venda": Decimal("19"), "total_custo": Decimal(0)}],
             [],
         ]
         result = main.financial_data(7, 7, 2026)
         self.assertEqual(result["recebimentos_servicos"],
-                         {"pix": Decimal("25.50"), "dinheiro": 20, "cartao": 35, "sem_registro": 40})
+                         {"pix": Decimal("25.50"), "dinheiro": 20, "cartao": 35,
+                          "sem_registro": 40, "pendente": 30})
         self.assertEqual(sum(result["recebimentos_servicos"].values()), result["faturamento_servicos"])
+
+    @patch.dict("os.environ", {"APP_TIMEZONE": "America/Fortaleza"})
+    @patch("app.main.local_now", return_value=datetime(2026, 12, 4, 12))
+    @patch("app.main.all_rows")
+    def test_daily_cash_separates_pending_and_scopes_paid_interval_to_local_day(self, rows, _now):
+        paid = {"id": 11, "preco": Decimal("25.50"), "forma_pagamento": "pix", "pagamento_pendente": False}
+        pending = {"id": 12, "preco": Decimal("50"), "forma_pagamento": None, "pagamento_pendente": True}
+        rows.return_value = [paid, pending]
+        result = main.daily_cash({"barbearia_id": 7, "barbeiro_id": 3})
+        self.assertEqual(result, {"data": date(2026, 12, 4), "recebido": Decimal("25.50"),
+            "a_receber": 50, "por_forma": {"pix": Decimal("25.50"), "dinheiro": 0, "cartao": 0},
+            "recebimentos": [paid], "pendencias": [pending]})
+        sql, (shop, start, end, barber) = rows.call_args.args
+        self.assertEqual((shop, barber), (7, 3))
+        self.assertEqual(start.astimezone(timezone.utc), datetime(2026, 12, 4, 3, tzinfo=timezone.utc))
+        self.assertEqual(end.astimezone(timezone.utc), datetime(2026, 12, 5, 3, tzinfo=timezone.utc))
+        self.assertIn("COALESCE(a.pago_em,a.concluido_em) >= %s", sql)
+        self.assertIn("COALESCE(a.pago_em,a.concluido_em) < %s", sql)
+        self.assertIn("AND a.barbeiro_id=%s", sql)
 
 
 class FinancialExportTests(unittest.TestCase):

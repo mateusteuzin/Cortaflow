@@ -1,6 +1,6 @@
 import hashlib, json, logging, os, secrets, time as time_module
 from collections import defaultdict, deque
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -45,7 +45,9 @@ from .runtime import is_vercel, should_run_migrations, should_start_worker
 from .services.appointments import (
     AppointmentNotFoundError,
     InvalidAppointmentStatusError,
+    PaymentCorrectionReasonError,
     complete_appointment,
+    update_appointment_payment,
 )
 
 app = FastAPI(
@@ -106,14 +108,17 @@ def _prune_rate_limit_buckets(now: float) -> None:
                 del storage[key]
 
 
-def local_now() -> datetime:
-    """Horário local usado pela agenda pública, sem depender do fuso do servidor."""
+def app_timezone():
     timezone_name = os.getenv("APP_TIMEZONE", "America/Sao_Paulo").strip()
     try:
-        local_timezone = ZoneInfo(timezone_name)
+        return ZoneInfo(timezone_name)
     except (ZoneInfoNotFoundError, ValueError):
-        local_timezone = timezone(timedelta(hours=-3))
-    return datetime.now(local_timezone).replace(tzinfo=None)
+        return timezone(timedelta(hours=-3))
+
+
+def local_now() -> datetime:
+    """Horário local usado pela agenda pública, sem depender do fuso do servidor."""
+    return datetime.now(app_timezone()).replace(tzinfo=None)
 AUTH_RATE_LIMITS = {
     "/api/auth/register": (5, 600),
     "/api/auth/login": (10, 300),
@@ -311,6 +316,7 @@ def ensure_current_schema():
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS concluido_em TIMESTAMPTZ")
         cur.execute("""ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS forma_pagamento TEXT
             CHECK (forma_pagamento IN ('pix','dinheiro','cartao'))""")
+        cur.execute((Path(__file__).resolve().parents[1] / "sql" / "019_appointment_cash_history.sql").read_text(encoding="utf-8"))
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ DEFAULT NOW()")
         cur.execute("""CREATE TABLE IF NOT EXISTS clientes (
           id SERIAL PRIMARY KEY,
@@ -2048,13 +2054,8 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
         raise HTTPException(403,"O colaborador pode alterar somente os próprios agendamentos")
     if data.status in ('concluido','realizado'):
         if data.forma_pagamento is None:
-            raise HTTPException(422,"Selecione Pix, dinheiro ou cartão para concluir.")
-        try:
-            return complete_appointment(appointment_id,user["barbearia_id"],data.forma_pagamento)
-        except AppointmentNotFoundError:
-            raise HTTPException(404,"Agendamento não encontrado")
-        except InvalidAppointmentStatusError:
-            raise HTTPException(409,"Agendamento cancelado não pode ser concluído")
+            raise HTTPException(422,"Informe a forma de pagamento ou marque como pendente.")
+        return _complete_panel_appointment(appointment_id, data.forma_pagamento, user)
     if data.forma_pagamento is not None:
         raise HTTPException(422,"Registre a forma de pagamento ao concluir o atendimento.")
     values=data.model_dump(exclude_none=True)
@@ -2108,23 +2109,53 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
         background_tasks.add_task(send_appointment_push,appointment_id,"reagendado")
     return current
 
-@app.patch("/api/agendamentos/{appointment_id}/concluir")
-def conclude_appointment(appointment_id:int,data:AppointmentCompletion,user=Depends(panel_user)):
-    if user.get("perfil") == "barbeiro" and not one(
-        "SELECT id FROM agendamentos WHERE id=%s AND barbearia_id=%s AND barbeiro_id=%s",
-        (appointment_id,user["barbearia_id"],user["barbeiro_id"]),
-    ):
-        raise HTTPException(404,"Agendamento não encontrado")
+def _complete_panel_appointment(appointment_id: int, payment_method: str, user: dict):
     try:
-        appointment=complete_appointment(appointment_id,user["barbearia_id"],data.forma_pagamento)
+        return complete_appointment(appointment_id, user["barbearia_id"], payment_method,
+                                    actor=user, barber_id=user.get("barbeiro_id"))
     except AppointmentNotFoundError:
         raise HTTPException(404,"Agendamento não encontrado")
     except InvalidAppointmentStatusError:
         raise HTTPException(409,"Agendamento cancelado não pode ser concluído")
+
+
+@app.patch("/api/agendamentos/{appointment_id}/concluir")
+def conclude_appointment(appointment_id:int,data:AppointmentCompletion,user=Depends(panel_user)):
     return {
         "message":"Agendamento concluído e dados de contato removidos com sucesso.",
-        "agendamento":appointment,
+        "agendamento":_complete_panel_appointment(appointment_id, data.forma_pagamento, user),
     }
+
+
+@app.patch("/api/agendamentos/{appointment_id}/pagamento")
+def register_appointment_payment(appointment_id: int, data: AppointmentPaymentUpdate, user=Depends(panel_user)):
+    try:
+        appointment = update_appointment_payment(appointment_id, user["barbearia_id"], data.forma_pagamento,
+                                                 actor=user, barber_id=user.get("barbeiro_id"), reason=data.motivo)
+    except AppointmentNotFoundError:
+        raise HTTPException(404, "Agendamento não encontrado")
+    except InvalidAppointmentStatusError:
+        raise HTTPException(409, "Conclua o atendimento antes de registrar o pagamento.")
+    except PaymentCorrectionReasonError:
+        raise HTTPException(422, "Informe o motivo da correção da forma de pagamento.")
+    return {"message": "Pagamento atualizado com sucesso.", "agendamento": appointment}
+
+
+@app.get("/api/agendamentos/{appointment_id}/pagamento/historico")
+def appointment_payment_history(appointment_id: int, user=Depends(panel_user)):
+    barber_id = user.get("barbeiro_id")
+    params = (appointment_id, user["barbearia_id"])
+    barber_filter = ""
+    if barber_id is not None:
+        barber_filter = " AND a.barbeiro_id=%s"
+        params += (barber_id,)
+    rows = all_rows("""SELECT h.acao,h.forma_anterior,h.forma_nova,h.usuario_nome,h.criado_em,h.motivo
+        FROM agendamentos a LEFT JOIN agendamento_pagamento_historico h
+          ON h.agendamento_id=a.id AND h.barbearia_id=a.barbearia_id
+        WHERE a.id=%s AND a.barbearia_id=%s""" + barber_filter + " ORDER BY h.id DESC", params)
+    if not rows:
+        raise HTTPException(404, "Agendamento não encontrado")
+    return {"historico": [row for row in rows if row["acao"] is not None]}
 
 @app.delete("/api/agendamentos/{appointment_id}")
 def cancel(appointment_id:int,background_tasks:BackgroundTasks,user=Depends(panel_user)):
@@ -2294,7 +2325,8 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
             raise HTTPException(404,"Profissional não encontrado")
         barber_filter=" AND a.barbeiro_id=%s"
         barber_params=(barbeiro_id,)
-    appointments=all_rows("""SELECT a.data_hora,a.cliente_nome,a.servico,a.preco,a.forma_pagamento,b.nome barbeiro_nome,
+    appointments=all_rows("""SELECT a.data_hora,a.cliente_nome,a.servico,a.preco,a.forma_pagamento,
+        a.pagamento_pendente,b.nome barbeiro_nome,
         ROUND(a.preco*b.comissao_percentual/100,2) comissao
         FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id
         WHERE a.barbearia_id=%s AND a.data_hora>=%s AND a.data_hora<%s
@@ -2310,9 +2342,10 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
     for item in expense_rows:item["categoria_label"]=EXPENSE_CATEGORIES.get(item["categoria"],item["categoria"].title())
     zero=Decimal("0")
     service_revenue=sum((Decimal(item["preco"]) for item in appointments),zero)
-    payment_totals = dict.fromkeys(("pix", "dinheiro", "cartao", "sem_registro"), zero)
+    payment_totals = dict.fromkeys(("pix", "dinheiro", "cartao", "pendente", "sem_registro"), zero)
     for item in appointments:
-        payment_totals[item.get("forma_pagamento") or "sem_registro"] += Decimal(item["preco"])
+        category = "pendente" if item.get("pagamento_pendente") else item.get("forma_pagamento") or "sem_registro"
+        payment_totals[category] += Decimal(item["preco"])
     product_revenue=sum((Decimal(item["total_venda"]) for item in sales),zero)
     commissions=sum((Decimal(item["comissao"]) for item in appointments),zero)
     product_costs=sum((Decimal(item["total_custo"]) for item in sales),zero)
@@ -2329,6 +2362,39 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
         "margem_liquida":(net_profit/gross_revenue*100 if gross_revenue else 0),
         "atendimentos":len(appointments),"atendimentos_detalhes":appointments,
         "vendas_detalhes":sales,"despesas":expense_rows}
+
+@app.get("/api/financeiro/caixa-hoje")
+def daily_cash(user=Depends(panel_user)):
+    local_timezone = app_timezone()
+    today = local_now().date()
+    start = datetime.combine(today, time.min, local_timezone)
+    end = datetime.combine(today + timedelta(days=1), time.min, local_timezone)
+    params = (user["barbearia_id"], start, end)
+    barber_id = user.get("barbeiro_id")
+    barber_filter = ""
+    if barber_id is not None:
+        barber_filter = " AND a.barbeiro_id=%s"
+        params += (barber_id,)
+    rows = all_rows("""SELECT a.id,a.cliente_nome,a.servico,COALESCE(a.valor_recebido,a.preco) preco,
+        b.nome barbeiro_nome,a.data_hora,
+        a.forma_pagamento,a.pagamento_pendente,COALESCE(a.pago_em,a.concluido_em) pago_em
+        FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id AND b.barbearia_id=a.barbearia_id
+        WHERE a.barbearia_id=%s AND a.status IN ('concluido','realizado')
+          AND (a.pagamento_pendente OR (a.forma_pagamento IS NOT NULL
+            AND COALESCE(a.pago_em,a.concluido_em) >= %s AND COALESCE(a.pago_em,a.concluido_em) < %s))"""
+        + barber_filter + " ORDER BY pago_em DESC NULLS LAST,a.data_hora DESC,a.id DESC", params)
+    totals = dict.fromkeys(("pix", "dinheiro", "cartao"), Decimal("0"))
+    received, outstanding = [], []
+    for row in rows:
+        if row["pagamento_pendente"]:
+            outstanding.append(row)
+        else:
+            received.append(row)
+            totals[row["forma_pagamento"]] += row["preco"]
+    return {"data": today, "recebido": sum(totals.values()), "por_forma": totals,
+            "a_receber": sum((row["preco"] for row in outstanding), Decimal("0")),
+            "recebimentos": received, "pendencias": outstanding}
+
 
 @app.get("/api/financeiro/resumo")
 def financial_summary(periodo:str=Query("mensal",pattern="^(mensal|anual)$"),mes:int=Query(1,ge=1,le=12),ano:int=Query(...,ge=2020,le=2100),barbeiro_id:int|None=Query(None,ge=1),user=Depends(current_user)):

@@ -98,6 +98,11 @@ async function init() {
         image.alt = 'CortaFlow';
       }, { once: true });
     });
+    if (shop.endereco) {
+      const map = $('#shop-map');
+      map.href = mapsLink(shop.endereco);
+      map.hidden = false;
+    }
     document.title = `Agende seu horário · ${shop.nome}`;
     $('#loading').classList.add('hidden');
     $('#flow').classList.remove('hidden');
@@ -111,16 +116,31 @@ async function init() {
 async function loadServices() {
   const list = await api(`${publicBase()}/servicos`);
   if (!list.length) throw new Error('Esta barbearia ainda não possui serviços disponíveis.');
-  $('#services').innerHTML = list.map((item, index) => `<button class="service-option" type="button" role="radio" aria-checked="false" aria-label="${escapeHTML(`${item.nome}, ${money(item.preco)}, ${item.duracao_minutos} minutos`)}" data-index="${index}"><span class="service-photo"><img src="${escapeHTML(item.imagem_url || '/assets/service-degrade.webp')}" alt="" loading="lazy"></span><span class="service-copy"><span><b>${escapeHTML(item.nome)}</b><small>${escapeHTML(item.descricao || 'Serviço profissional')}</small></span><strong>${money(item.preco)}</strong><span class="duration">${item.duracao_minutos} minutos</span></span></button>`).join('');
-  $$('.service-option').forEach((button) => {
-    button.onclick = () => {
+  $('#services').innerHTML = list.map((item, index) => `<button class="service-option" type="button" role="radio" aria-checked="false" tabindex="${index === 0 ? 0 : -1}" aria-label="${escapeHTML(`${item.nome}, ${money(item.preco)}, ${item.duracao_minutos} minutos`)}" data-index="${index}"><span class="service-photo">${item.imagem_url ? `<img src="${escapeHTML(item.imagem_url)}" alt="" loading="lazy">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="m8.5 8.5 11 8M8.5 15.5l11-8"/></svg>'}</span><span class="service-copy"><span><b>${escapeHTML(item.nome)}</b><small>${escapeHTML(item.descricao || '')}</small></span><strong>${money(item.preco)}</strong><span class="duration">${item.duracao_minutos} minutos</span></span></button>`).join('');
+  const options = [...$$('.service-option')];
+  $('#services').onkeydown = (event) => {
+    const directions = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+    const direction = directions[event.key];
+    const index = options.indexOf(event.target);
+    if (!direction || index < 0) return;
+    event.preventDefault();
+    const next = options[(index + direction + options.length) % options.length];
+    next.focus();
+    next.click();
+  };
+  options.forEach((button) => {
+    button.onclick = (event) => {
       service = list[Number(button.dataset.index)];
       $$('.service-option').forEach((element) => {
         const selected = element === button;
         element.classList.toggle('active', selected);
         element.setAttribute('aria-checked', String(selected));
+        element.tabIndex = selected ? 0 : -1;
       });
-      $('#barber-block').classList.add('ready');
+      if ($('#barber-block').hidden) {
+        $('#barber-block').hidden = false;
+        if (event.detail) showSection('#barber-block', '.professional');
+      }
       loadSlots();
     };
   });
@@ -129,7 +149,7 @@ async function loadServices() {
 async function loadBarbers() {
   const list = await api(`${publicBase()}/profissionais`);
   if (!list.length) throw new Error('Esta barbearia ainda não possui profissionais disponíveis.');
-  $('#barbers').innerHTML = list.map((item, index) => `<button class="professional" type="button" aria-pressed="false" data-index="${index}"><span class="avatar">${item.foto_url ? `<img src="${escapeHTML(item.foto_url)}" alt="Foto de ${escapeHTML(item.nome)}" loading="lazy">` : escapeHTML(initials(item.nome))}</span><span><b>${escapeHTML(item.nome)}</b><small>Profissional disponível</small></span></button>`).join('');
+  $('#barbers').innerHTML = list.map((item, index) => `<button class="professional" type="button" aria-pressed="false" data-index="${index}"><span class="avatar">${item.foto_url ? `<img src="${escapeHTML(item.foto_url)}" alt="Foto de ${escapeHTML(item.nome)}" loading="lazy">` : escapeHTML(initials(item.nome))}</span><span><b>${escapeHTML(item.nome)}</b></span></button>`).join('');
   $$('.professional').forEach((button) => {
     button.onclick = () => {
       const item = list[Number(button.dataset.index)];
@@ -138,7 +158,12 @@ async function loadBarbers() {
         element.classList.toggle('active', element === button);
         element.setAttribute('aria-pressed', String(element === button));
       });
-      $('#date-block').classList.add('ready');
+      if ($('#date-block').hidden) {
+        $('#date-block').hidden = false;
+        $('#time-block').hidden = false;
+        $('#booking-actions').hidden = false;
+        showSection('#date-block', '.quick-date[aria-pressed="true"]');
+      }
       loadSlots();
     };
   });
@@ -149,13 +174,13 @@ async function loadSlots() {
   slot = null;
   $('#to-details').disabled = true;
   $('#booking-selection').hidden = true;
+  $('#booking-actions').classList.remove('has-selection');
   $('#slot-count').textContent = '';
   if (!service || !barber || !dateInput.value) {
     $('#slots').removeAttribute('aria-busy');
     $('#slots').innerHTML = '<p class="helper">Escolha um serviço, um profissional e uma data.</p>';
     return;
   }
-  $('#time-block').classList.add('ready');
   $('#slots').setAttribute('aria-busy', 'true');
   $('#slots').innerHTML = '<span class="spinner"></span>';
   try {
@@ -174,11 +199,13 @@ async function loadSlots() {
         $('#to-details').disabled = false;
         $('#booking-selection').textContent = `${service.nome} · ${formatDate(dateInput.value)} às ${slot} · ${money(service.preco)}`;
         $('#booking-selection').hidden = false;
+        $('#booking-actions').classList.add('has-selection');
       };
     });
   } catch (error) {
     if (requestId !== availabilityRequest) return;
-    $('#slots').innerHTML = `<p class="helper">${escapeHTML(error.message)}</p>`;
+    $('#slots').innerHTML = `<p class="helper">${escapeHTML(error.message)}</p><button class="back" type="button">Recarregar horários</button>`;
+    $('#slots button').onclick = loadSlots;
   } finally {
     if (requestId === availabilityRequest) $('#slots').setAttribute('aria-busy', 'false');
   }
@@ -190,7 +217,49 @@ function showError(message, field) {
 }
 function formatDate(value) { return new Date(value + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); }
 
-dateInput.onchange = loadSlots;
+function showSection(section, target) {
+  if (!matchMedia('(max-width: 680px)').matches) return;
+  $(section).scrollIntoView({ block: 'start', behavior: 'instant' });
+  $(target)?.focus({ preventScroll: true });
+}
+
+function mapsLink(address) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.nome} ${address}`)}`;
+}
+
+const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
+const month = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
+const shortDate = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+  .map((part) => String(part).padStart(2, '0')).join('-');
+
+function renderQuickDates() {
+  const first = new Date(dateInput.min + 'T12:00:00');
+  const selected = dateInput.value;
+  const range = Array.from({ length: 7 }, (_, offset) => {
+    const day = new Date(first);
+    day.setDate(first.getDate() + offset);
+    return day;
+  });
+  $('#quick-dates').innerHTML = range.map((day, index) => {
+    const value = shortDate(day);
+    return `<button class="quick-date" type="button" data-date="${value}" aria-label="${index === 0 ? 'Hoje, ' : ''}${formatDate(value)}" aria-pressed="${value === selected}"><span>${index === 0 ? 'Hoje' : weekday.format(day).replace('.', '')}</span><b>${day.getDate()}</b><small>${month.format(day).replace('.', '')}</small></button>`;
+  }).join('');
+}
+
+$('#quick-dates').onclick = (event) => {
+  const button = event.target.closest('[data-date]');
+  if (!button || button.dataset.date === dateInput.value) return;
+  dateInput.value = button.dataset.date;
+  dateInput.dispatchEvent(new Event('change'));
+  $('.quick-date[aria-pressed="true"]')?.focus({ preventScroll: true });
+};
+dateInput.onchange = () => {
+  if (!dateInput.validity.valid) dateInput.value = dateInput.min;
+  $('.step:not(.hidden) .error').textContent = '';
+  renderQuickDates();
+  loadSlots();
+};
+renderQuickDates();
 $('#to-details').onclick = () => setStep(2);
 $$('[data-back]').forEach((button) => { button.onclick = () => setStep(Number(button.dataset.back)); });
 $('#phone').oninput = (event) => { event.target.value = phone(event.target.value); };
@@ -214,12 +283,12 @@ $('#to-review').onclick = () => {
   $('#review').innerHTML = `
     <div class="review-brand">
       <span class="review-logo">${shopLogo}</span>
-      <span class="review-brand-copy"><small>Seu atendimento em</small><b>${escapeHTML(shop.nome)}</b><em><i></i> Agenda oficial</em></span>
-      <span class="review-seal" aria-label="Estabelecimento verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 12 2.2 2.2 4.8-5"/><circle cx="12" cy="12" r="9"/></svg></span>
+      <span class="review-brand-copy"><small>Seu atendimento em</small><b>${escapeHTML(shop.nome)}</b></span>
+
     </div>
     <div class="review-details">
       <div class="review-item review-date"><span class="review-icon">${icons.calendar}</span><span><small>Data e horário</small><b>${formatDate(dateInput.value)}</b><strong>${escapeHTML(slot)}</strong></span></div>
-      <div class="review-item review-professional">${barberVisual}<span><small>Profissional</small><b>${escapeHTML(barber.name)}</b><em>Barbeiro selecionado</em></span></div>
+      <div class="review-item review-professional">${barberVisual}<span><small>Profissional</small><b>${escapeHTML(barber.name)}</b></span></div>
       <div class="review-item"><span class="review-icon">${icons.scissors}</span><span><small>Serviço escolhido</small><b>${escapeHTML(service.nome)}</b><em>${service.duracao_minutos} min · ${money(service.preco)}</em></span></div>
       <div class="review-item review-email"><span class="review-icon">${icons.mail}</span><span><small>E-mail de contato</small><b>${escapeHTML($('#client-email').value.trim())}</b></span></div>
     </div>`;
@@ -241,13 +310,11 @@ $('#confirm').onclick = async () => {
       ? `<span class="summary-shop-logo"><img src="${escapeHTML(shop.logo_url)}" alt="Logo da ${escapeHTML(shop.nome)}"></span>`
       : `<span class="summary-shop-logo summary-shop-initials" aria-hidden="true">${escapeHTML(initials(shop.nome))}</span>`;
     const address = String(shop.endereco || '').trim();
-    const mapsUrl = address
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.nome} ${address}`)}`
-      : '';
-    const mapsLink = mapsUrl
+    const mapsUrl = address ? mapsLink(address) : '';
+    const mapsAnchor = mapsUrl
       ? `<a class="summary-maps" href="${escapeHTML(mapsUrl)}" target="_blank" rel="noopener">Ver no Maps <span aria-hidden="true">↗</span></a>`
       : '';
-    $('#summary').innerHTML = `<div class="summary-highlight"><small>DATA E HORÁRIO</small><strong>${formatDate(dateInput.value)}</strong><b>${escapeHTML(slot)}</b></div><div class="summary-grid"><div><small>Serviço</small><b>${escapeHTML(service.nome)}</b></div><div><small>Profissional</small><b>${escapeHTML(barber.name)}</b></div><div><small>Duração</small><b>${service.duracao_minutos} minutos</b></div><div><small>Valor</small><b>${money(service.preco)}</b></div></div><div class="summary-location">${locationLogo}<p><small>LOCAL CONFIRMADO</small><b>${escapeHTML(shop.nome)}</b><em>${escapeHTML(address || 'Endereço informado pela barbearia')}</em>${mapsLink}</p><span class="summary-verified" aria-label="Local confirmado">✓</span></div><div class="summary-code"><span>NÚMERO DA RESERVA</span><b>#${escapeHTML(reference)}</b></div>`;
+    $('#summary').innerHTML = `<div class="summary-highlight"><small>DATA E HORÁRIO</small><strong>${formatDate(dateInput.value)}</strong><b>${escapeHTML(slot)}</b></div><div class="summary-grid"><div><small>Serviço</small><b>${escapeHTML(service.nome)}</b></div><div><small>Profissional</small><b>${escapeHTML(barber.name)}</b></div><div><small>Duração</small><b>${service.duracao_minutos} minutos</b></div><div><small>Valor</small><b>${money(service.preco)}</b></div></div><div class="summary-location">${locationLogo}<p><small>LOCAL DO ATENDIMENTO</small><b>${escapeHTML(shop.nome)}</b><em>${escapeHTML(address || 'Endereço informado pela barbearia')}</em>${mapsAnchor}</p></div><div class="summary-code"><span>NÚMERO DA RESERVA</span><b>#${escapeHTML(reference)}</b></div>`;
     const whatsapp = $('#whatsapp');
     const contact = shopWhatsApp(`Olá! Minha reserva #${reference} está confirmada para ${formatDate(dateInput.value)} às ${slot}.`);
     if (contact) whatsapp.href = contact;
@@ -260,7 +327,8 @@ $('#confirm').onclick = async () => {
     if (error.status === 409) {
       setStep(1);
       loadSlots();
-      $('#date').focus();
+      $('#time-block').scrollIntoView({ block: 'start' });
+      $('#date').focus({ preventScroll: true });
     }
     showError(error.message);
   } finally {

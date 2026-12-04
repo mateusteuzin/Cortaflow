@@ -34,7 +34,7 @@ def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
-            for width, height in [(320, 568), (390, 844), (768, 1024), (1440, 900)]:
+            for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -84,6 +84,12 @@ def run():
                 pending[0].fulfill(json={"horarios": ["09:00"]})
                 page.wait_for_timeout(100)
                 assert page.locator(".slot").first.inner_text() == "14:00", "Stale availability overwrote current service"
+                date_button = page.locator("#quick-dates [data-date]").nth(1)
+                selected_day = date_button.get_attribute("data-date")
+                date_button.click()
+                page.locator(f'#quick-dates [data-date="{selected_day}"][aria-pressed="true"]').wait_for()
+                assert parse_qs(urlparse(pending[2].request.url).query)["data"] == [selected_day]
+                pending[2].fulfill(json={"horarios": ["14:00"]})
                 page.screenshot(path=str(ARTIFACTS / f"booking-{width}.png"), full_page=True)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Booking overflow at {width}"
                 page.locator(".slot").first.click()
@@ -98,7 +104,7 @@ def run():
                 page.click("#to-review")
                 page.click("#confirm")
                 page.locator('[data-step="1"] .error').get_by_text("Horário indisponível").wait_for()
-                pending[2].fulfill(json={"horarios": ["15:00"]})
+                pending[3].fulfill(json={"horarios": ["15:00"]})
                 page.locator(".slot").first.click()
                 page.click("#to-details")
                 assert page.locator("#client-email").input_value() == "teste@example.com"
@@ -115,8 +121,8 @@ def run():
                 page.locator(".restart").scroll_into_view_if_needed()
                 assert not errors, errors
                 page.close()
-            print("PASS: booking, conflict recovery, email and WhatsApp at 320, 390, 768, 1440px")
-            for width, height in [(390, 844), (768, 1024), (1440, 900)]:
+            print("PASS: booking, quick dates, conflict recovery, email and WhatsApp at 360, 390, 768, 1024, 1440, 1920px")
+            for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -125,6 +131,7 @@ def run():
                 new_customers = []
                 appointment_changes = []
                 agenda_record = {}
+                payment_events = []
                 delayed_weeks = []
                 delay_week_requests = False
                 def panel_route(route):
@@ -167,13 +174,39 @@ def run():
                             data = agenda_record
                         elif path == "/api/agendamentos/42/concluir":
                             appointment_changes.append(route.request.post_data_json["forma_pagamento"])
-                            agenda_record.update(status="concluido", forma_pagamento=appointment_changes[-1])
+                            pending = appointment_changes[-1] == "pendente"
+                            agenda_record.update(status="concluido", pagamento_pendente=pending,
+                                                 forma_pagamento=None if pending else appointment_changes[-1])
+                            payment_events.insert(0, {"acao": "pendente" if pending else "registrado",
+                                                      "forma_nova": agenda_record["forma_pagamento"],
+                                                      "criado_em": "2026-12-04T15:00:00Z", "usuario_nome": "Leonardo"})
                             data = {"agendamento": agenda_record}
+                        elif path == "/api/agendamentos/42/pagamento":
+                            change = route.request.post_data_json
+                            previous = agenda_record["forma_pagamento"]
+                            agenda_record.update(forma_pagamento=change["forma_pagamento"], pagamento_pendente=False,
+                                                 pago_em="2026-12-04T15:00:00Z")
+                            payment_events.insert(0, {"acao": "corrigido" if previous else "registrado",
+                                                      "forma_anterior": previous, "forma_nova": change["forma_pagamento"],
+                                                      "criado_em": "2026-12-04T15:00:00Z", "usuario_nome": "Leonardo",
+                                                      "motivo": change.get("motivo")})
+                            data = {"agendamento": agenda_record}
+                        elif path == "/api/agendamentos/42/pagamento/historico":
+                            data = {"historico": payment_events}
+                        elif path == "/api/financeiro/caixa-hoje":
+                            amount = agenda_record.get("preco", 0)
+                            pending = agenda_record.get("pagamento_pendente", False)
+                            method = agenda_record.get("forma_pagamento")
+                            data = {"data": "2026-12-04", "recebido": amount if method else 0,
+                                    "a_receber": amount if pending else 0, "pendencias": [agenda_record] if pending else [],
+                                    "recebimentos": [agenda_record] if method else [],
+                                    "por_forma": {key: amount if method == key else 0 for key in ("pix", "dinheiro", "cartao")}}
                         elif path == "/api/financeiro/resumo":
+                            method = agenda_record.get("forma_pagamento")
                             data = {"faturamento_total": 30, "faturamento_servicos": 30, "faturamento_produtos": 0,
                                     "comissoes": 0, "custos_produtos": 0, "despesas_total": 0, "lucro_liquido": 30,
-                                    "margem_liquida": 100, "recebimentos_servicos": {"pix": 30, "dinheiro": 0,
-                                    "cartao": 0, "sem_registro": 0}}
+                                    "margem_liquida": 100, "recebimentos_servicos": {key: 30 if method == key else 0
+                                    for key in ("pix", "dinheiro", "cartao", "sem_registro")}}
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
                         elif path == "/api/push/config":
@@ -291,17 +324,52 @@ def run():
                 assert form.get_by_role("radio", name="Pix").is_checked()
                 assert form.locator(".payment-check:visible").count() == 1
                 page.locator("#modal").screenshot(path=str(ARTIFACTS / f"payment-{width}.png"))
-                page.get_by_role("button", name="Registrar e concluir").click()
+                form.locator(".payment-option-pending").click()
+                page.get_by_role("button", name="Concluir com pagamento pendente").click()
                 card.get_by_text("Concluído", exact=True).wait_for()
-                assert appointment_changes == ["PUT", "DELETE", "pix"]
+                assert appointment_changes == ["PUT", "DELETE", "pendente"]
+                card.get_by_text("Pagamento pendente", exact=True).wait_for()
+                if width < 821:
+                    page.click("#menu")
+                page.click('[data-view="caixa"]')
+                page.locator("#cash-outstanding").filter(has_text="30,00").wait_for()
+                assert page.locator("#cash-received").inner_text().endswith("0,00")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Cash overflow at {width}"
+                page.screenshot(path=str(ARTIFACTS / f"cash-pending-{width}.png"), full_page=True,
+                                animations="disabled", style="#toast { visibility: hidden }")
+                page.get_by_role("button", name="Registrar pagamento de João Teste").click()
+                form.locator(".payment-option").filter(has_text="Pix").click()
+                page.get_by_role("button", name="Registrar pagamento", exact=True).click()
+                page.locator("#cash-received").filter(has_text="30,00").wait_for()
+                assert page.locator("#cash-outstanding").inner_text().endswith("0,00")
+                assert page.locator("#cash-method-totals > div").filter(has_text="Pix").inner_text().endswith("30,00")
+                page.get_by_role("button", name="Corrigir / histórico de João Teste").click()
+                form.locator(".payment-option").filter(has_text="Cartão").click()
+                form.get_by_role("button", name="Salvar correção").click()
+                assert len(payment_events) == 2
+                form.get_by_label("Motivo da correção").fill("Escolhido no caixa")
+                form.get_by_role("button", name="Salvar correção").click()
+                page.locator("#modal").wait_for(state="hidden")
+                assert page.locator("#cash-method-totals > div").filter(has_text="Pix").inner_text().endswith("0,00")
+                assert page.locator("#cash-method-totals > div").filter(has_text="Cartão").inner_text().endswith("30,00")
+                page.screenshot(path=str(ARTIFACTS / f"cash-received-{width}.png"), full_page=True,
+                                animations="disabled", style="#toast { visibility: hidden }")
+                page.get_by_role("button", name="Corrigir / histórico de João Teste").click()
+                form.get_by_text("Histórico de pagamento", exact=True).click()
+                form.get_by_text("Pix → Cartão", exact=True).wait_for()
+                form.get_by_text("Escolhido no caixa", exact=True).wait_for()
+                form.get_by_text("Pagamento pendente", exact=True).wait_for()
+                assert form.evaluate("(form) => form.scrollWidth <= form.clientWidth + 1")
+                page.locator("#modal").screenshot(path=str(ARTIFACTS / f"payment-history-{width}.png"))
+                page.click("#modal-close")
                 if width < 821:
                     page.click("#menu")
                 page.click('[data-view="financeiro"]')
-                page.locator("#finance-payment-pix").filter(has_text="30,00").wait_for()
-                assert page.locator("#finance-payment-cartao").inner_text().endswith("0,00")
+                page.locator("#finance-payment-cartao").filter(has_text="30,00").wait_for()
+                assert page.locator("#finance-payment-pix").inner_text().endswith("0,00")
                 assert not errors, errors
                 page.close()
-            print("PASS: agenda filters, week navigation, booking actions and customer registration at 390, 768, 1440px")
+            print("PASS: agenda, customer registration, payment pending, receiving, cash and correction history at 360, 390, 768, 1024, 1440, 1920px")
             for width in [390, 768, 1440]:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())

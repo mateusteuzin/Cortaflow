@@ -195,12 +195,20 @@ class Appointment(BaseModel):
 
 
 PaymentMethod = Literal["pix", "dinheiro", "cartao"]
+CompletionPaymentMethod = Literal["pix", "dinheiro", "cartao", "pendente"]
 
 
 class AppointmentCompletion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    forma_pagamento: CompletionPaymentMethod
+
+
+class AppointmentPaymentUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
     forma_pagamento: PaymentMethod
+    motivo: str | None = Field(default=None, max_length=240)
 
 
 class AppointmentUpdate(BaseModel):
@@ -213,7 +221,7 @@ class AppointmentUpdate(BaseModel):
     cliente_email: EmailStr | None = None
     data_hora: datetime | None = None
     status: str | None = None
-    forma_pagamento: PaymentMethod | None = None
+    forma_pagamento: CompletionPaymentMethod | None = None
     servico: str | None = None
     preco: Decimal | None = None
     observacoes: str | None = Field(default=None, max_length=500)

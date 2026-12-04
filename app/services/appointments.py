@@ -9,31 +9,55 @@ class InvalidAppointmentStatusError(Exception):
     pass
 
 
+class PaymentCorrectionReasonError(Exception):
+    pass
+
+
 ACTIVE_STATUSES = ("agendado", "confirmado", "em_andamento")
 COMPLETED_STATUSES = ("concluido", "realizado")
 
 
-def complete_appointment(appointment_id: int, shop_id: int, payment_method: str) -> dict:
+def _locked_appointment(cur, appointment_id, shop_id, barber_id):
+    barber_filter = " AND barbeiro_id=%s" if barber_id is not None else ""
+    params = (appointment_id, shop_id) if barber_id is None else (appointment_id, shop_id, barber_id)
+    cur.execute(
+        "SELECT * FROM agendamentos WHERE id=%s AND barbearia_id=%s" + barber_filter + " FOR UPDATE",
+        params,
+    )
+    appointment = cur.fetchone()
+    if not appointment:
+        raise AppointmentNotFoundError
+    return appointment
+
+
+def _write_payment_history(cur, appointment, action, previous, method, actor, reason=None):
+    cur.execute(
+        """INSERT INTO agendamento_pagamento_historico(
+            agendamento_id,barbearia_id,acao,forma_anterior,forma_nova,usuario_id,usuario_nome,motivo
+        ) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (appointment["id"], appointment["barbearia_id"], action, previous, method,
+         actor["id"], actor["nome"], reason),
+    )
+
+
+def complete_appointment(appointment_id: int, shop_id: int, payment_method: str,
+                         *, actor: dict, barber_id: int | None = None) -> dict:
     """Conclui e anonimiza um agendamento da barbearia em uma transação."""
     with db() as cur:
-        cur.execute(
-            "SELECT * FROM agendamentos WHERE id=%s AND barbearia_id=%s FOR UPDATE",
-            (appointment_id, shop_id),
-        )
-        appointment = cur.fetchone()
-        if not appointment:
-            raise AppointmentNotFoundError
-
+        appointment = _locked_appointment(cur, appointment_id, shop_id, barber_id)
         current_status = appointment["status"]
         if current_status == "cancelado":
             raise InvalidAppointmentStatusError
+        if current_status in COMPLETED_STATUSES:
+            return appointment
 
-        already_completed = current_status in COMPLETED_STATUSES
         phone = appointment.get("cliente_telefone")
+        previous_method = appointment.get("forma_pagamento")
+        pending = payment_method == "pendente" and previous_method is None
+        method = previous_method or (None if pending else payment_method)
 
-        # A fidelidade é a única ação interna que ainda depende do telefone.
-        # Em tentativas idempotentes ela não é executada novamente.
-        if not already_completed and phone:
+        # O cadastro do cliente e a fidelidade precisam do telefone antes da anonimização.
+        if phone:
             cur.execute(
                 """UPDATE clientes SET total_visitas=total_visitas+1,
                     total_gasto=total_gasto+%s,ultima_visita=NOW(),
@@ -54,20 +78,25 @@ def complete_appointment(appointment_id: int, shop_id: int, payment_method: str)
             )
             cur.fetchone()
 
-        cur.execute(
-            """SELECT EXISTS(
-                SELECT 1 FROM agendamentos
-                WHERE barbearia_id=%s AND id<>%s AND cliente_telefone=%s
-                  AND status=ANY(%s)
-            ) AS has_active""",
-            (shop_id, appointment_id, phone, list(ACTIVE_STATUSES)),
-        )
-        has_active = bool(phone and cur.fetchone()["has_active"])
+        has_active = False
+        if phone:
+            cur.execute(
+                """SELECT EXISTS(
+                    SELECT 1 FROM agendamentos
+                    WHERE barbearia_id=%s AND id<>%s AND cliente_telefone=%s
+                      AND status=ANY(%s)
+                ) AS has_active""",
+                (shop_id, appointment_id, phone, list(ACTIVE_STATUSES)),
+            )
+            has_active = cur.fetchone()["has_active"]
 
         cur.execute(
             """UPDATE agendamentos SET
                 status='concluido',
-                forma_pagamento=COALESCE(forma_pagamento,%s),
+                forma_pagamento=%s,
+                pagamento_pendente=%s,
+                pago_em=CASE WHEN NOT %s THEN COALESCE(pago_em,concluido_em,NOW()) END,
+                valor_recebido=CASE WHEN NOT %s THEN COALESCE(valor_recebido,preco) END,
                 cliente_email=NULL,
                 cliente_telefone=NULL,
                 whatsapp_telefone=NULL,
@@ -81,9 +110,12 @@ def complete_appointment(appointment_id: int, shop_id: int, payment_method: str)
                 atualizado_em=NOW()
             WHERE id=%s AND barbearia_id=%s
             RETURNING *""",
-            (payment_method, appointment_id, shop_id),
+            (method, pending, pending, pending, appointment_id, shop_id),
         )
         completed = cur.fetchone()
+        if previous_method is None:
+            _write_payment_history(cur, appointment, "pendente" if pending else "registrado",
+                                   None, method, actor)
 
         # fidelidade_cliente é um cadastro compartilhado: preserve o contato
         # enquanto houver outro agendamento ativo do mesmo cliente.
@@ -95,3 +127,32 @@ def complete_appointment(appointment_id: int, shop_id: int, payment_method: str)
             )
 
         return completed
+
+
+def update_appointment_payment(appointment_id: int, shop_id: int, method: str,
+                               *, actor: dict, barber_id: int | None = None,
+                               reason: str | None = None) -> dict:
+    with db() as cur:
+        appointment = _locked_appointment(cur, appointment_id, shop_id, barber_id)
+        if appointment["status"] not in COMPLETED_STATUSES:
+            raise InvalidAppointmentStatusError
+        previous_method = appointment["forma_pagamento"]
+        if previous_method == method:
+            return appointment
+        if previous_method and not reason:
+            raise PaymentCorrectionReasonError
+
+        # Corrigir a forma não altera a data em que o dinheiro entrou no caixa.
+        cur.execute(
+            """UPDATE agendamentos SET forma_pagamento=%s,pagamento_pendente=FALSE,
+                pago_em=CASE WHEN forma_pagamento IS NULL THEN NOW()
+                             ELSE COALESCE(pago_em,concluido_em) END,
+                valor_recebido=COALESCE(valor_recebido,preco),
+                atualizado_em=NOW()
+            WHERE id=%s AND barbearia_id=%s RETURNING *""",
+            (method, appointment_id, shop_id),
+        )
+        updated = cur.fetchone()
+        _write_payment_history(cur, appointment, "corrigido" if previous_method else "registrado",
+                               previous_method, method, actor, reason)
+        return updated
