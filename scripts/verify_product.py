@@ -163,6 +163,12 @@ def run():
                 payment_events = []
                 delayed_weeks = []
                 delay_week_requests = False
+                shop_slug = "blackbarber" if width in (390, 1440) else "central"
+                panel_logo = "/assets/cortaflow-logo-transparent.png" if width == 768 else "/uploads/panel-logo-missing.png"
+                expected_logo = (
+                    panel_logo if width == 768 else "/assets/blackbarber-mark.webp"
+                    if shop_slug == "blackbarber" else "/assets/cortaflow-icon-default.png"
+                )
                 def panel_route(route):
                     path = urlparse(route.request.url).path
                     if path.startswith("/api/"):
@@ -171,7 +177,9 @@ def run():
                         elif path == "/api/billing/subscription":
                             data = {"active": True, "plan": "premium", "features": ["relatorios", "financeiro", "exportacoes"]}
                         elif path == "/api/barbearia/perfil":
-                            data = {"nome": "Barbearia Central", "slug": "central", "telefone": "11999999999", "email_notificacoes": "teste@example.com"}
+                            data = {"nome": "BlackBarber" if shop_slug == "blackbarber" else "Barbearia Central",
+                                    "slug": shop_slug, "logo_url": panel_logo, "telefone": "11999999999",
+                                    "email_notificacoes": "teste@example.com"}
                         elif path == "/api/barbearia/barbeiros":
                             data = [{"id": 1, "nome": "Leonardo", "ativo": True, "comissao_percentual": 40}]
                         elif path == "/api/servicos":
@@ -253,6 +261,12 @@ def run():
                 page.goto(base + "/app/static/index.html")
                 try:
                     page.locator("#revenue").filter(has_text="270").wait_for(timeout=5000)
+                    for selector in ("#admin-shop-logo", "#account-logo-preview"):
+                        page.wait_for_function(
+                            "([selector, path]) => { const logo = document.querySelector(selector); return logo.getAttribute('src') === path && logo.naturalWidth > 0; }",
+                            arg=[selector, expected_logo],
+                            timeout=5000,
+                        )
                 except Exception:
                     page.screenshot(path=str(ARTIFACTS / "panel-debug.png"), full_page=True)
                     print("Panel errors:", errors, "Toast:", page.locator("#toast").text_content())

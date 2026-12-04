@@ -617,10 +617,23 @@ async function openBillingPortal() {
   }
 }
 
+function setShopLogo(image, profile) {
+  const fallback = profile.slug === 'blackbarber'
+    ? '/assets/blackbarber-mark.webp'
+    : '/assets/cortaflow-icon-default.png';
+  const source = profile.logo_url || fallback;
+  image.onerror = source === fallback ? null : () => {
+    image.onerror = null;
+    image.src = fallback;
+  };
+  image.src = source;
+}
+
 function applyShopBrand(profile) {
   if (!profile) return;
   $('#admin-shop-name').textContent = profile.nome;
-  $('#admin-shop-logo').src = profile.logo_url || '/assets/cortaflow-icon-default.png';
+  setShopLogo($('#admin-shop-logo'), profile);
+  setShopLogo($('#account-logo-preview'), profile);
   const bookingPath = `/agendar/${encodeURIComponent(profile.slug)}`;
   const bookingUrl = new URL(bookingPath, location.origin).href;
   $('#public-booking-link').href = bookingPath;
@@ -659,7 +672,6 @@ async function loadProfile() {
   form.elements.email_notificacoes.value = shopProfile.email_notificacoes || '';
   form.elements.notificar_novos_agendamentos.checked = shopProfile.notificar_novos_agendamentos !== false;
   form.elements.public_booking_enabled.checked = shopProfile.public_booking_enabled !== false;
-  $('#account-logo-preview').src = shopProfile.logo_url || '/assets/cortaflow-icon-default.png';
   renderBusinessHours();
 }
 
