@@ -413,9 +413,6 @@ async function start() {
     sessionContext = await api('/auth/contexto');
     localStorage.setItem('name', sessionContext.nome || 'gestor');
     applyAccessMode();
-    await refreshPushStatus().catch(() => {
-      setPushButton('Indisponível agora', 'Não foi possível consultar as notificações neste momento.', { disabled: true });
-    });
     if (sessionContext.perfil === 'barbeiro') {
       const profile = await loadBarberSelf();
       barbers = [profile];
@@ -443,6 +440,12 @@ async function start() {
       return;
     }
     toast(error.message);
+  } finally {
+    if (sessionContext && token) {
+      void refreshPushStatus().catch(() => {
+        setPushButton('Indisponível agora', 'Não foi possível consultar as notificações neste momento.', { disabled: true });
+      });
+    }
   }
 }
 
@@ -658,10 +661,9 @@ async function copyBookingLink() {
 
 async function loadProfile() {
   if (sessionContext?.perfil === 'barbeiro') return loadBarberSelf();
-  [shopProfile, businessHours, subscription] = await Promise.all([
+  [shopProfile, businessHours] = await Promise.all([
     api('/barbearia/perfil'),
-    api('/barbearia/horarios-funcionamento'),
-    api('/billing/subscription')
+    api('/barbearia/horarios-funcionamento')
   ]);
   renderAccountSubscription(subscription);
   applyShopBrand(shopProfile);
