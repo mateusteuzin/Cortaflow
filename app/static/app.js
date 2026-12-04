@@ -12,6 +12,11 @@ const localDate = () => {
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 const statusLabel = { agendado: 'Agendado', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', realizado: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
 const paymentMethods = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', sem_registro: 'Sem registro' };
+const paymentIcons = {
+  pix: '<path d="M5 7h1.8c.7 0 1.1.2 1.6.7l2.3 2.3a1.8 1.8 0 0 0 2.6 0l2.3-2.3c.5-.5.9-.7 1.6-.7H19m-14 10h1.8c.7 0 1.1-.2 1.6-.7l2.3-2.3a1.8 1.8 0 0 1 2.6 0l2.3 2.3c.5.5.9.7 1.6.7H19"/><path d="M10.6 3.6a2 2 0 0 1 2.8 0l7 7a2 2 0 0 1 0 2.8l-7 7a2 2 0 0 1-2.8 0l-7-7a2 2 0 0 1 0-2.8z"/>',
+  dinheiro: '<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><circle cx="12" cy="12" r="2.4"/><path d="M6 10v4m12-4v4"/>',
+  cartao: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 9.5h18M6.5 14.5h3m3 0H14"/>'
+};
 
 let token = localStorage.getItem('token');
 let barbers = [];
@@ -1438,12 +1443,21 @@ function confirmAction({ title = 'Confirmar ação', message = '', confirmLabel 
 async function concludeAppointment(id) {
   const appointment = appointmentCache.get(id);
   if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
-  const options = ['pix', 'dinheiro', 'cartao'].map((method) =>
-    `<label><input type="radio" name="forma_pagamento" value="${method}" required><span>${paymentMethods[method]}</span></label>`
-  ).join('');
-  fields(`<div class="payment-summary"><div><strong>${escapeHTML(appointment.cliente_nome)}</strong><span>${escapeHTML(appointment.servico)}</span></div><strong>${money(appointment.preco)}</strong></div>
-    <fieldset class="payment-methods"><legend>Forma de pagamento</legend><div class="payment-options">${options}</div></fieldset>
-    <p class="appointment-form-hint">A forma escolhida será registrada no Financeiro. O telefone e o e-mail serão removidos deste agendamento.</p>`,
+  const options = ['pix', 'dinheiro', 'cartao'].map((method) => `
+    <label class="payment-option">
+      <input type="radio" name="forma_pagamento" value="${method}" required>
+      <span class="payment-tile">
+        <span class="payment-icon payment-icon--${method}" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">${paymentIcons[method]}</svg></span>
+        <strong>${paymentMethods[method]}</strong>
+        <span class="payment-check" aria-hidden="true"></span>
+      </span>
+    </label>`).join('');
+  fields(`<div class="payment-summary">
+      <div class="payment-summary-client"><span>Atendimento</span><strong>${escapeHTML(appointment.cliente_nome)}</strong><small>${escapeHTML(appointment.servico)}</small></div>
+      <div class="payment-summary-amount"><span>Valor do serviço</span><strong>${money(appointment.preco)}</strong></div>
+    </div>
+    <fieldset class="payment-methods"><legend>Como o cliente pagou?</legend><div class="payment-options">${options}</div></fieldset>
+    <p class="payment-note">O pagamento entra no Financeiro. O telefone e o e-mail são removidos deste agendamento ao concluir.</p>`,
     'Concluir atendimento', async (data) => {
       const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
       refreshAfterAppointment(`Atendimento concluído · ${paymentMethods[result.agendamento.forma_pagamento]}`);

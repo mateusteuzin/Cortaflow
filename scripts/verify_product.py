@@ -153,7 +153,8 @@ def run():
                         elif path == "/api/agendamentos" and route.request.method == "POST":
                             manual_appointments.append(route.request.post_data_json)
                             data = {"id": 42}
-                            agenda_record.update(manual_appointments[-1], id=42, status="agendado", barbeiro_nome="Leonardo")
+                            agenda_record.update(manual_appointments[-1], id=42, status="agendado",
+                                                 barbeiro_nome="Leonardo", servico="Corte", preco=30)
                         elif path == "/api/agendamentos/semana":
                             if delay_week_requests:
                                 delayed_weeks.append(route)
@@ -277,7 +278,16 @@ def run():
                 assert appointment_changes == ["PUT", "DELETE"]
                 for method in ["Pix", "Dinheiro", "Cartão"]:
                     assert form.get_by_role("radio", name=method).is_visible()
-                form.get_by_role("radio", name="Pix").check()
+                assert form.locator(".payment-icon svg:visible").count() == 3
+                assert not form.locator(".payment-option input:checked").count()
+                assert "30,00" in form.locator(".payment-summary-amount").inner_text()
+                form.get_by_role("radio", name="Dinheiro").focus()
+                page.keyboard.press("ArrowRight")
+                assert form.get_by_role("radio", name="Cartão").is_checked()
+                form.locator(".payment-option").filter(has_text="Pix").click()
+                assert form.get_by_role("radio", name="Pix").is_checked()
+                assert form.locator(".payment-check:visible").count() == 1
+                page.locator("#modal").screenshot(path=str(ARTIFACTS / f"payment-{width}.png"))
                 page.get_by_role("button", name="Registrar e concluir").click()
                 card.get_by_text("Concluído", exact=True).wait_for()
                 assert appointment_changes == ["PUT", "DELETE", "pix"]
