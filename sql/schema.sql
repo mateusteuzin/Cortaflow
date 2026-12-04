@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS agendamentos (
  status VARCHAR(20) DEFAULT 'agendado' CHECK(status IN ('agendado','confirmado','em_andamento','concluido','realizado','cancelado','nao_compareceu')),
  observacoes VARCHAR(500) NOT NULL DEFAULT '',
  pago_em TIMESTAMPTZ, criado_em TIMESTAMPTZ DEFAULT NOW(), atualizado_em TIMESTAMPTZ DEFAULT NOW(), concluido_em TIMESTAMPTZ,
+ forma_pagamento TEXT CHECK (forma_pagamento IN ('pix', 'dinheiro', 'cartao')),
  whatsapp_autorizado BOOLEAN NOT NULL DEFAULT FALSE,
  whatsapp_enviado BOOLEAN NOT NULL DEFAULT FALSE,
  whatsapp_enviado_em TIMESTAMPTZ, whatsapp_message_id TEXT,

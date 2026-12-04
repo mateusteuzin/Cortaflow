@@ -69,6 +69,21 @@ class FinancialCalculationTests(unittest.TestCase):
         self.assertEqual(result["lucro_liquido"], 420)
         self.assertEqual(result["margem_liquida"], 35)
 
+    @patch("app.main.all_rows")
+    @patch("app.main.one", return_value={"nome": "BlackBarber"})
+    def test_totals_separate_payment_methods_and_unrecorded_appointments(self, _shop, rows):
+        rows.side_effect = [
+            [{"preco": Decimal(amount), "comissao": Decimal(0), "forma_pagamento": method}
+             for amount, method in [("15.50", "pix"), ("10", "pix"), ("20", "dinheiro"),
+                                    ("35", "cartao"), ("40", None)]],
+            [{"total_venda": Decimal("19"), "total_custo": Decimal(0)}],
+            [],
+        ]
+        result = main.financial_data(7, 7, 2026)
+        self.assertEqual(result["recebimentos_servicos"],
+                         {"pix": Decimal("25.50"), "dinheiro": 20, "cartao": 35, "sem_registro": 40})
+        self.assertEqual(sum(result["recebimentos_servicos"].values()), result["faturamento_servicos"])
+
 
 class FinancialExportTests(unittest.TestCase):
     def test_xlsx_contains_expected_financial_sheets(self):

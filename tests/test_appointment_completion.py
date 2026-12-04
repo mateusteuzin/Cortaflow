@@ -6,6 +6,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 from app.main import conclude_appointment
+from app.schemas import AppointmentCompletion
 from app.services.appointments import (
     AppointmentNotFoundError,
     InvalidAppointmentStatusError,
@@ -80,13 +81,14 @@ class FakeCursor:
         elif normalized.startswith("UPDATE agendamentos SET"):
             if self.state.get("fail_update"):
                 raise RuntimeError("falha simulada no banco")
-            appointment_id, shop_id = params
+            payment_method, appointment_id, shop_id = params
             row = self.state["appointments"][appointment_id]
             if row["barbearia_id"] != shop_id:
                 self.result = None
                 return
             row.update({
                 "status": "concluido",
+                "forma_pagamento": row.get("forma_pagamento") or payment_method,
                 "cliente_email": None,
                 "cliente_telefone": None,
                 "whatsapp_telefone": None,
@@ -144,14 +146,15 @@ class FakeDatabase:
 
 
 class AppointmentCompletionTests(unittest.TestCase):
-    def complete(self, database, appointment_id=1, shop_id=10):
+    def complete(self, database, appointment_id=1, shop_id=10, payment_method="pix"):
         with patch("app.services.appointments.db", database.connection):
-            return complete_appointment(appointment_id, shop_id)
+            return complete_appointment(appointment_id, shop_id, payment_method)
 
     def test_valid_completion_removes_email_and_phone(self):
         database = FakeDatabase([appointment()])
         result = self.complete(database)
         self.assertEqual(result["status"], "concluido")
+        self.assertEqual(result["forma_pagamento"], "pix")
         self.assertIsNone(result["cliente_email"])
         self.assertIsNone(result["cliente_telefone"])
         self.assertIsNone(result["whatsapp_telefone"])
@@ -176,8 +179,9 @@ class AppointmentCompletionTests(unittest.TestCase):
     def test_duplicate_completion_is_idempotent(self):
         database = FakeDatabase([appointment()])
         self.complete(database)
-        second = self.complete(database)
+        second = self.complete(database, payment_method="cartao")
         self.assertEqual(second["status"], "concluido")
+        self.assertEqual(second["forma_pagamento"], "pix")
         self.assertEqual(database.state["loyalty"][0]["total_cortes"], 1)
 
     def test_business_and_audit_data_are_preserved(self):
@@ -218,8 +222,9 @@ class AppointmentCompletionTests(unittest.TestCase):
     def test_api_response_never_returns_old_contacts(self):
         completed = appointment(status="concluido", phone=None)
         completed["cliente_email"] = None
-        with patch("app.main.complete_appointment", return_value=completed):
-            response = conclude_appointment(1, {"barbearia_id": 10})
+        with patch("app.main.complete_appointment", return_value=completed) as complete:
+            response = conclude_appointment(1, AppointmentCompletion(forma_pagamento="dinheiro"), {"barbearia_id": 10})
+        complete.assert_called_once_with(1, 10, "dinheiro")
         self.assertIsNone(response["agendamento"]["cliente_email"])
         self.assertIsNone(response["agendamento"]["cliente_telefone"])
         self.assertIn("dados de contato removidos", response["message"])

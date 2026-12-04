@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261201-agenda-busca">
+  <link rel="stylesheet" href="/styles.css?v=20261204-recebimentos">
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
 </head>
 <body data-product="panel">
@@ -247,6 +247,16 @@
           <article class="metric-card finance-profit-card"><span>LUCRO LÍQUIDO</span><strong id="finance-profit">R$ 0,00</strong><small>resultado depois de todos os custos</small></article>
           <article class="metric-card"><span>MARGEM</span><strong id="finance-margin">0%</strong><small>percentual que ficou no negócio</small></article>
         </div>
+        <section class="panel finance-payments" aria-labelledby="finance-payments-title">
+          <h2 id="finance-payments-title">Recebimentos por forma de pagamento</h2>
+          <p>Serviços concluídos no período e profissional selecionados.</p>
+          <dl class="finance-payment-grid">
+            <div><dt>Pix</dt><dd id="finance-payment-pix">R$ 0,00</dd></div>
+            <div><dt>Dinheiro</dt><dd id="finance-payment-dinheiro">R$ 0,00</dd></div>
+            <div><dt>Cartão</dt><dd id="finance-payment-cartao">R$ 0,00</dd></div>
+          </dl>
+          <p id="finance-payment-legacy" hidden>Atendimentos sem forma registrada: <strong id="finance-payment-sem_registro">R$ 0,00</strong></p>
+        </section>
         <div class="finance-grid">
           <div class="panel finance-composition">
             <div class="panel-head"><div><span class="eyebrow">MOVIMENTO DO PERÍODO</span><h2>Fluxo financeiro</h2></div><span class="finance-legend"><i></i> Entradas <i></i> Saídas</span></div>
@@ -422,6 +432,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261201-agenda-busca"></script>
+  <script src="/app.js?v=20261204-recebimentos"></script>
 </body>
 </html>

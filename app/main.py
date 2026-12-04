@@ -309,6 +309,8 @@ def ensure_current_schema():
         cur.execute("ALTER TABLE agendamentos ALTER COLUMN cliente_telefone DROP NOT NULL")
         cur.execute("ALTER TABLE fidelidade_cliente ALTER COLUMN cliente_telefone DROP NOT NULL")
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS concluido_em TIMESTAMPTZ")
+        cur.execute("""ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS forma_pagamento TEXT
+            CHECK (forma_pagamento IN ('pix','dinheiro','cartao'))""")
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ DEFAULT NOW()")
         cur.execute("""CREATE TABLE IF NOT EXISTS clientes (
           id SERIAL PRIMARY KEY,
@@ -2045,12 +2047,16 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
     ):
         raise HTTPException(403,"O colaborador pode alterar somente os próprios agendamentos")
     if data.status in ('concluido','realizado'):
+        if data.forma_pagamento is None:
+            raise HTTPException(422,"Selecione Pix, dinheiro ou cartão para concluir.")
         try:
-            return complete_appointment(appointment_id,user["barbearia_id"])
+            return complete_appointment(appointment_id,user["barbearia_id"],data.forma_pagamento)
         except AppointmentNotFoundError:
             raise HTTPException(404,"Agendamento não encontrado")
         except InvalidAppointmentStatusError:
             raise HTTPException(409,"Agendamento cancelado não pode ser concluído")
+    if data.forma_pagamento is not None:
+        raise HTTPException(422,"Registre a forma de pagamento ao concluir o atendimento.")
     values=data.model_dump(exclude_none=True)
     # O preço e o nome do serviço sempre vêm do cadastro da própria barbearia.
     values.pop("preco",None)
@@ -2103,14 +2109,14 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
     return current
 
 @app.patch("/api/agendamentos/{appointment_id}/concluir")
-def conclude_appointment(appointment_id:int,user=Depends(panel_user)):
+def conclude_appointment(appointment_id:int,data:AppointmentCompletion,user=Depends(panel_user)):
     if user.get("perfil") == "barbeiro" and not one(
         "SELECT id FROM agendamentos WHERE id=%s AND barbearia_id=%s AND barbeiro_id=%s",
         (appointment_id,user["barbearia_id"],user["barbeiro_id"]),
     ):
         raise HTTPException(404,"Agendamento não encontrado")
     try:
-        appointment=complete_appointment(appointment_id,user["barbearia_id"])
+        appointment=complete_appointment(appointment_id,user["barbearia_id"],data.forma_pagamento)
     except AppointmentNotFoundError:
         raise HTTPException(404,"Agendamento não encontrado")
     except InvalidAppointmentStatusError:
@@ -2288,7 +2294,7 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
             raise HTTPException(404,"Profissional não encontrado")
         barber_filter=" AND a.barbeiro_id=%s"
         barber_params=(barbeiro_id,)
-    appointments=all_rows("""SELECT a.data_hora,a.cliente_nome,a.servico,a.preco,b.nome barbeiro_nome,
+    appointments=all_rows("""SELECT a.data_hora,a.cliente_nome,a.servico,a.preco,a.forma_pagamento,b.nome barbeiro_nome,
         ROUND(a.preco*b.comissao_percentual/100,2) comissao
         FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id
         WHERE a.barbearia_id=%s AND a.data_hora>=%s AND a.data_hora<%s
@@ -2304,6 +2310,9 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
     for item in expense_rows:item["categoria_label"]=EXPENSE_CATEGORIES.get(item["categoria"],item["categoria"].title())
     zero=Decimal("0")
     service_revenue=sum((Decimal(item["preco"]) for item in appointments),zero)
+    payment_totals = dict.fromkeys(("pix", "dinheiro", "cartao", "sem_registro"), zero)
+    for item in appointments:
+        payment_totals[item.get("forma_pagamento") or "sem_registro"] += Decimal(item["preco"])
     product_revenue=sum((Decimal(item["total_venda"]) for item in sales),zero)
     commissions=sum((Decimal(item["comissao"]) for item in appointments),zero)
     product_costs=sum((Decimal(item["total_custo"]) for item in sales),zero)
@@ -2313,6 +2322,7 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
     return {"barbearia_nome":shop["nome"],"profissional":professional["nome"] if professional else None,"periodo":periodo,"mes":mes,"ano":ano,
         "periodo_label":str(ano) if periodo=="anual" else f"{mes:02d}/{ano}","inicio":inicio,"fim":fim,
         "faturamento_servicos":service_revenue,"faturamento_produtos":product_revenue,
+        "recebimentos_servicos":payment_totals,
         "faturamento_total":gross_revenue,"comissoes":commissions,
         "custos_produtos":product_costs,"despesas_total":expenses_total,
         "lucro_liquido":net_profit,

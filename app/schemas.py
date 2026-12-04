@@ -194,6 +194,15 @@ class Appointment(BaseModel):
     whatsapp_autorizado: bool = False
 
 
+PaymentMethod = Literal["pix", "dinheiro", "cartao"]
+
+
+class AppointmentCompletion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    forma_pagamento: PaymentMethod
+
+
 class AppointmentUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
@@ -204,6 +213,7 @@ class AppointmentUpdate(BaseModel):
     cliente_email: EmailStr | None = None
     data_hora: datetime | None = None
     status: str | None = None
+    forma_pagamento: PaymentMethod | None = None
     servico: str | None = None
     preco: Decimal | None = None
     observacoes: str | None = Field(default=None, max_length=500)

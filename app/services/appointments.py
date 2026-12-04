@@ -13,7 +13,7 @@ ACTIVE_STATUSES = ("agendado", "confirmado", "em_andamento")
 COMPLETED_STATUSES = ("concluido", "realizado")
 
 
-def complete_appointment(appointment_id: int, shop_id: int) -> dict:
+def complete_appointment(appointment_id: int, shop_id: int, payment_method: str) -> dict:
     """Conclui e anonimiza um agendamento da barbearia em uma transação."""
     with db() as cur:
         cur.execute(
@@ -67,6 +67,7 @@ def complete_appointment(appointment_id: int, shop_id: int) -> dict:
         cur.execute(
             """UPDATE agendamentos SET
                 status='concluido',
+                forma_pagamento=COALESCE(forma_pagamento,%s),
                 cliente_email=NULL,
                 cliente_telefone=NULL,
                 whatsapp_telefone=NULL,
@@ -80,7 +81,7 @@ def complete_appointment(appointment_id: int, shop_id: int) -> dict:
                 atualizado_em=NOW()
             WHERE id=%s AND barbearia_id=%s
             RETURNING *""",
-            (appointment_id, shop_id),
+            (payment_method, appointment_id, shop_id),
         )
         completed = cur.fetchone()
 

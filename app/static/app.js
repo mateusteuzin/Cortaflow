@@ -11,6 +11,7 @@ const localDate = () => {
 };
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 const statusLabel = { agendado: 'Agendado', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído', realizado: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
+const paymentMethods = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', sem_registro: 'Sem registro' };
 
 let token = localStorage.getItem('token');
 let barbers = [];
@@ -1435,10 +1436,18 @@ function confirmAction({ title = 'Confirmar ação', message = '', confirmLabel 
 }
 
 async function concludeAppointment(id) {
-  const warning = 'Ao concluir este agendamento, o e-mail e o telefone associados serão removidos permanentemente. Deseja continuar?';
-  if (!await confirmAction({ title: 'Concluir atendimento?', message: warning, confirmLabel: 'Concluir atendimento', cancelLabel: 'Voltar', tone: 'success' })) return;
-  const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH' });
-  await refreshAfterAppointment(result.message || 'Atendimento concluído');
+  const appointment = appointmentCache.get(id);
+  if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
+  const options = ['pix', 'dinheiro', 'cartao'].map((method) =>
+    `<label><input type="radio" name="forma_pagamento" value="${method}" required><span>${paymentMethods[method]}</span></label>`
+  ).join('');
+  fields(`<div class="payment-summary"><div><strong>${escapeHTML(appointment.cliente_nome)}</strong><span>${escapeHTML(appointment.servico)}</span></div><strong>${money(appointment.preco)}</strong></div>
+    <fieldset class="payment-methods"><legend>Forma de pagamento</legend><div class="payment-options">${options}</div></fieldset>
+    <p class="appointment-form-hint">A forma escolhida será registrada no Financeiro. O telefone e o e-mail serão removidos deste agendamento.</p>`,
+    'Concluir atendimento', async (data) => {
+      const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
+      refreshAfterAppointment(`Atendimento concluído · ${paymentMethods[result.agendamento.forma_pagamento]}`);
+    }, 'Registrar e concluir');
 }
 
 async function cancelAppointment(id) {
@@ -1660,6 +1669,11 @@ async function loadFinance() {
   $('#finance-profit').textContent = money(result.lucro_liquido);
   $('#finance-margin').textContent = `${Number(result.margem_liquida).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   $('#expense-total').textContent = money(result.despesas_total);
+  const payments = result.recebimentos_servicos || {};
+  for (const method of Object.keys(paymentMethods)) {
+    $('#finance-payment-' + method).textContent = money(payments[method] || 0);
+  }
+  $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
   $('.finance-profit-card').classList.toggle('is-negative', Number(result.lucro_liquido) < 0);
   const rows = [
     ['Faturamento de serviços', result.faturamento_servicos, 'positive'],

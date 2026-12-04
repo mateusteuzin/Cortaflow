@@ -164,6 +164,15 @@ def run():
                             status = "cancelado" if route.request.method == "DELETE" else route.request.post_data_json["status"]
                             agenda_record.update(status=status)
                             data = agenda_record
+                        elif path == "/api/agendamentos/42/concluir":
+                            appointment_changes.append(route.request.post_data_json["forma_pagamento"])
+                            agenda_record.update(status="concluido", forma_pagamento=appointment_changes[-1])
+                            data = {"agendamento": agenda_record}
+                        elif path == "/api/financeiro/resumo":
+                            data = {"faturamento_total": 30, "faturamento_servicos": 30, "faturamento_produtos": 0,
+                                    "comissoes": 0, "custos_produtos": 0, "despesas_total": 0, "lucro_liquido": 30,
+                                    "margem_liquida": 100, "recebimentos_servicos": {"pix": 30, "dinheiro": 0,
+                                    "cartao": 0, "sem_registro": 0}}
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
                         elif path == "/api/push/config":
@@ -261,6 +270,22 @@ def run():
                 page.get_by_role("button", name="Cadastrar cliente").click()
                 page.locator("#modal").wait_for(state="hidden")
                 assert new_customers == [{"nome": "Cliente Novo", "telefone": "11988881234", "email": None}]
+                agenda_record.update(status="confirmado")
+                page.click("#agenda-today")
+                card.get_by_role("button", name="Concluir", exact=True).click()
+                page.get_by_role("button", name="Registrar e concluir").click()
+                assert appointment_changes == ["PUT", "DELETE"]
+                for method in ["Pix", "Dinheiro", "Cartão"]:
+                    assert form.get_by_role("radio", name=method).is_visible()
+                form.get_by_role("radio", name="Pix").check()
+                page.get_by_role("button", name="Registrar e concluir").click()
+                card.get_by_text("Concluído", exact=True).wait_for()
+                assert appointment_changes == ["PUT", "DELETE", "pix"]
+                if width < 821:
+                    page.click("#menu")
+                page.click('[data-view="financeiro"]')
+                page.locator("#finance-payment-pix").filter(has_text="30,00").wait_for()
+                assert page.locator("#finance-payment-cartao").inner_text().endswith("0,00")
                 assert not errors, errors
                 page.close()
             print("PASS: agenda filters, week navigation, booking actions and customer registration at 390, 768, 1440px")
