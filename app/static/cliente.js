@@ -278,7 +278,12 @@ async function loadSlots() {
         $('#to-details').disabled = false;
         $('#booking-selection').textContent = `${service.nome} · ${formatDate(dateInput.value)} às ${slot} · ${money(service.preco)}`;
         $('#booking-selection').hidden = false;
-        $('#booking-actions').classList.add('has-selection');
+        const actions = $('#booking-actions');
+        actions.classList.add('has-selection');
+        if (useMobileBooking()) {
+          const overlap = button.getBoundingClientRect().bottom - actions.getBoundingClientRect().top;
+          if (overlap >= 0) window.scrollBy({ top: overlap + 8, behavior: 'instant' });
+        }
       };
     });
   } catch (error) {

@@ -149,6 +149,9 @@ def run():
                     next_step = page.locator("#to-details").bounding_box()
                     bottom_nav = page.locator(".booking-nav").bounding_box()
                     assert next_step["y"] + next_step["height"] <= bottom_nav["y"]
+                    chosen_slot = visible_slots.first.bounding_box()
+                    actions = page.locator("#booking-actions").bounding_box()
+                    assert chosen_slot["y"] + chosen_slot["height"] <= actions["y"]
                     page.screenshot(path=str(ARTIFACTS / f"blackbarber-calendar-{width}.png"))
                 page.click("#to-details")
                 page.fill("#name", "Cliente de teste")
