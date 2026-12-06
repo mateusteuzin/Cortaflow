@@ -62,3 +62,7 @@ Verificar desktop 1024/1440/1920px, tablet 768px e telefone 360/390px, temas cla
 | [21st, Scheduler](https://21st.dev/%40ruixen.ui/components/scheduler) | Leitura das disponibilidades e distinção entre seleção, foco e estado inativo. |
 | [React Bits](https://www.reactbits.dev/get-started/introduction), [Magic UI, Number Ticker](https://v3.magicui.design/docs/components/number-ticker) e [Motion, acessibilidade](https://motion.dev/docs/react-accessibility) | Retorno visual contido e respeito à preferência de movimento. Totais financeiros são exibidos diretamente. |
 | Referência mobile enviada pelo usuário | Reserva em carvão com ação amarela, calendário compacto e uma decisão principal por etapa. |
+
+### Consulta do caixa por dia
+
+O campo nativo “Dia do recebimento” e as ações Hoje/Atualizar ficam agrupados no cabeçalho, com quebra de linha no celular. A seleção filtra os pagamentos pela data de recebimento no fuso do aplicativo; pendências atuais continuam separadas e explicitamente identificadas. Durante a consulta, o resultado anterior fica oculto para não atribuir valores à data errada.

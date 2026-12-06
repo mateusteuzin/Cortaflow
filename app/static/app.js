@@ -173,7 +173,7 @@ function show(view) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa de hoje', financeiro: 'Financeiro', relatorios: 'Relatórios', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
+  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa', financeiro: 'Financeiro', relatorios: 'Relatórios', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
   $('#title').textContent = label;
   const breadcrumb = $('#breadcrumb-current');
   if (breadcrumb) breadcrumb.textContent = label;
@@ -285,6 +285,11 @@ function bindNavigation() {
   $$('nav button[data-view]').forEach((button) => { button.onclick = () => show(button.dataset.view); });
   $$('[data-go]').forEach((button) => { button.onclick = () => show(button.dataset.go); });
   $('#cash-refresh').onclick = () => loadCash();
+  $('#cash-filter-date').onchange = () => loadCash();
+  $('#cash-today').onclick = () => {
+    $('#cash-filter-date').value = '';
+    loadCash();
+  };
   $('#cash-outstanding-count').onclick = (event) => {
     event.preventDefault();
     $('#cash-pending-title').focus();
@@ -1843,12 +1848,16 @@ async function loadCash() {
   const content = $('#cash-content');
   const status = $('#cash-status');
   const refresh = $('#cash-refresh');
+  const filter = $('#cash-filter-date');
+  const selectedDay = filter.value;
+  content.hidden = true;
   status.textContent = 'Carregando caixa…';
   section.setAttribute('aria-busy', 'true');
   refresh.disabled = true;
   try {
-    const result = await api('/financeiro/caixa-hoje');
+    const result = await api('/financeiro/caixa-hoje' + (selectedDay ? '?data=' + encodeURIComponent(selectedDay) : ''));
     if (request !== cashRequest) return;
+    filter.value = result.data;
     const received = result.recebimentos || [];
     const pending = result.pendencias || [];
     cashAppointments = new Map(received.map((item) => [Number(item.id), item]));

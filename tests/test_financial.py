@@ -107,6 +107,21 @@ class FinancialCalculationTests(unittest.TestCase):
         self.assertIn("AND a.barbeiro_id=%s", sql)
 
 
+    @patch.dict("os.environ", {"APP_TIMEZONE": "America/Fortaleza"})
+    @patch("app.main.all_rows", return_value=[])
+    def test_selected_cash_day_preserves_local_boundaries_and_access_scope(self, rows):
+        selected = date(2026, 11, 30)
+        result = main.daily_cash({"barbearia_id": 7, "barbeiro_id": 3}, data=selected)
+        self.assertEqual(result["data"], selected)
+        sql, params = rows.call_args.args
+        self.assertEqual(params[0], 7)
+        self.assertEqual(params[-1], 3)
+        self.assertEqual(params[1].astimezone(timezone.utc), datetime(2026, 11, 30, 3, tzinfo=timezone.utc))
+        self.assertEqual(params[2].astimezone(timezone.utc), datetime(2026, 12, 1, 3, tzinfo=timezone.utc))
+        self.assertIn("a.pagamento_pendente OR", sql)
+
+
+
 class FinancialExportTests(unittest.TestCase):
     def test_xlsx_contains_expected_financial_sheets(self):
         content = build_financial_xlsx(sample_financial_data())

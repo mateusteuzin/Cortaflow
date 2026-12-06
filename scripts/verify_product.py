@@ -285,7 +285,10 @@ def run():
                             amount = agenda_record.get("preco", 0)
                             pending = agenda_record.get("pagamento_pendente", False)
                             method = agenda_record.get("forma_pagamento")
-                            data = {"data": "2026-12-04", "recebido": amount if method else 0,
+                            cash_day = parse_qs(urlparse(route.request.url).query).get("data", ["2026-12-04"])[0]
+                            if cash_day != "2026-12-04":
+                                method = None
+                            data = {"data": cash_day, "recebido": amount if method else 0,
                                     "a_receber": amount if pending else 0, "pendencias": [agenda_record] if pending else [],
                                     "recebimentos": [agenda_record] if method else [],
                                     "por_forma": {key: amount if method == key else 0 for key in ("pix", "dinheiro", "cartao")}}
@@ -437,6 +440,17 @@ def run():
                 page.locator("#cash-received").filter(has_text="30,00").wait_for()
                 assert page.locator("#cash-outstanding").inner_text().endswith("0,00")
                 assert page.locator("#cash-method-totals > div").filter(has_text="Pix").inner_text().endswith("30,00")
+                page.locator("#cash-filter-date").fill("2026-12-03")
+                page.locator("#cash-filter-date").dispatch_event("change")
+                page.locator('#cash-date[datetime="2026-12-03"]').wait_for()
+                assert page.locator("#cash-received").inner_text().endswith("0,00")
+                assert page.locator("#cash-received-empty").is_visible()
+                page.click("#cash-refresh")
+                page.locator('#cash-date[datetime="2026-12-03"]').wait_for()
+                assert page.locator("#cash-filter-date").input_value() == "2026-12-03"
+                page.click("#cash-today")
+                page.locator('#cash-date[datetime="2026-12-04"]').wait_for()
+                page.locator("#cash-received").filter(has_text="30,00").wait_for()
                 page.get_by_role("button", name="Corrigir / histórico de João Teste").click()
                 form.locator(".payment-option").filter(has_text="Cartão").click()
                 form.get_by_role("button", name="Salvar correção").click()

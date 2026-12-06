@@ -2405,11 +2405,11 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
         "vendas_detalhes":sales,"despesas":expense_rows}
 
 @app.get("/api/financeiro/caixa-hoje")
-def daily_cash(user=Depends(panel_user)):
+def daily_cash(user=Depends(panel_user), data: date | None = None):
     local_timezone = app_timezone()
-    today = local_now().date()
-    start = datetime.combine(today, time.min, local_timezone)
-    end = datetime.combine(today + timedelta(days=1), time.min, local_timezone)
+    selected_day = data or local_now().date()
+    start = datetime.combine(selected_day, time.min, local_timezone)
+    end = datetime.combine(selected_day + timedelta(days=1), time.min, local_timezone)
     params = (user["barbearia_id"], start, end)
     barber_id = user.get("barbeiro_id")
     barber_filter = ""
@@ -2432,7 +2432,7 @@ def daily_cash(user=Depends(panel_user)):
         else:
             received.append(row)
             totals[row["forma_pagamento"]] += row["preco"]
-    return {"data": today, "recebido": sum(totals.values()), "por_forma": totals,
+    return {"data": selected_day, "recebido": sum(totals.values()), "por_forma": totals,
             "a_receber": sum((row["preco"] for row in outstanding), Decimal("0")),
             "recebimentos": received, "pendencias": outstanding}
 

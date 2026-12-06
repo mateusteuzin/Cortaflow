@@ -124,7 +124,7 @@
         <button data-view="barbeiros" type="button" data-tooltip="Equipe"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span>Equipe</span></button>
         <button data-view="servicos" type="button" data-tooltip="Serviços"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="m6 3 12 18M18 3 6 21"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/></svg></span><span>Serviços</span></button>
         <button data-view="produtos" type="button" data-tooltip="Produtos"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="m21 8-9 5-9-5 9-5 9 5Z"/><path d="m3 8 9 5 9-5v8l-9 5-9-5Z"/></svg></span><span>Produtos</span></button>
-        <button data-view="caixa" type="button" data-tooltip="Caixa de hoje"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 8V5H6a3 3 0 0 0 0 6h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6a3 3 0 0 1-3-3V8"/><path d="M21 14h-5v2h5"/></svg></span><span>Caixa de hoje</span></button>
+        <button data-view="caixa" type="button" data-tooltip="Caixa"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 8V5H6a3 3 0 0 0 0 6h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6a3 3 0 0 1-3-3V8"/><path d="M21 14h-5v2h5"/></svg></span><span>Caixa</span></button>
         <button data-view="financeiro" type="button" data-tooltip="Financeiro"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><path d="m3 6 6-3 6 5 6-4"/></svg></span><span>Financeiro</span></button>
         <button data-view="relatorios" type="button" data-tooltip="Insights"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 16 4-5 3 3 5-7"/></svg></span><span>Insights</span></button>
         <span class="nav-label nav-label-spaced">CONFIGURAÇÕES</span>
@@ -237,36 +237,40 @@
       <section id="servicos" class="view hidden"><div class="section-heading"><div><span class="eyebrow">CATÁLOGO</span><h2>Serviços</h2><p>Gerencie o que aparece na página de agendamento.</p></div><button class="button button-primary" type="button" data-action="add-service">+ Adicionar serviço</button></div><div id="service-grid" class="card-grid"></div></section>
       <section id="produtos" class="view hidden"><div class="section-heading"><div><span class="eyebrow">ESTOQUE</span><h2>Produtos</h2><p>Acompanhe itens usados ou vendidos no atendimento.</p></div><button class="button button-primary" type="button" data-action="add-product">+ Adicionar produto</button></div><div id="product-grid" class="card-grid"></div></section>
 
-      <section id="caixa" class="view hidden" aria-label="Caixa de hoje">
+      <section id="caixa" class="view hidden" aria-label="Caixa">
         <header class="cash-header">
           <div><h2>Recebimentos de serviços</h2><p id="cash-description">Acompanhe os pagamentos e as pendências da equipe.</p></div>
-          <button id="cash-refresh" class="button button-outline" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19.6 12a7.6 7.6 0 1 1-2.1-5.2L20 9"/></svg>Atualizar</button>
+          <div class="cash-filters">
+            <label for="cash-filter-date">Dia do recebimento<input id="cash-filter-date" type="date"></label>
+            <button id="cash-today" class="button button-outline" type="button">Hoje</button>
+            <button id="cash-refresh" class="button button-outline" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19.6 12a7.6 7.6 0 1 1-2.1-5.2L20 9"/></svg>Atualizar</button>
+          </div>
         </header>
         <p id="cash-status" class="cash-status" role="status"></p>
         <div id="cash-content" hidden>
           <section class="cash-summary" aria-label="Resumo dos recebimentos">
             <div class="cash-balance">
               <time id="cash-date"></time>
-              <span>Recebido hoje</span>
+              <span>Recebido no dia</span>
               <strong id="cash-received"></strong>
               <small id="cash-received-count"></small>
             </div>
             <dl id="cash-method-totals" class="cash-method-totals"></dl>
             <div class="cash-outstanding">
-              <div><span>A receber</span><strong id="cash-outstanding"></strong></div>
+              <div><span>Pendências atuais</span><strong id="cash-outstanding"></strong></div>
               <a href="#cash-pending-title" id="cash-outstanding-count"></a>
             </div>
           </section>
           <div class="cash-ledger">
             <section aria-labelledby="cash-pending-title">
-              <h3 id="cash-pending-title" tabindex="-1">Pagamentos pendentes</h3>
+              <h3 id="cash-pending-title" tabindex="-1">Pagamentos pendentes atuais</h3>
               <ul id="cash-pending" class="cash-list"></ul>
               <p id="cash-pending-empty" class="cash-empty" hidden>Nenhum pagamento pendente.</p>
             </section>
             <section aria-labelledby="cash-received-title">
-              <h3 id="cash-received-title" tabindex="-1">Recebidos hoje</h3>
+              <h3 id="cash-received-title" tabindex="-1">Recebidos no dia</h3>
               <ul id="cash-movements" class="cash-list"></ul>
-              <p id="cash-received-empty" class="cash-empty" hidden>Nenhum pagamento recebido hoje.</p>
+              <p id="cash-received-empty" class="cash-empty" hidden>Nenhum pagamento recebido neste dia.</p>
             </section>
           </div>
         </div>
