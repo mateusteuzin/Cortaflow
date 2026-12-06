@@ -84,7 +84,7 @@ def run():
                     assert cover.get_attribute("src").endswith("/blackbarber-cover.webp")
                     assert cover.evaluate("(image) => [image.naturalWidth, image.naturalHeight]") == [1536, 1024]
                     assert cover.bounding_box()["width"] > cover.bounding_box()["height"]
-                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-cover-{width}.png"))
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-cover-{width}.png"), animations="disabled")
                 else:
                     assert cover.get_attribute("src").endswith("/barber-hero.webp")
                 lookup_trigger = "#nav-reservations" if mobile_blackbarber else "#find"
@@ -141,7 +141,7 @@ def run():
                     assert visible_slots.all_inner_texts() == ["12:00", "17:30"]
                     page.get_by_role("button", name="Noite", exact=True).click()
                     assert visible_slots.all_inner_texts() == ["18:00"]
-                page.screenshot(path=str(ARTIFACTS / f"booking-{width}.png"), full_page=True)
+                page.screenshot(path=str(ARTIFACTS / f"booking-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Booking overflow at {width}"
                 visible_slots.first.click()
                 assert visible_slots.first.get_attribute("aria-pressed") == "true"
@@ -152,7 +152,7 @@ def run():
                     chosen_slot = visible_slots.first.bounding_box()
                     actions = page.locator("#booking-actions").bounding_box()
                     assert chosen_slot["y"] + chosen_slot["height"] <= actions["y"]
-                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-calendar-{width}.png"))
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-calendar-{width}.png"), animations="disabled")
                 page.click("#to-details")
                 page.fill("#name", "Cliente de teste")
                 page.fill("#phone", "11999999999")
@@ -166,7 +166,7 @@ def run():
                     mark.wait_for()
                     assert mark.get_attribute("src").endswith("/blackbarber-mark.webp")
                     assert mark.evaluate("(image) => image.complete && image.naturalWidth > 0")
-                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-review-{width}.png"))
+                    page.screenshot(path=str(ARTIFACTS / f"blackbarber-review-{width}.png"), animations="disabled")
                 else:
                     fallback = page.locator("#review .review-logo")
                     assert fallback.inner_text() == "BC"
@@ -319,19 +319,19 @@ def run():
                             timeout=5000,
                         )
                 except Exception:
-                    page.screenshot(path=str(ARTIFACTS / "panel-debug.png"), full_page=True)
+                    page.screenshot(path=str(ARTIFACTS / "panel-debug.png"), full_page=True, animations="disabled")
                     print("Panel errors:", errors, "Toast:", page.locator("#toast").text_content())
                     raise
                 for theme in ["light", "dark"]:
                     if theme == "dark":
                         page.click("#theme-toggle")
-                    page.screenshot(path=str(ARTIFACTS / f"panel-{theme}-{width}.png"), full_page=True)
+                    page.screenshot(path=str(ARTIFACTS / f"panel-{theme}-{width}.png"), full_page=True, animations="disabled")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Panel overflow at {width}"
                 if width < 821:
                     page.click("#menu")
                 page.click('[data-view="agenda"]')
                 page.locator("#agenda:not(.hidden)").wait_for()
-                page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True)
+                page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agenda overflow at {width}"
                 page.locator('[data-agenda-professional="1"]').click()
                 day_action = page.locator(".agenda-add-day:visible").last
@@ -475,11 +475,11 @@ def run():
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())
                 page.goto(base + "/app/static/preview-design.html")
-                page.screenshot(path=str(ARTIFACTS / f"landing-{width}.png"), full_page=True)
+                page.screenshot(path=str(ARTIFACTS / f"landing-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Landing overflow at {width}"
                 page.set_content(email_html)
                 assert urlparse(page.get_by_role("link", name="(11) 99999-9999").get_attribute("href")).path == "/5511999999999"
-                page.screenshot(path=str(ARTIFACTS / f"email-{width}.png"), full_page=True)
+                page.screenshot(path=str(ARTIFACTS / f"email-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Email overflow at {width}"
                 page.close()
             print("PASS: landing and email layouts at 390, 768, 1440px")

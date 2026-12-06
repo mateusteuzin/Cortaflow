@@ -38,6 +38,20 @@ Almeje WCAG AA nas combinações efetivamente publicadas. Verifique contraste de
 
 ## Referências aplicadas
 
+### Painel de trabalho (2026-12-05)
+
+Escopo: apresentação interna, sem mudança em endpoints, estados, permissões, pagamento ou cadastro. `panel-workspace.css`, carregado apenas por `index.html`, complementa os estilos existentes. Reserva e página comercial não carregam esta camada. Todos os IDs e eventos são conservados.
+
+Referência observada: [agenda semanal do Fresha](https://www.fresha.com/help-center/knowledge-base/calendar/102254-how-you-see-your-calendar), com barra de ferramentas compacta, área de agenda contínua e cores por situação. Adaptação de princípios, não reprodução literal da marca ou de funcionalidades ausentes.
+
+Direção: ferramenta de bancada no computador, com navegação persistente, linhas de leitura alinhadas e menos altura gasta em apresentação. Mantém a marca amarela e o carvão. Sidebar 224px; conteúdo flexível com respiro lateral de 32px (40px acima de 1700px), reduzido a 24px em desktop estreito e 16px em celular. Cabeçalho de 88px/76px; controles 44px, com botões de linha desktop de 36px e controles compactos de agenda de 40px. Texto 12px metadados, 14px interface, 16px corpo, 18px seção, 20px saudação/mobile, 24px título, 26px indicador mobile, 30px indicador desktop. Raios 7px controles, 10px superfícies, 14px diálogo. Espaços 4/8/12/16/20/24/32/40px.
+
+Tokens `--ws-*` no stylesheet são a fonte de valores desta camada: superfície clara #fff, apoio #f8f9fb, borda #e1e4ea, texto #202329, secundário #606771; sidebar #191b20, separador #30333a, texto #c2c7cf e secundário #929ba8. Seleção #303425 com texto #e5ed38. Semântica claro: amarelo #f6f8de/#586019, alerta #fff4e4/#92541b, sucesso #eaf5ef/#256b4b, andamento #edf2fc/#365f9d, cancelamento #fceef0/#a53c4b. O tema escuro tem pares próprios declarados no mesmo arquivo, sem fundos brancos fixos nos novos componentes.
+
+Motion: retorno seco e rápido de ferramenta de trabalho; hover 140ms, press 80ms, diálogo 220ms, curva cubic-bezier(.2,0,0,1). Press reduz escala a .98 com leve escurecimento; reduced motion mantém somente feedback de cor. Não adiciona movimento ocioso. O resumo elimina destaque duplicado, a equipe perde sombras e retratos grandes, e a agenda usa faixas de cor legíveis com texto de situação.
+
+Verificar desktop 1024/1440/1920px, tablet 768px e telefone 360/390px, temas claro/escuro, agenda filtrada, diálogo de criação, confirmação/conclusão e caixa. Dados de inspeção são fictícios, em servidor local separado. A legenda da prévia não faz parte do produto. Zoom 75/100/150% integra a matriz; registrar limites se indisponível.
+
 | Referência | Princípio aplicado |
 | --- | --- |
 | [Mobbin, reservas mobile](https://mobbin.com/explore/mobile/flows/booking-reserving) | Escolhas progressivas e resumo de reserva. |
