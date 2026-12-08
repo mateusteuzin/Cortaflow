@@ -45,88 +45,95 @@ def complete_appointment(appointment_id: int, shop_id: int, payment_method: str,
     """Conclui e anonimiza um agendamento da barbearia em uma transação."""
     with db() as cur:
         appointment = _locked_appointment(cur, appointment_id, shop_id, barber_id)
-        current_status = appointment["status"]
-        if current_status == "cancelado":
-            raise InvalidAppointmentStatusError
-        if current_status in COMPLETED_STATUSES:
-            return appointment
+        return complete_saved_appointment(cur, appointment, payment_method, actor=actor)
 
-        phone = appointment.get("cliente_telefone")
-        previous_method = appointment.get("forma_pagamento")
-        pending = payment_method == "pendente" and previous_method is None
-        method = previous_method or (None if pending else payment_method)
 
-        # O cadastro do cliente e a fidelidade precisam do telefone antes da anonimização.
-        if phone:
-            cur.execute(
-                """UPDATE clientes SET total_visitas=total_visitas+1,
-                    total_gasto=total_gasto+%s,ultima_visita=NOW(),
-                    ultimo_servico=%s,nome=%s,atualizado_em=NOW()
-                WHERE barbearia_id=%s AND telefone=%s""",
-                (appointment.get("preco") or 0, appointment.get("servico"),
-                 appointment["cliente_nome"], shop_id, phone),
-            )
-            cur.execute(
-                """INSERT INTO fidelidade_cliente(
-                    barbearia_id,cliente_telefone,cliente_nome,total_cortes
-                ) VALUES(%s,%s,%s,1)
-                ON CONFLICT(barbearia_id,cliente_telefone) DO UPDATE SET
-                    total_cortes=fidelidade_cliente.total_cortes+1,
-                    cliente_nome=EXCLUDED.cliente_nome
-                RETURNING id""",
-                (shop_id, phone, appointment["cliente_nome"]),
-            )
-            cur.fetchone()
+def complete_saved_appointment(cur, appointment: dict, payment_method: str, *, actor: dict) -> dict:
+    """Conclui um agendamento inserido ou bloqueado na transação atual."""
+    appointment_id = appointment["id"]
+    shop_id = appointment["barbearia_id"]
+    current_status = appointment["status"]
+    if current_status == "cancelado":
+        raise InvalidAppointmentStatusError
+    if current_status in COMPLETED_STATUSES:
+        return appointment
 
-        has_active = False
-        if phone:
-            cur.execute(
-                """SELECT EXISTS(
-                    SELECT 1 FROM agendamentos
-                    WHERE barbearia_id=%s AND id<>%s AND cliente_telefone=%s
-                      AND status=ANY(%s)
-                ) AS has_active""",
-                (shop_id, appointment_id, phone, list(ACTIVE_STATUSES)),
-            )
-            has_active = cur.fetchone()["has_active"]
+    phone = appointment.get("cliente_telefone")
+    previous_method = appointment.get("forma_pagamento")
+    pending = payment_method == "pendente" and previous_method is None
+    method = previous_method or (None if pending else payment_method)
 
+    # O cadastro do cliente e a fidelidade precisam do telefone antes da anonimização.
+    if phone:
         cur.execute(
-            """UPDATE agendamentos SET
-                status='concluido',
-                forma_pagamento=%s,
-                pagamento_pendente=%s,
-                pago_em=CASE WHEN NOT %s THEN COALESCE(pago_em,concluido_em,NOW()) END,
-                valor_recebido=CASE WHEN NOT %s THEN COALESCE(valor_recebido,preco) END,
-                cliente_email=NULL,
-                cliente_telefone=NULL,
-                whatsapp_telefone=NULL,
-                whatsapp_autorizado=FALSE,
-                whatsapp_status=CASE
-                    WHEN whatsapp_status IN ('ENVIADO','ENTREGUE','LIDO') THEN whatsapp_status
-                    ELSE 'ENCERRADO'
-                END,
-                whatsapp_proxima_tentativa=NULL,
-                concluido_em=COALESCE(concluido_em,NOW()),
-                atualizado_em=NOW()
-            WHERE id=%s AND barbearia_id=%s
-            RETURNING *""",
-            (method, pending, pending, pending, appointment_id, shop_id),
+            """UPDATE clientes SET total_visitas=total_visitas+1,
+                total_gasto=total_gasto+%s,ultima_visita=NOW(),
+                ultimo_servico=%s,nome=%s,atualizado_em=NOW()
+            WHERE barbearia_id=%s AND telefone=%s""",
+            (appointment.get("preco") or 0, appointment.get("servico"),
+             appointment["cliente_nome"], shop_id, phone),
         )
-        completed = cur.fetchone()
-        if previous_method is None:
-            _write_payment_history(cur, appointment, "pendente" if pending else "registrado",
-                                   None, method, actor)
+        cur.execute(
+            """INSERT INTO fidelidade_cliente(
+                barbearia_id,cliente_telefone,cliente_nome,total_cortes
+            ) VALUES(%s,%s,%s,1)
+            ON CONFLICT(barbearia_id,cliente_telefone) DO UPDATE SET
+                total_cortes=fidelidade_cliente.total_cortes+1,
+                cliente_nome=EXCLUDED.cliente_nome
+            RETURNING id""",
+            (shop_id, phone, appointment["cliente_nome"]),
+        )
+        cur.fetchone()
 
-        # fidelidade_cliente é um cadastro compartilhado: preserve o contato
-        # enquanto houver outro agendamento ativo do mesmo cliente.
-        if phone and not has_active:
-            cur.execute(
-                """UPDATE fidelidade_cliente SET cliente_telefone=NULL
-                WHERE barbearia_id=%s AND cliente_telefone=%s""",
-                (shop_id, phone),
-            )
+    has_active = False
+    if phone:
+        cur.execute(
+            """SELECT EXISTS(
+                SELECT 1 FROM agendamentos
+                WHERE barbearia_id=%s AND id<>%s AND cliente_telefone=%s
+                  AND status=ANY(%s)
+            ) AS has_active""",
+            (shop_id, appointment_id, phone, list(ACTIVE_STATUSES)),
+        )
+        has_active = cur.fetchone()["has_active"]
 
-        return completed
+    cur.execute(
+        """UPDATE agendamentos SET
+            status='concluido',
+            forma_pagamento=%s,
+            pagamento_pendente=%s,
+            pago_em=CASE WHEN NOT %s THEN COALESCE(pago_em,concluido_em,NOW()) END,
+            valor_recebido=CASE WHEN NOT %s THEN COALESCE(valor_recebido,preco) END,
+            cliente_email=NULL,
+            cliente_telefone=NULL,
+            whatsapp_telefone=NULL,
+            whatsapp_autorizado=FALSE,
+            whatsapp_status=CASE
+                WHEN whatsapp_status IN ('ENVIADO','ENTREGUE','LIDO') THEN whatsapp_status
+                ELSE 'ENCERRADO'
+            END,
+            whatsapp_proxima_tentativa=NULL,
+            concluido_em=COALESCE(concluido_em,NOW()),
+            atualizado_em=NOW()
+        WHERE id=%s AND barbearia_id=%s
+        RETURNING *""",
+        (method, pending, pending, pending, appointment_id, shop_id),
+    )
+    completed = cur.fetchone()
+    if previous_method is None:
+        _write_payment_history(cur, appointment, "pendente" if pending else "registrado",
+                               None, method, actor)
+
+    # fidelidade_cliente é um cadastro compartilhado: preserve o contato
+    # enquanto houver outro agendamento ativo do mesmo cliente.
+    if phone and not has_active:
+        cur.execute(
+            """UPDATE fidelidade_cliente SET cliente_telefone=NULL
+            WHERE barbearia_id=%s AND cliente_telefone=%s""",
+            (shop_id, phone),
+        )
+
+    return completed
 
 
 def update_appointment_payment(appointment_id: int, shop_id: int, method: str,

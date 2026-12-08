@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, NaiveDatetime, field_validator
 
 
 def normalize_email(value: EmailStr | None):
@@ -196,6 +196,25 @@ class Appointment(BaseModel):
 
 PaymentMethod = Literal["pix", "dinheiro", "cartao"]
 CompletionPaymentMethod = Literal["pix", "dinheiro", "cartao", "pendente"]
+
+
+class CompletedAppointment(Appointment):
+    servico_id: int
+    cliente_nome: str = Field(min_length=2, max_length=120)
+    cliente_telefone: str = ""
+    data_hora: NaiveDatetime
+    forma_pagamento: CompletionPaymentMethod
+    whatsapp_autorizado: Literal[False] = False
+
+    @field_validator("cliente_telefone")
+    @classmethod
+    def normalize_phone(cls, value):
+        digits = "".join(character for character in value if character in "0123456789")
+        if len(digits) in (12, 13) and digits.startswith("55"):
+            digits = digits[2:]
+        if value and len(digits) not in (10, 11):
+            raise ValueError("Informe um telefone com DDD e 10 ou 11 dígitos")
+        return digits
 
 
 class AppointmentCompletion(BaseModel):

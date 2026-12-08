@@ -2,7 +2,7 @@
 import json
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -203,6 +203,8 @@ def run():
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.add_init_script("localStorage.setItem('token','synthetic-test'); localStorage.setItem('name','Leonardo'); localStorage.setItem('cortaflow-theme','light');")
                 manual_appointments = []
+                past_appointments = []
+                suggestion_requests = []
                 new_customers = []
                 appointment_changes = []
                 agenda_record = {}
@@ -244,7 +246,13 @@ def run():
                         elif path == "/api/agendamentos/horarios-disponiveis":
                             params = parse_qs(urlparse(route.request.url).query)
                             assert params["barbeiro_id"] == ["1"] and params["servico_id"] == ["7"]
+                            suggestion_requests.append(params["data"][0])
                             data = {"horarios": ["14:30"]}
+                        elif path == "/api/agendamentos/realizados" and route.request.method == "POST":
+                            past_appointments.append(route.request.post_data_json)
+                            data = {**past_appointments[-1], "id": 43, "status": "concluido", "preco": 30,
+                                    "barbeiro_nome": "Leonardo", "servico": "Corte"}
+                            agenda_record.update(data)
                         elif path == "/api/agendamentos" and route.request.method == "POST":
                             manual_appointments.append(route.request.post_data_json)
                             data = {"id": 42}
@@ -337,10 +345,37 @@ def run():
                 page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agenda overflow at {width}"
                 page.locator('[data-agenda-professional="1"]').click()
+                form = page.locator("#modal-form")
+                page.locator('#agenda .section-heading [data-action="add-appointment"]').click()
+                page.get_by_role("button", name="14:30").wait_for()
+                form.get_by_text("Lançar corte feito", exact=True).click()
+                assert form.locator("#appointment-suggestions").is_hidden()
+                assert not form.locator('[name="cliente_telefone"]').evaluate("(input) => input.required")
+                today = date.fromisoformat(form.locator('[name="appointment_date"]').get_attribute("max"))
+                past_day = (today - timedelta(days=1)).isoformat()
+                initial_queries = len(suggestion_requests)
+                form.locator('[name="appointment_date"]').fill(past_day)
+                form.locator('[name="appointment_time"]').fill("09:10")
+                form.locator('[name="cliente_nome"]').fill("Corte avulso teste")
+                form.locator(".payment-option").filter(has_text="Pix").click()
+                assert form.evaluate("(form) => form.scrollWidth <= form.clientWidth + 1")
+                if width in (390, 1440):
+                    page.locator("#modal").screenshot(path=str(ARTIFACTS / f"past-appointment-{width}.png"))
+                form.get_by_role("button", name="Lançar corte", exact=True).click()
+                page.locator("#modal").wait_for(state="hidden")
+                assert len(suggestion_requests) == initial_queries
+                assert past_appointments[0]["data_hora"] == past_day + "T09:10"
+                assert past_appointments[0]["cliente_telefone"] == ""
+                assert past_appointments[0]["forma_pagamento"] == "pix"
+                assert not manual_appointments
+                past_card = page.locator(".agenda-card:visible").filter(has_text="Corte avulso teste")
+                past_card.get_by_text("Concluído", exact=True).wait_for()
+                past_card.get_by_text("Pix", exact=True).wait_for()
+                agenda_record.clear()
+                page.click("#agenda-today")
                 day_action = page.locator(".agenda-add-day:visible").last
                 chosen_day = day_action.get_attribute("data-date")
                 day_action.click()
-                form = page.locator("#modal-form")
                 assert form.locator('[name="appointment_date"]').input_value() == chosen_day
                 assert form.locator('[name="barbeiro_id"]').input_value() == "1"
                 page.get_by_role("button", name="14:30").click()
@@ -484,7 +519,7 @@ def run():
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 assert not errors, errors
                 page.close()
-            print("PASS: agenda, customer registration, payment pending, receiving, cash and correction history at 360, 390, 768, 1024, 1440, 1920px")
+            print("PASS: agenda, past appointments, customer registration, payments, cash and correction history at 360, 390, 768, 1024, 1440, 1920px")
             for width in [390, 768, 1440]:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())

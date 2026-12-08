@@ -2004,6 +2004,23 @@ html[data-theme="dark"] .hint a { color: #dce900; }
 .appointment-customer { min-width: 0; margin: 18px 0 0; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line, #d7d8db); }
 .appointment-customer legend { font-weight: 800; }
 .appointment-form-hint { margin: 10px 0; color: var(--muted); font-size: 13px; }
+#modal-fields:has(.appointment-mode) label { color: var(--ink); }
+#appointment-phone-optional { margin-inline-start: 5px; }
+.appointment-mode, #past-appointment-payment { min-width: 0; border: 0; padding: 0; margin: 0 0 16px; }
+.appointment-mode legend { margin-bottom: 8px; font-weight: 800; }
+.appointment-mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#modal-fields .appointment-mode-options label { position: relative; margin: 0; cursor: pointer; }
+#modal-fields .appointment-mode-options input {
+  position: absolute; width: 1px; min-width: 0; height: 1px; min-height: 0; padding: 0;
+  opacity: 0; pointer-events: none;
+}
+.appointment-mode-options span {
+  display: grid; place-items: center; min-height: 44px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--ink); text-align: center;
+}
+.appointment-mode-options input:checked + span { border-color: #777c28; background: var(--accent-soft); color: #222600; }
+.appointment-mode-options input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+#past-appointment-payment { margin-top: 16px; }
 .appointment-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .appointment-options button, .appointment-notes summary {
   min-height: 44px; padding: 8px 10px; border: 1px solid var(--line, #c7c8ca);
@@ -2128,6 +2145,11 @@ html[data-theme="dark"] :is(.agenda-card-actions, .appointment-actions) .appoint
   .payment-options { grid-template-columns: 1fr; }
   .payment-tile { grid-template-columns: 33px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 7px 36px 7px 9px; }
   .payment-check { top: 50%; transform: translateY(-50%); }
+  #past-appointment-payment .payment-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #past-appointment-payment .payment-option:not(.payment-option-pending) .payment-tile {
+    grid-template-columns: 1fr; gap: 4px; min-height: 70px; padding: 7px 9px;
+  }
+  #past-appointment-payment .payment-option:not(.payment-option-pending) .payment-check { top: 8px; transform: none; }
   .finance-payment-grid div { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .payment-tile { transition: none; } }

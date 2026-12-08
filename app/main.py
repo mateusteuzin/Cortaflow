@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jwt import InvalidTokenError as JWTError
-from psycopg2 import IntegrityError
+from psycopg2 import IntegrityError, errors
 from .database import all_rows, db, one
 from .schemas import *
 from .security import (
@@ -47,6 +47,7 @@ from .services.appointments import (
     InvalidAppointmentStatusError,
     PaymentCorrectionReasonError,
     complete_appointment,
+    complete_saved_appointment,
     update_appointment_payment,
 )
 
@@ -131,6 +132,7 @@ AUTH_RATE_LIMITS = {
 }
 PUBLIC_RATE_LIMITS = {
     ("POST", "/api/agendamentos"): (30, 60),
+    ("POST", "/api/agendamentos/realizados"): (30, 60),
     ("POST", "/api/public/barbearias/*/agendamentos"): (12, 600),
     ("GET", "/api/public/barbearias/*/reservas/*"): (30, 600),
     ("GET", "/api/public/barbearias/*/fidelidade/*"): (30, 600),
@@ -1994,39 +1996,44 @@ def delete_service(service_id:int,user=Depends(current_user)):
 def insert_appointment(data, shop_id):
     try:
         with db() as cur:
-            cur.execute("""SELECT id,nome,duracao_minutos,preco FROM servicos
-              WHERE barbearia_id=%s AND ativo AND (id=%s OR (%s::int IS NULL AND nome=%s))
-              ORDER BY CASE WHEN id=%s THEN 0 ELSE 1 END LIMIT 1""",
-              (shop_id,data.servico_id,data.servico_id,data.servico,data.servico_id))
-            service=cur.fetchone()
-            if not service:
-                raise HTTPException(404,"Serviço não encontrado")
-            cur.execute("""INSERT INTO agendamentos(
-              barbearia_id,barbeiro_id,servico_id,cliente_nome,cliente_telefone,cliente_email,
-              data_hora,duracao_minutos,servico,preco,observacoes,whatsapp_autorizado)
-              SELECT %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s
-              WHERE EXISTS(SELECT 1 FROM barbeiros WHERE id=%s AND barbearia_id=%s AND ativo)
-              RETURNING *""",
-              (shop_id,data.barbeiro_id,service["id"],data.cliente_nome,data.cliente_telefone,
-               data.cliente_email,data.data_hora,service["duracao_minutos"],service["nome"],
-               service["preco"],data.observacoes,data.whatsapp_autorizado,
-               data.barbeiro_id,shop_id))
-            row=cur.fetchone()
-            if row and data.cliente_telefone:
-                cur.execute("""INSERT INTO clientes(
-              barbearia_id,nome,telefone,email,whatsapp_autorizado,atualizado_em)
-              VALUES(%s,%s,%s,%s,%s,NOW())
-              ON CONFLICT(barbearia_id,telefone) DO UPDATE SET
-                nome=EXCLUDED.nome,
-                email=COALESCE(EXCLUDED.email,clientes.email),
-                whatsapp_autorizado=clientes.whatsapp_autorizado OR EXCLUDED.whatsapp_autorizado,
-                atualizado_em=NOW()
-              RETURNING id""",
-              (shop_id,data.cliente_nome,data.cliente_telefone,data.cliente_email,
-               data.whatsapp_autorizado))
-            return row
+            return _insert_appointment(cur, data, shop_id)
     except IntegrityError as error:
         raise HTTPException(409,"Este horário acabou de ser ocupado") from error
+
+
+def _insert_appointment(cur, data, shop_id):
+    cur.execute("""SELECT id,nome,duracao_minutos,preco FROM servicos
+      WHERE barbearia_id=%s AND ativo AND (id=%s OR (%s::int IS NULL AND nome=%s))
+      ORDER BY CASE WHEN id=%s THEN 0 ELSE 1 END LIMIT 1""",
+      (shop_id,data.servico_id,data.servico_id,data.servico,data.servico_id))
+    service=cur.fetchone()
+    if not service:
+        raise HTTPException(404,"Serviço não encontrado")
+    cur.execute("""INSERT INTO agendamentos(
+      barbearia_id,barbeiro_id,servico_id,cliente_nome,cliente_telefone,cliente_email,
+      data_hora,duracao_minutos,servico,preco,observacoes,whatsapp_autorizado)
+      SELECT %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s
+      WHERE EXISTS(SELECT 1 FROM barbeiros WHERE id=%s AND barbearia_id=%s AND ativo)
+      RETURNING *""",
+      (shop_id,data.barbeiro_id,service["id"],data.cliente_nome,data.cliente_telefone,
+       data.cliente_email,data.data_hora,service["duracao_minutos"],service["nome"],
+       service["preco"],data.observacoes,data.whatsapp_autorizado,
+       data.barbeiro_id,shop_id))
+    row=cur.fetchone()
+    if row and data.cliente_telefone:
+        cur.execute("""INSERT INTO clientes(
+      barbearia_id,nome,telefone,email,whatsapp_autorizado,atualizado_em)
+      VALUES(%s,%s,%s,%s,%s,NOW())
+      ON CONFLICT(barbearia_id,telefone) DO UPDATE SET
+        nome=EXCLUDED.nome,
+        email=COALESCE(EXCLUDED.email,clientes.email),
+        whatsapp_autorizado=clientes.whatsapp_autorizado OR EXCLUDED.whatsapp_autorizado,
+        atualizado_em=NOW()
+      RETURNING id""",
+      (shop_id,data.cliente_nome,data.cliente_telefone,data.cliente_email,
+       data.whatsapp_autorizado))
+    return row
+
 
 @app.get("/api/agendamentos")
 def appointments(data:date|None=None,barbeiro_id:int|None=None,user=Depends(panel_user)):
@@ -2077,6 +2084,25 @@ def create_appointment(data: Appointment,background_tasks:BackgroundTasks,user=D
     background_tasks.add_task(send_owner_notification,row["id"])
     background_tasks.add_task(send_appointment_push,row["id"],"novo")
     return row
+
+
+@app.post("/api/agendamentos/realizados", status_code=201)
+def record_completed_appointment(data: CompletedAppointment, user=Depends(panel_user)):
+    if data.data_hora > local_now():
+        raise HTTPException(422, "Informe a data e a hora em que o corte já aconteceu.")
+    if user.get("perfil") == "barbeiro":
+        data = data.model_copy(update={"barbeiro_id": user["barbeiro_id"]})
+    try:
+        with db() as cur:
+            row = _insert_appointment(cur, data, user["barbearia_id"])
+            if not row:
+                raise HTTPException(404, "Profissional não encontrado")
+            return complete_saved_appointment(cur, row, data.forma_pagamento, actor=user)
+    except errors.UniqueViolation as error:
+        if error.diag.constraint_name != "agenda_slot_ativo":
+            raise
+        raise HTTPException(409, "Já existe um atendimento nesse horário para este profissional. Se for o mesmo corte, conclua pela Agenda.") from error
+
 
 @app.put("/api/agendamentos/{appointment_id}")
 def update_appointment(appointment_id:int,data:AppointmentUpdate,

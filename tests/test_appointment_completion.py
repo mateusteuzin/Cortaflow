@@ -1,12 +1,13 @@
 import copy
 import unittest
 from contextlib import contextmanager
+from datetime import datetime
 from unittest.mock import patch
 
 from fastapi import HTTPException
 
-from app.main import appointment_payment_history, conclude_appointment, register_appointment_payment
-from app.schemas import AppointmentCompletion, AppointmentPaymentUpdate
+from app.main import appointment_payment_history, conclude_appointment, record_completed_appointment, register_appointment_payment
+from app.schemas import AppointmentCompletion, AppointmentPaymentUpdate, CompletedAppointment
 from app.services.appointments import (
     AppointmentNotFoundError,
     InvalidAppointmentStatusError,
@@ -176,6 +177,53 @@ class FakeDatabase:
 
 
 class AppointmentCompletionTests(unittest.TestCase):
+    def record(self, database, method, when="2026-07-22T10:00"):
+        payload = CompletedAppointment(barbeiro_id=99, servico_id=4, cliente_nome="Cliente Teste",
+                                       data_hora=when, forma_pagamento=method)
+        user = {**ACTOR, "perfil": "barbeiro"}
+
+        def insert(cur, data, shop_id):
+            self.assertIs(cur.state, database.state)
+            self.assertEqual(data.barbeiro_id, 7)
+            self.assertEqual(data.cliente_telefone, "")
+            self.assertFalse(data.whatsapp_autorizado)
+            row = appointment(shop_id=shop_id, phone=None)
+            row["data_hora"] = data.data_hora
+            cur.state["appointments"][row["id"]] = row
+            return row
+
+        with patch("app.main.db", database.connection), patch("app.main._insert_appointment", side_effect=insert), \
+             patch("app.main.local_now", return_value=datetime(2026, 7, 22, 14)):
+            return record_completed_appointment(payload, user)
+
+    def test_past_appointment_without_phone_records_payment_and_history(self):
+        for method in ("pix", "dinheiro", "cartao", "pendente"):
+            with self.subTest(method=method):
+                database = FakeDatabase([])
+                result = self.record(database, method)
+                pending = method == "pendente"
+                self.assertEqual(result["data_hora"], datetime(2026, 7, 22, 10))
+                self.assertEqual(result["status"], "concluido")
+                self.assertEqual(result["pagamento_pendente"], pending)
+                self.assertEqual(result["pago_em"], None if pending else database.state["now"])
+                self.assertEqual(result["valor_recebido"], None if pending else 75)
+                self.assertEqual(database.state["history"][0][2:5],
+                                 ("pendente", None, None) if pending else ("registrado", None, method))
+
+    def test_future_appointment_is_rejected(self):
+        database = FakeDatabase([])
+        with self.assertRaises(HTTPException) as error:
+            self.record(database, "pix", when="2026-07-22T15:00")
+        self.assertEqual(error.exception.status_code, 422)
+        self.assertEqual(database.state["appointments"], {})
+
+    def test_history_failure_rolls_back_the_new_appointment(self):
+        database = FakeDatabase([])
+        database.state["fail_history"] = True
+        with self.assertRaisesRegex(RuntimeError, "histórico"):
+            self.record(database, "pix")
+        self.assertEqual(database.state["appointments"], {})
+
     def complete(self, database, appointment_id=1, shop_id=10, payment_method="pix"):
         with patch("app.services.appointments.db", database.connection):
             return complete_appointment(appointment_id, shop_id, payment_method, actor=ACTOR)
