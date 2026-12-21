@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 import xlsxwriter
 from reportlab.lib import colors
@@ -17,6 +18,11 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+
+def _scope(data):
+    label = data["periodo_label"]
+    return f"{label} — {data['profissional']}" if data.get("profissional") else label
 
 
 GOLD = "#C99536"
@@ -65,7 +71,7 @@ def build_financial_xlsx(data: dict) -> bytes:
     summary.set_column("E:E", 20)
     summary.set_row(0, 34)
     summary.merge_range("A1:E1", f"{data['barbearia_nome']} - Relatório financeiro", title)
-    summary.merge_range("A2:E2", data["periodo_label"], workbook.add_format({"font_color": MUTED, "italic": True}))
+    summary.merge_range("A2:E2", _scope(data), workbook.add_format({"font_color": MUTED, "italic": True}))
     cards = [
         ("Faturamento de serviços", data["faturamento_servicos"]),
         ("Vendas de produtos", data["faturamento_produtos"]),
@@ -159,7 +165,7 @@ def build_financial_pdf(data: dict) -> bytes:
     heading = ParagraphStyle("FinanceHeading", parent=styles["Heading2"], fontSize=14, textColor=colors.HexColor(DARK), spaceBefore=3 * mm, spaceAfter=3 * mm)
     story = [
         Paragraph(data["barbearia_nome"], title_style),
-        Paragraph(f"Relatório financeiro - {data['periodo_label']}", subtitle),
+        Paragraph(f"Relatório financeiro - {escape(_scope(data))}", subtitle),
     ]
 
     card_data = [

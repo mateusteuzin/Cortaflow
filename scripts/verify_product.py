@@ -209,6 +209,7 @@ def run():
                 appointment_changes = []
                 agenda_record = {}
                 payment_events = []
+                finance_queries = []
                 delayed_weeks = []
                 delay_week_requests = False
                 shop_slug = "blackbarber" if width in (390, 1440) else "central"
@@ -301,8 +302,12 @@ def run():
                                     "recebimentos": [agenda_record] if method else [],
                                     "por_forma": {key: amount if method == key else 0 for key in ("pix", "dinheiro", "cartao")}}
                         elif path == "/api/financeiro/resumo":
+                            query = parse_qs(urlparse(route.request.url).query)
+                            finance_queries.append(query)
                             method = agenda_record.get("forma_pagamento")
-                            data = {"faturamento_total": 90, "faturamento_servicos": 80, "faturamento_produtos": 10,
+                            data = {"atendimentos": 2, "profissional": "Leonardo" if "barbeiro_id" in query else None,
+                                    "periodo_label": "29/12/2025 a 03/01/2026" if query.get("data_inicio") == ["2025-12-29"] else "Período de teste",
+                                    "faturamento_total": 90, "faturamento_servicos": 80, "faturamento_produtos": 10,
                                     "comissoes": 35, "custos_produtos": 5, "despesas_total": 20, "lucro_liquido": 30,
                                     "margem_liquida": 33.333, "recebimentos_servicos": {key: 30 if method == key else 0
                                     for key in ("pix", "dinheiro", "cartao", "sem_registro")}}
@@ -517,9 +522,34 @@ def run():
                 ):
                     assert page.locator(selector).inner_text().endswith(amount)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                page.select_option("#finance-period", "semana")
+                page.locator("#finance-commission-total").filter(has_text="35,00").wait_for()
+                monday = date.fromisoformat(page.input_value("#finance-start"))
+                saturday = date.fromisoformat(page.input_value("#finance-end"))
+                assert monday.weekday() == 0 and saturday == monday + timedelta(days=5)
+                page.select_option("#finance-barber", "1")
+                page.locator("#finance-settlement-title").filter(has_text="Comissão de Leonardo").wait_for()
+                page.fill("#finance-start", "2025-12-29")
+                page.fill("#finance-end", "2026-01-03")
+                page.locator("#finance-status").wait_for(state="hidden")
+                assert finance_queries[-1] == {"periodo": ["personalizado"], "barbeiro_id": ["1"],
+                                               "data_inicio": ["2025-12-29"], "data_fim": ["2026-01-03"]}
+                assert page.is_visible("#finance-settlement")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+                page.locator("#finance-settlement-title").click()
+                page.locator(".finance-toolbar").scroll_into_view_if_needed()
+                if width == 390:
+                    page.wait_for_function("getComputedStyle(document.querySelector('#toast')).opacity === '0'")
+                page.screenshot(path=str(ARTIFACTS / f"acerto-{width}.png"), animations="disabled")
+                page.fill("#finance-end", "2025-12-28")
+                assert page.is_visible("#finance-status") and not page.is_visible("#finance-settlement")
+                assert not page.is_visible("#finance-outflow-commissions")
+                page.select_option("#finance-period", "anual")
+                page.locator("#finance-status").wait_for(state="hidden")
+                assert not page.is_visible("#finance-start") and page.is_visible("#finance-year")
                 assert not errors, errors
                 page.close()
-            print("PASS: agenda, past appointments, customer registration, payments, cash and correction history at 360, 390, 768, 1024, 1440, 1920px")
+            print("PASS: agenda, past appointments, customer registration, payments, cash, corrections and commission filters at 360, 390, 768, 1024, 1440, 1920px")
             for width in [390, 768, 1440]:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 page.route(base + "/**", lambda route: route.fulfill(path=str(ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/"))) if (ROOT / "app/static" / urlparse(route.request.url).path.lstrip("/")).is_file() else route.continue_())

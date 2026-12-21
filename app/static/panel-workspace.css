@@ -405,3 +405,30 @@ html[data-theme="dark"] body[data-product="panel"] {
   [data-product="panel"] #app .cash-filters label { flex: 1 1 100%; }
   [data-product="panel"] #app .cash-filters input { width: 100%; }
 }
+
+/* Acerto por profissional e período */
+[data-product="panel"] #app .finance-toolbar { flex-wrap: wrap; }
+[data-product="panel"] #app .finance-filters { flex-wrap: wrap; min-width: 0; }
+[data-product="panel"] #app .finance-filters input {
+  display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 0 8px;
+  font-family: inherit;
+}
+[data-product="panel"] #app #finance-settlement:not(.hidden) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 16px; margin-bottom: 14px;
+  background: var(--ws-positive-soft); color: var(--ws-positive-ink);
+}
+[data-product="panel"] #app #finance-settlement h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+[data-product="panel"] #app #finance-settlement p { font-size: 14px; margin: 4px 0 0; }
+[data-product="panel"] #app #finance-commission-total { font-size: 26px; font-variant-numeric: tabular-nums; }
+[data-product="panel"] #app #finance-status:not([hidden]) ~ * { display: none; }
+[data-product="panel"] #app #financeiro:has(#finance-status:not([hidden])) .finance-toolbar .finance-export-actions { visibility: hidden; }
+[data-product="panel"] #app .finance-filters select { padding: 0 6px 0 10px; }
+@media (min-width: 350px) and (max-width: 420px) {
+  [data-product="panel"] #app #financeiro :is(.finance-filters,.finance-export-actions) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  }
+  [data-product="panel"] #app #financeiro .finance-filters :is(input,select) {
+    padding-inline: 5px; font-size: 13px;
+  }
+}

@@ -57,6 +57,51 @@ def sample_financial_data():
 
 class FinancialCalculationTests(unittest.TestCase):
     @patch("app.main.all_rows")
+    @patch("app.main.one")
+    def test_custom_commission_includes_saturday_and_scopes_both_queries(self, one, rows):
+        one.side_effect = [{"nome": "Central"}, {"nome": "João"}]
+        rows.side_effect = [[{"preco": Decimal("30"), "comissao": Decimal("12")},
+                             {"preco": Decimal("45"), "comissao": Decimal("18"), "pagamento_pendente": True}], []]
+        monday, saturday = date(2025, 12, 29), date(2026, 1, 3)
+        result = main.financial_data(7, 1, None, 5, "personalizado", monday, saturday)
+        self.assertEqual(result["comissoes"], 30)
+        self.assertEqual(result["atendimentos"], 2)
+        self.assertEqual(result["periodo_label"], "29/12/2025 a 03/01/2026")
+        self.assertEqual(result["profissional"], "João")
+        self.assertEqual(rows.call_count, 2)
+        for call in rows.call_args_list:
+            sql, args = call.args
+            self.assertIn("a.data_hora>=%s AND a.data_hora<%s", sql)
+            self.assertIn("a.status IN ('concluido','realizado')", sql)
+            self.assertIn("a.barbeiro_id=%s", sql)
+            self.assertEqual(args, (7, monday, date(2026, 1, 4), 5))
+
+    @patch("app.main.all_rows", return_value=[])
+    @patch("app.main.one", return_value={"nome": "Central"})
+    def test_single_day_and_empty_team_including_expenses(self, one, rows):
+        day = date(2026, 1, 31)
+        result = main.financial_data(7, 1, None, None, "personalizado", day, day)
+        self.assertEqual(result["comissoes"], 0)
+        self.assertEqual(rows.call_count, 3)
+        for call in rows.call_args_list:
+            self.assertEqual(call.args[1], (7, day, date(2026, 2, 1)))
+
+    def test_invalid_range_cannot_fall_back_to_month(self):
+        day = date(2026, 1, 1)
+        for start, end in [(None, day), (day, None), (date(2026, 1, 2), day), (day, date.max)]:
+            with self.subTest(start=start, end=end), self.assertRaises(main.HTTPException) as error:
+                main.financial_data(7, 1, 2026, None, "personalizado", start, end)
+            self.assertEqual(error.exception.status_code, 422)
+
+    @patch("app.main.all_rows", return_value=[])
+    @patch("app.main.one", return_value={"nome": "Central"})
+    def test_month_and_year_keep_exclusive_end(self, one, rows):
+        for period, month in [("mensal", 12), ("anual", 1)]:
+            result = main.financial_data(7, 12, 2026, periodo=period)
+            self.assertEqual(result["inicio"], date(2026, month, 1))
+            self.assertEqual(result["fim"], date(2027, 1, 1))
+
+    @patch("app.main.all_rows")
     @patch("app.main.one", return_value={"nome": "BlackBarber"})
     def test_net_profit_deducts_commissions_costs_and_expenses(self, _shop, rows):
         rows.side_effect = [
@@ -123,6 +168,23 @@ class FinancialCalculationTests(unittest.TestCase):
 
 
 class FinancialExportTests(unittest.TestCase):
+    @patch("app.main.require_plan")
+    @patch("app.main.all_rows", return_value=[])
+    @patch("app.main.one", return_value={"nome": "Leonardo"})
+    def test_range_export_names_and_scope(self, one, rows, plan):
+        filters = dict(periodo="personalizado", mes=1, ano=None, barbeiro_id=5,
+                       data_inicio=date(2025, 12, 29), data_fim=date(2026, 1, 3))
+        for format_name, export in [("xlsx", main.export_financial_xlsx), ("pdf", main.export_financial_pdf)]:
+            response = export(filters, {"barbearia_id": 7})
+            self.assertIn(f"financeiro-2025-12-29-a-2026-01-03.{format_name}", response.headers["Content-Disposition"])
+            if format_name == "xlsx":
+                with ZipFile(BytesIO(response.body)) as workbook:
+                    strings = workbook.read("xl/sharedStrings.xml").decode()
+                    self.assertIn("29/12/2025 a 03/01/2026 — Leonardo", strings)
+            else:
+                self.assertTrue(response.body.startswith(b"%PDF"))
+        self.assertEqual(plan.call_count, 2)
+
     def test_xlsx_contains_expected_financial_sheets(self):
         content = build_financial_xlsx(sample_financial_data())
         self.assertTrue(content.startswith(b"PK"))

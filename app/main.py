@@ -2379,9 +2379,25 @@ def delete_expense(expense_id:int,user=Depends(current_user)):
         raise HTTPException(404,"Despesa não encontrada")
     return {"ok":True}
 
-def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo:str="mensal"):
-    inicio=date(ano,1,1) if periodo=="anual" else date(ano,mes,1)
-    fim=date(ano+1,1,1) if periodo=="anual" or mes==12 else date(ano,mes+1,1)
+def financial_data(shop_id: int, mes: int, ano: int | None, barbeiro_id: int | None = None,
+                   periodo: str = "mensal", data_inicio: date | None = None, data_fim: date | None = None):
+    # The dates on screen are inclusive. SQL uses the next midnight as an exclusive bound.
+    if periodo == "personalizado":
+        if not data_inicio or not data_fim:
+            raise HTTPException(422, "Escolha as duas datas do período.")
+        if data_inicio > data_fim:
+            raise HTTPException(422, "A data final deve ser igual ou posterior à inicial.")
+        if data_inicio.year < 2020 or data_fim.year > 2100:
+            raise HTTPException(422, "Escolha datas entre 2020 e 2100.")
+        inicio, fim = data_inicio, data_fim + timedelta(days=1)
+        mes, ano = inicio.month, inicio.year
+        label = f"{inicio:%d/%m/%Y} a {data_fim:%d/%m/%Y}"
+    else:
+        if ano is None:
+            raise HTTPException(422, "Informe o ano.")
+        inicio = date(ano, 1 if periodo == "anual" else mes, 1)
+        fim = date(ano+1, 1, 1) if periodo == "anual" or mes == 12 else date(ano, mes+1, 1)
+        label = str(ano) if periodo == "anual" else f"{mes:02d}/{ano}"
     shop=one("SELECT nome FROM barbearias WHERE id=%s",(shop_id,))
     barber_filter=""
     barber_params=()
@@ -2398,7 +2414,7 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
         FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id
         WHERE a.barbearia_id=%s AND a.data_hora>=%s AND a.data_hora<%s
         AND a.status IN ('concluido','realizado')""" + barber_filter + " ORDER BY a.data_hora",(shop_id,inicio,fim,*barber_params))
-    sales=all_rows("""SELECT v.criado_em,p.nome produto_nome,v.quantidade,v.preco_unitario,v.custo_unitario,
+    sales=all_rows("""SELECT v.criado_em,a.data_hora,p.nome produto_nome,v.quantidade,v.preco_unitario,v.custo_unitario,
         v.quantidade*v.preco_unitario total_venda,v.quantidade*v.custo_unitario total_custo
         FROM vendas_produto v JOIN produtos p ON p.id=v.produto_id
         JOIN agendamentos a ON a.id=v.agendamento_id
@@ -2420,7 +2436,7 @@ def financial_data(shop_id:int,mes:int,ano:int,barbeiro_id:int|None=None,periodo
     gross_revenue=service_revenue+product_revenue
     net_profit=gross_revenue-commissions-product_costs-expenses_total
     return {"barbearia_nome":shop["nome"],"profissional":professional["nome"] if professional else None,"periodo":periodo,"mes":mes,"ano":ano,
-        "periodo_label":str(ano) if periodo=="anual" else f"{mes:02d}/{ano}","inicio":inicio,"fim":fim,
+        "periodo_label":label,"inicio":inicio,"fim":fim,
         "faturamento_servicos":service_revenue,"faturamento_produtos":product_revenue,
         "recebimentos_servicos":payment_totals,
         "faturamento_total":gross_revenue,"comissoes":commissions,
@@ -2463,23 +2479,46 @@ def daily_cash(user=Depends(panel_user), data: date | None = None):
             "recebimentos": received, "pendencias": outstanding}
 
 
+def financial_filters(
+    periodo: str = Query("mensal", pattern="^(mensal|anual|personalizado)$"),
+    mes: int = Query(1, ge=1, le=12),
+    ano: int | None = Query(None, ge=2020, le=2100),
+    barbeiro_id: int | None = Query(None, ge=1),
+    data_inicio: date | None = Query(None),
+    data_fim: date | None = Query(None),
+):
+    return dict(periodo=periodo, mes=mes, ano=ano, barbeiro_id=barbeiro_id,
+                data_inicio=data_inicio, data_fim=data_fim)
+
+
 @app.get("/api/financeiro/resumo")
-def financial_summary(periodo:str=Query("mensal",pattern="^(mensal|anual)$"),mes:int=Query(1,ge=1,le=12),ano:int=Query(...,ge=2020,le=2100),barbeiro_id:int|None=Query(None,ge=1),user=Depends(current_user)):
-    return financial_data(user["barbearia_id"],mes,ano,barbeiro_id,periodo)
+def financial_summary(filters=Depends(financial_filters), user=Depends(current_user)):
+    return financial_data(user["barbearia_id"], **filters)
+
+
+def financial_download(user, filters, builder, extension, media_type):
+    require_plan(user, "profissional", "exportacoes")
+    data = financial_data(user["barbearia_id"], **filters)
+    suffix = str(data["ano"])
+    if data["periodo"] == "personalizado":
+        suffix = f"{filters['data_inicio']}-a-{filters['data_fim']}"
+    elif data["periodo"] == "mensal":
+        suffix += f"-{data['mes']:02d}"
+    return Response(builder(data), media_type=media_type, headers={
+        "Content-Disposition": f'attachment; filename="financeiro-{suffix}.{extension}"'
+    })
+
 
 @app.get("/api/financeiro/exportar.xlsx")
-def export_financial_xlsx(periodo:str=Query("mensal",pattern="^(mensal|anual)$"),mes:int=Query(1,ge=1,le=12),ano:int=Query(...,ge=2020,le=2100),barbeiro_id:int|None=Query(None,ge=1),user=Depends(current_user)):
-    require_plan(user, "profissional", "exportacoes")
-    content=build_financial_xlsx(financial_data(user["barbearia_id"],mes,ano,barbeiro_id,periodo))
-    return Response(content,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition":f'attachment; filename="financeiro-{ano}-{mes:02d}.xlsx"'})
+def export_financial_xlsx(filters=Depends(financial_filters), user=Depends(current_user)):
+    return financial_download(user, filters, build_financial_xlsx, "xlsx",
+                              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
 
 @app.get("/api/financeiro/exportar.pdf")
-def export_financial_pdf(periodo:str=Query("mensal",pattern="^(mensal|anual)$"),mes:int=Query(1,ge=1,le=12),ano:int=Query(...,ge=2020,le=2100),barbeiro_id:int|None=Query(None,ge=1),user=Depends(current_user)):
-    require_plan(user, "profissional", "exportacoes")
-    content=build_financial_pdf(financial_data(user["barbearia_id"],mes,ano,barbeiro_id,periodo))
-    return Response(content,media_type="application/pdf",
-        headers={"Content-Disposition":f'attachment; filename="financeiro-{ano}-{mes:02d}.pdf"'})
+def export_financial_pdf(filters=Depends(financial_filters), user=Depends(current_user)):
+    return financial_download(user, filters, build_financial_pdf, "pdf", "application/pdf")
+
 
 @app.get("/api/relatorios/dia")
 def daily(data:date,user=Depends(current_user)):

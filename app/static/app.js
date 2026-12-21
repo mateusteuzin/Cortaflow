@@ -1816,13 +1816,30 @@ const expenseCategories = {
 };
 
 function setupFinanceFilters() {
-  const now = new Date();
-  if (!$('#finance-month').options.length) {
+  const now = new Date(shopDateTime().slice(0, 10) + 'T12:00:00');
+  const period = $('#finance-period').value;
+  const range = period === 'personalizado' || period === 'semana';
+  const initializing = !$('#finance-month').options.length;
+  if (period === 'semana' || initializing) {
+    const monday = addDays(startOfWeek(now), -7);
+    $('#finance-start').value = isoDate(monday);
+    $('#finance-end').value = isoDate(addDays(monday, 5));
+  }
+  if (initializing) {
     $('#finance-month').innerHTML = reportMonths.map((name, index) => `<option value="${index + 1}">${name}</option>`).join('');
     $('#finance-year').innerHTML = Array.from({ length: 7 }, (_, index) => now.getFullYear() - index).map((year) => `<option value="${year}">${year}</option>`).join('');
     $('#finance-month').value = String(now.getMonth() + 1);
     $('#finance-year').value = String(now.getFullYear());
-    ['finance-period', 'finance-month', 'finance-year', 'finance-barber'].forEach((id) => { $('#' + id).onchange = () => loadFinance().catch((error) => toast(error.message)); });
+    const refresh = () => loadFinance().catch((error) => toast(error.message));
+    for (const id of ['finance-period', 'finance-month', 'finance-year', 'finance-barber']) {
+      $('#' + id).onchange = refresh;
+    }
+    for (const id of ['finance-start', 'finance-end']) {
+      $('#' + id).oninput = () => {
+        $('#finance-period').value = 'personalizado';
+        refresh();
+      };
+    }
   }
   const barberSelect = $('#finance-barber');
   const selectedBarber = barberSelect.value;
@@ -1830,7 +1847,10 @@ function setupFinanceFilters() {
   barberSelect.innerHTML = '<option value="">Toda a equipe</option>' + activeBarbers
     .map((barber) => `<option value="${barber.id}">${escapeHTML(barber.nome)}</option>`).join('');
   barberSelect.value = activeBarbers.some((barber) => String(barber.id) === selectedBarber) ? selectedBarber : '';
-  $('#finance-month-wrap').classList.toggle('hidden', $('#finance-period').value === 'anual');
+  $('#finance-month-wrap').classList.toggle('hidden', period !== 'mensal');
+  $('#finance-year-wrap').classList.toggle('hidden', range);
+  $('#finance-start-wrap').classList.toggle('hidden', !range);
+  $('#finance-end-wrap').classList.toggle('hidden', !range);
 }
 
 function renderFinanceCharts(result) {
@@ -1844,14 +1864,15 @@ function renderFinanceCharts(result) {
     days.set(date, item);
   };
   (result.atendimentos_detalhes || []).forEach((item) => add(item.data_hora, 'income', item.preco));
-  (result.vendas_detalhes || []).forEach((item) => add(item.criado_em, 'income', item.total_venda));
+  (result.vendas_detalhes || []).forEach((item) => add(item.data_hora || item.criado_em, 'income', item.total_venda));
   (result.despesas || []).forEach((item) => add(item.data, 'outflow', item.valor));
-  const points = annual
+  let points = annual
     ? Array.from({ length: 12 }, (_, index) => {
       const date = `${result.ano}-${String(index + 1).padStart(2, '0')}`;
       return [date, days.get(date) || { income: 0, outflow: 0 }];
     })
-    : [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-7);
+    : [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
+  if (result.periodo === 'mensal') points = points.slice(-7);
   const series = points.length ? points : [['', { income: 0, outflow: 0 }]];
   const max = Math.max(1, ...series.flatMap(([, item]) => [item.income, item.outflow]));
   const width = 680, height = 210, left = 38, right = 12, top = 18, bottom = 30, chartWidth = width - left - right, chartHeight = height - top - bottom;
@@ -1859,6 +1880,7 @@ function renderFinanceCharts(result) {
   const path = (key) => series.map(([, item], index) => { const [x, y] = xy(index, item[key]); return `${index ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`; }).join(' ');
   const grid = [0, .25, .5, .75, 1].map((step) => { const y = top + chartHeight * step; return `<line x1="${left}" y1="${y}" x2="${width-right}" y2="${y}"/><text x="4" y="${y+4}">${money(max * (1-step)).replace(',00','')}</text>`; }).join('');
   const labels = series.map(([date], index) => {
+    if (!annual && index % Math.ceil(series.length / 7) !== 0) return '';
     const [x] = xy(index, 0);
     const label = annual
       ? new Date(`${date}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
@@ -1945,14 +1967,54 @@ async function loadCash() {
   }
 }
 
-async function loadFinance() {
-  setupFinanceFilters();
+function financeQuery() {
   const period = $('#finance-period').value;
-  const month = Number($('#finance-month').value);
-  const year = Number($('#finance-year').value);
-  const barberId = $('#finance-barber').value;
-  const barberFilter = barberId ? `&barbeiro_id=${encodeURIComponent(barberId)}` : '';
-  const result = await api(`/financeiro/resumo?periodo=${period}&mes=${month}&ano=${year}${barberFilter}`);
+  const params = new URLSearchParams();
+  if (period === 'personalizado' || period === 'semana') {
+    const start = $('#finance-start');
+    const end = $('#finance-end');
+    if (!start.value || !end.value) throw new Error('Escolha as duas datas do período.');
+    if (!start.validity.valid || !end.validity.valid) throw new Error('Escolha datas entre 2020 e 2100.');
+    if (start.value > end.value) throw new Error('A data final deve ser igual ou posterior à inicial.');
+    params.set('periodo', 'personalizado');
+    params.set('data_inicio', start.value);
+    params.set('data_fim', end.value);
+  } else {
+    params.set('periodo', period);
+    params.set('mes', $('#finance-month').value);
+    params.set('ano', $('#finance-year').value);
+  }
+  if ($('#finance-barber').value) params.set('barbeiro_id', $('#finance-barber').value);
+  return params;
+}
+
+let financeRequest = 0;
+async function loadFinance() {
+  const request = ++financeRequest;
+  setupFinanceFilters();
+  const status = $('#finance-status');
+  status.hidden = false;
+  status.textContent = 'Calculando o resultado…';
+  let result, params;
+  try {
+    params = financeQuery();
+    result = await api('/financeiro/resumo?' + params);
+  } catch (error) {
+    if (request === financeRequest) status.textContent = error.message;
+    return;
+  }
+  if (request !== financeRequest) return;
+  const barberId = params.get('barbeiro_id');
+  const custom = params.get('periodo') === 'personalizado';
+  $('#finance-settlement').classList.toggle('hidden', !barberId && !custom);
+  $('#finance-settlement-title').textContent = barberId
+    ? 'Comissão de ' + result.profissional : 'Comissões da equipe';
+  const count = result.atendimentos;
+  const services = count === 1 ? '1 atendimento concluído' : count + ' atendimentos concluídos';
+  $('#finance-settlement-detail').textContent = [result.periodo_label, services,
+    Number(result.recebimentos_servicos?.pendente) > 0 ? 'Inclui serviços com pagamento pendente' : ''
+  ].filter(Boolean).join(' · ');
+  $('#finance-commission-total').textContent = money(result.comissoes);
   financeExpenses = result.despesas || [];
   const commissions = Number(result.comissoes);
   const productCosts = Number(result.custos_produtos);
@@ -1976,6 +2038,7 @@ async function loadFinance() {
   $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
   $('.finance-profit-card').classList.toggle('is-negative', Number(result.lucro_liquido) < 0);
   renderFinanceCharts(result);
+  status.hidden = true;
 }
 
 function openExpense(id = null) {
@@ -1999,12 +2062,8 @@ async function removeExpense(id) {
 }
 
 async function downloadFinancial(format) {
-  const period = $('#finance-period').value;
-  const month = Number($('#finance-month').value);
-  const year = Number($('#finance-year').value);
-  const barberId = $('#finance-barber').value;
-  const barberFilter = barberId ? `&barbeiro_id=${encodeURIComponent(barberId)}` : '';
-  const response = await fetch(`/api/financeiro/exportar.${format}?periodo=${period}&mes=${month}&ano=${year}${barberFilter}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const params = financeQuery();
+  const response = await fetch(`/api/financeiro/exportar.${format}?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new Error(data?.detail || 'Não foi possível gerar o arquivo.');
@@ -2012,7 +2071,7 @@ async function downloadFinancial(format) {
   const blob = await response.blob();
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = period === 'anual' ? `financeiro-${year}.${format}` : `financeiro-${year}-${String(month).padStart(2, '0')}.${format}`;
+  link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || `financeiro.${format}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
