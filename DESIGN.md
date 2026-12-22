@@ -63,6 +63,14 @@ Verificar desktop 1024/1440/1920px, tablet 768px e telefone 360/390px, temas cla
 | [React Bits](https://www.reactbits.dev/get-started/introduction), [Magic UI, Number Ticker](https://v3.magicui.design/docs/components/number-ticker) e [Motion, acessibilidade](https://motion.dev/docs/react-accessibility) | Retorno visual contido e respeito à preferência de movimento. Totais financeiros são exibidos diretamente. |
 | Referência mobile enviada pelo usuário | Reserva em carvão com ação amarela, calendário compacto e uma decisão principal por etapa. |
 
+### Painel e Insights
+
+O menu usa carvão nos dois temas. O amarelo identifica a seção aberta, a ação principal e os pontos de destaque nos gráficos. No resumo, o próximo horário e os atalhos para agendar aparecem antes das métricas.
+
+Em Insights, mantenha os filtros acima dos gráficos. Coloque o total perto da série correspondente e reserve os valores pontuais para toque, mouse, teclado e tabela. O faturamento diário vem da soma dos serviços concluídos no dia. O acumulado soma esses valores em centavos. A média do período em curso considera os dias ou meses transcorridos, inclusive os sem movimento.
+
+O profissional consulta a própria comissão. A gestão vê o ticket médio e a participação de cada profissional no faturamento filtrado. O histórico de fidelidade da barbearia abrange todos os períodos e recebe um rótulo próprio.
+
 ### Consulta do caixa por dia
 
 O campo nativo “Dia do recebimento” e as ações Hoje/Atualizar ficam agrupados no cabeçalho, com quebra de linha no celular. A seleção filtra os pagamentos pela data de recebimento no fuso do aplicativo; pendências atuais continuam separadas e explicitamente identificadas. Durante a consulta, o resultado anterior fica oculto para não atribuir valores à data errada.

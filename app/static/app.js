@@ -173,10 +173,8 @@ function show(view) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa', financeiro: 'Financeiro', relatorios: 'Relatórios', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
+  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa', financeiro: 'Financeiro', relatorios: sessionContext?.perfil === 'barbeiro' ? 'Meus insights' : 'Insights', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
   $('#title').textContent = label;
-  const breadcrumb = $('#breadcrumb-current');
-  if (breadcrumb) breadcrumb.textContent = label;
   closeSidebar();
   const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, caixa: loadCash, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, conta: loadProfile };
   if (loaders[view]) loaders[view]().catch((error) => toast(error.message));
@@ -420,6 +418,9 @@ async function start() {
   try {
     sessionContext = await api('/painel/contexto');
     localStorage.setItem('name', sessionContext.nome || 'gestor');
+    const currentName = sessionContext.nome?.trim().split(/\s+/)[0] || ownerName;
+    $('#owner-name').textContent = currentName;
+    if (avatar) avatar.textContent = currentName.slice(0, 1).toUpperCase();
     applyAccessMode();
     if (sessionContext.perfil === 'barbeiro') {
       const profile = await loadBarberSelf();
@@ -1171,21 +1172,16 @@ async function loadDashboard() {
   $('#upcoming-count').textContent = upcoming.length;
   $('#upcoming').innerHTML = upcoming.slice(0, 6).map(appointmentHTML).join('') || `<div class="list-empty">
     <span class="list-empty-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
-    <b>Nenhum próximo atendimento hoje</b>
-    <small>Sua agenda está livre. Que tal criar um novo agendamento agora?</small>
-    <button class="button button-primary" type="button" data-action="add-appointment">+ Novo agendamento</button>
+    <b>Agenda livre por hoje</b>
+    <small>Os próximos horários de hoje aparecerão aqui.</small>
   </div>`;
   const nextAppointment = upcoming[0];
-  $('#hero-next').textContent = nextAppointment
-    ? new Date(nextAppointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    : 'Agenda livre';
-  $('#hero-next-detail').textContent = nextAppointment
-    ? `${nextAppointment.cliente_nome} · ${nextAppointment.servico}`
-    : 'nenhum atendimento próximo';
-  $('#hero-pace').textContent = `${Number(summary.cortes || 0)} realizado${Number(summary.cortes || 0) === 1 ? '' : 's'}`;
-  $('#hero-pace-detail').textContent = upcoming.length
-    ? `${upcoming.length} horário${upcoming.length === 1 ? '' : 's'} ainda pela frente`
-    : 'dia concluído ou agenda livre';
+  if (nextAppointment) {
+    const time = new Date(nextAppointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    $('#shift-summary').textContent = `Próximo às ${time} · ${nextAppointment.cliente_nome} · ${nextAppointment.servico}`;
+  } else {
+    $('#shift-summary').textContent = 'Nenhum horário marcado para o restante do dia.';
+  }
 
   const pending = upcoming.filter((appointment) => appointment.status === 'agendado');
   const lowStock = dashboardProducts.filter((product) => Number(product.quantidade_estoque) <= 3);
@@ -1955,12 +1951,8 @@ function applyAccessMode() {
     $('#metric-team-note').textContent = 'calculada somente nos meus serviços';
     $('#agenda-heading').textContent = 'Minha agenda';
     $('#agenda-description').textContent = 'Consulte e atualize somente os seus horários.';
-    $('#report-heading').textContent = 'Meus insights';
-    $('#report-description').textContent = 'Acompanhe somente seus cortes, faturamento bruto e comissão.';
-    $('#report-total-label').textContent = 'MEU FATURAMENTO BRUTO';
-    $('#report-total-note').textContent = 'somente meus serviços no período';
-    $('#report-ticket-label').textContent = 'MINHA COMISSÃO';
-    $('#report-ticket-note').textContent = 'calculada pela minha porcentagem';
+    $('#report-total-label').textContent = 'Meu faturamento bruto';
+    $('#report-ticket-label').textContent = 'Minha comissão';
     $('#report-details').classList.add('hidden');
   }
 }
@@ -2278,147 +2270,243 @@ async function downloadFinancial(format) {
   toast(format === 'xlsx' ? 'Excel gerado com sucesso' : 'PDF gerado com sucesso');
 }
 
+let reportRequest = 0;
+
 function setupReportFilters() {
-  const now = new Date();
-  if (!$('#report-month').options.length) {
-    $('#report-month').innerHTML = reportMonths.map((name, index) => `<option value="${index + 1}">${name}</option>`).join('');
-    $('#report-month').value = String(now.getMonth() + 1);
-    $('#report-year').innerHTML = Array.from({ length: 7 }, (_, index) => now.getFullYear() - index).map((year) => `<option value="${year}">${year}</option>`).join('');
-    ['report-period', 'report-month', 'report-year', 'report-barber'].forEach((id) => { $('#' + id).onchange = () => loadReports().catch((error) => toast(error.message)); });
+  const now = new Date(shopDateTime().slice(0, 10) + 'T12:00:00');
+  const month = $('#report-month');
+  const year = $('#report-year');
+  const annual = $('#report-period').value === 'anual';
+  if (!month.options.length) {
+    month.innerHTML = reportMonths.map((name, i) => `<option value="${i + 1}">${name}</option>`).join('');
+    month.value = String(now.getMonth() + 1);
+    year.innerHTML = Array.from({length: 7}, (_, i) => `<option>${now.getFullYear() - i}</option>`).join('');
+    $$('.ins-controls select').forEach(select => { select.onchange = loadReports; });
+    $('#ins-toggle').onclick = () => {
+      const table = $('#ins-table');
+      table.hidden = !table.hidden;
+      $('#ins-toggle').setAttribute('aria-expanded', String(!table.hidden));
+      $('#ins-toggle span').textContent = table.hidden ? 'Ver tabela' : 'Fechar tabela';
+    };
   }
-  const barberSelect = $('#report-barber');
-  const selectedBarber = barberSelect.value;
-  const activeBarbers = barbers.filter((barber) => barber.ativo);
-  barberSelect.innerHTML = '<option value="">Toda a equipe</option>' + activeBarbers
-    .map((barber) => `<option value="${barber.id}">${escapeHTML(barber.nome)}</option>`).join('');
-  barberSelect.value = activeBarbers.some((barber) => String(barber.id) === selectedBarber) ? selectedBarber : '';
-  $('#report-month-wrap').classList.toggle('hidden', $('#report-period').value === 'anual');
+  for (const direction of [-1, 1]) {
+    const button = $(direction < 0 ? '#ins-prev' : '#ins-next');
+    const target = new Date(Number(year.value) + (annual ? direction : 0),
+      Number(month.value) - 1 + (annual ? 0 : direction), 1);
+    button.disabled = !Array.from(year.options).some(opt => Number(opt.value) === target.getFullYear());
+    button.onclick = () => {
+      year.value = String(target.getFullYear());
+      month.value = String(target.getMonth() + 1);
+      loadReports();
+    };
+  }
+  const select = $('#report-barber');
+  const selected = select.value;
+  const team = barbers.filter(b => b.ativo);
+  select.innerHTML = '<option value="">Toda a equipe</option>' + team
+    .map(b => `<option value="${b.id}">${escapeHTML(b.nome)}</option>`).join('');
+  select.value = team.some(b => String(b.id) === selected) ? selected : '';
+  $('#report-month-wrap').classList.toggle('hidden', annual);
   $('#report-barber-wrap').classList.toggle('hidden', sessionContext?.perfil === 'barbeiro');
 }
 
+// Fill gaps only through the current local day/month. Keep money in cents while accumulating.
 function completeReportPoints(report, month, year) {
-  const values = new Map(report.pontos.map((item) => [String(item.periodo).slice(0, 10), Number(item.atendimentos)]));
-  if (report.periodo === 'anual') return reportMonths.map((label, index) => ({
-    label: label.slice(0, 3),
-    fullLabel: label,
-    value: values.get(`${year}-${String(index + 1).padStart(2, '0')}-01`) || 0
-  }));
-  const days = new Date(year, month, 0).getDate();
-  return Array.from({ length: days }, (_, index) => {
-    const day = index + 1;
-    const date = new Date(year, month - 1, day, 12);
-    const weekday = date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    return {
-      label: String(day),
-      fullLabel: `${String(day).padStart(2, '0')} de ${reportMonths[month - 1]} · ${weekday}`,
-      value: values.get(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`) || 0
-    };
-  });
+  const annual = report.periodo === 'anual';
+  const lookup = new Map(report.pontos.map(row => [String(row.periodo).slice(0, 10), row]));
+  const today = shopDateTime().slice(0, 10);
+  let running = 0;
+  const points = [];
+  const count = annual ? 12 : new Date(year, month, 0).getDate();
+  for (let i = 1; i <= count; i++) {
+    const m = annual ? i : month;
+    const day = annual ? 1 : i;
+    const key = `${year}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    if (key > today && !lookup.has(key)) continue;
+    const row = lookup.get(key);
+    const cents = Math.round(Number(row?.faturamento || 0) * 100);
+    running += cents;
+    const shortMonth = reportMonths[m - 1].slice(0, 3).toLowerCase();
+    points.push({
+      label: annual ? reportMonths[m - 1].slice(0, 3) : String(day).padStart(2, '0'),
+      date: annual ? reportMonths[m - 1] : `${day} ${shortMonth}`,
+      count: Number(row?.atendimentos || 0), sales: cents / 100, cumulative: running / 100,
+      commission: Number(row?.comissao || 0)
+    });
+  }
+  return points;
 }
 
-function renderAttendanceChartLegacy(points) {
-  const width = 760, height = 270, left = 42, right = 18, top = 22, bottom = 38;
-  const chartWidth = width - left - right, chartHeight = height - top - bottom;
-  const maximum = Math.max(1, ...points.map((point) => point.value));
-  const x = (index) => left + (points.length === 1 ? 0 : index * chartWidth / (points.length - 1));
-  const y = (value) => top + chartHeight - (value / maximum * chartHeight);
-  const line = points.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(points.length - 1).toFixed(1)},${top + chartHeight} L${left},${top + chartHeight} Z`;
-  const labelStep = Math.max(1, Math.ceil(points.length / 7));
-  const grid = Array.from({ length: 5 }, (_, index) => { const value = Math.round(maximum * (4 - index) / 4); const py = top + chartHeight * index / 4; return `<line x1="${left}" y1="${py}" x2="${width - right}" y2="${py}"/><text x="${left - 9}" y="${py + 3}">${value}</text>`; }).join('');
-  const labels = points.map((point, index) => (index % labelStep === 0 || index === points.length - 1) ? `<text x="${x(index)}" y="${height - 13}" text-anchor="middle">${escapeHTML(point.label)}</text>` : '').join('');
-  const dots = points.map((point, index) => `<circle cx="${x(index)}" cy="${y(point.value)}" r="4"><title>${escapeHTML(point.label)}: ${point.value} atendimento${point.value === 1 ? '' : 's'}</title></circle>`).join('');
-  $('#attendance-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfico de atendimentos no período"><g class="chart-grid">${grid}${labels}</g><path class="chart-area" d="${area}"/><path class="chart-line" d="${line}"/>${dots}</svg>`;
+function chartScale(maximum) {
+  const step = Math.max(1, maximum / 4);
+  const power = 10 ** Math.floor(Math.log10(step));
+  return Math.ceil(step / power * 2) / 2 * power * 4;
+}
+
+function renderInsightPlot(points, type) {
+  const bars = type === 'count';
+  const host = $(bars ? '#attendance-chart' : '#revenue-chart');
+  const max = Math.max(0, ...points.map(p => p[type]));
+  if (!max) {
+    host.innerHTML = `<p class="ins-empty">${bars ? 'Nenhum atendimento concluído neste período.' : 'Sem faturamento neste período.'}</p>`;
+    return;
+  }
+  const ceiling = bars ? Math.ceil(max / 4) * 4 : chartScale(max);
+  const x = index => bars || points.length === 1 ? (index + .5) / points.length * 1000 : index * 1000 / (points.length - 1);
+  const y = value => 200 * (1 - value / ceiling);
+  const ticks = Array.from({length: 5}, (_, i) => {
+    const val = ceiling * (4 - i) / 4;
+    const number = val >= 1000 ? (val / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 2}) + ' mil' : val.toLocaleString('pt-BR');
+    return `<span class="ins-gridline" style="top:${i * 25}%"><i>${number}</i></span>`;
+  }).join('');
+  const labels = Array.from({length: Math.min(6, points.length)}, (_, i) => {
+    const index = Math.round(i * (points.length - 1) / Math.max(1, Math.min(5, points.length - 1)));
+    return `<span class="ins-tick" style="left:${x(index)/10}%">${points[index].label}</span>`;
+  }).join('');
+  let art;
+  if (bars) {
+    const bw = Math.min(85, 650 / points.length);
+    art = points.map((p, i) => `<rect x="${x(i) - bw / 2}" y="${y(p.count)}" width="${bw}" height="${200-y(p.count)}"
+      rx="6" ry="3" class="${p.count === max ? 'is-peak' : ''}"/>`).join('');
+  } else {
+    const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p[type])}`).join(' ');
+    art = `<defs><linearGradient id="ins-ink" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
+      </linearGradient></defs>
+      <path d="${path} L${x(points.length-1)} 200 L${x(0)} 200 Z" fill="url(#ins-ink)"/>
+      <path d="${path}" stroke="currentColor" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none" stroke-linejoin="round"/>`;
+  }
+  const end = points.length - 1;
+  const name = bars ? 'Atendimentos' : type === 'sales' ? 'Faturamento' : 'Faturamento acumulado';
+  host.innerHTML = `<div class="ins-plot" tabindex="0" role="slider" aria-label="${name}" aria-valuemin="1" aria-valuemax="${points.length}">
+    ${ticks}${labels}<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">${art}</svg>
+    <div class="ins-marker" aria-hidden="true"><i></i></div><div class="ins-pop" aria-hidden="true"></div></div>`;
+  const plot = host.querySelector('.ins-plot');
+  const tip = plot.querySelector('.ins-pop');
+  let current = bars ? points.findIndex(p => p.count === max) : end;
+  const initial = current;
+  function inspect(index, active = true) {
+    current = Math.max(0, Math.min(index, end));
+    const point = points[current];
+    const pos = x(current) / 10;
+    plot.style.setProperty('--cursor', pos + '%');
+    plot.style.setProperty('--level', y(point[type]) / 2 + '%');
+    plot.classList.toggle('inspecting', active);
+    const amount = bars ? `${point.count} atendimento${point.count === 1 ? '' : 's'}` : money(point[type]);
+    tip.innerHTML = `<span>${point.date}</span><b>${amount}</b>`;
+    tip.style.left = `clamp(0px, calc(${pos}% - 66px), 100% - 132px)`;
+    tip.classList.toggle('below', point[type] > ceiling * .55);
+    plot.setAttribute('aria-valuenow', String(current + 1));
+    plot.setAttribute('aria-valuetext', `${point.date}, ${amount}`);
+  }
+  const locate = event => {
+    const rect = plot.getBoundingClientRect();
+    const ratio = (event.clientX - rect.left) / rect.width;
+    inspect(bars ? Math.floor(ratio * points.length) : Math.round(ratio * end));
+  };
+  plot.onpointerdown = plot.onpointermove = locate;
+  plot.onpointerleave = event => { if (event.pointerType === 'mouse') inspect(initial, false); };
+  plot.onfocus = () => inspect(current);
+  plot.onblur = () => inspect(initial, false);
+  plot.onkeydown = event => {
+    const next = {ArrowRight: current+1, ArrowUp: current+1, ArrowLeft: current-1, ArrowDown: current-1, Home: 0, End: end};
+    if (event.key === 'Escape') inspect(initial, false);
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    inspect(next[event.key]);
+  };
+  inspect(initial, false);
+}
+
+function renderInsightDetails(report, loyalty) {
+  const total = Number(report.total.faturamento);
+  $('#barber-report').innerHTML = report.por_barbeiro.map(item => {
+    const share = total > 0 ? Number(item.faturamento) * 100 / total : 0;
+    const person = barbers.filter(b => b.nome === item.nome);
+    const photo = person.length === 1 && person[0].foto_url;
+    const mark = photo ? `<img src="${escapeHTML(photo)}" alt="" loading="lazy">` : escapeHTML(item.nome.slice(0,1));
+    return `<div class="ins-person">
+      <span class="ins-avatar" aria-hidden="true">${mark}</span>
+      <div><b>${escapeHTML(item.nome)}</b><small>${Number(item.cortes)} atendimento${Number(item.cortes) === 1 ? '' : 's'}</small></div>
+      <div class="ins-share"><i style="width:${Math.min(100,share)}%"></i></div>
+      <div><b>${money(item.faturamento)}</b><small>${share.toLocaleString('pt-BR',{maximumFractionDigits:1})}% do total</small></div>
+    </div>`;
+  }).join('') || '<p class="ins-empty">Sem profissionais neste período.</p>';
+  $('#loyalty-report').innerHTML = loyalty === null ? '<p class="ins-empty">Não foi possível consultar a fidelidade.</p>'
+    : loyalty.slice(0,10).map((item,i) => {
+      const left = Number(item.cortes_para_premio);
+      return `<div class="ins-client"><span>${String(i+1).padStart(2,'0')}</span>
+        <div><b>${escapeHTML(item.cliente_nome || item.cliente_telefone)}</b><small>${left === 1 ? 'Falta 1 corte' : 'Faltam ' + left + ' cortes'} para o prêmio</small></div>
+        <b>${Number(item.total_cortes)} corte${Number(item.total_cortes) === 1 ? '' : 's'}</b></div>`;
+    }).join('') || '<p class="ins-empty">Nenhum cliente no programa de fidelidade.</p>';
 }
 
 async function loadReports() {
   setupReportFilters();
+  const request = ++reportRequest;
   const barberMode = sessionContext?.perfil === 'barbeiro';
   const period = $('#report-period').value;
+  const annual = period === 'anual';
   const month = Number($('#report-month').value);
   const year = Number($('#report-year').value);
   const barberId = $('#report-barber').value;
-  const reportPath = barberMode ? '/barbeiro/insights' : '/relatorios/periodo';
-  const barberFilter = !barberMode && barberId ? `&barbeiro_id=${encodeURIComponent(barberId)}` : '';
-  const [report, loyalty] = await Promise.all([
-    api(`${reportPath}?periodo=${period}&mes=${month}&ano=${year}${barberFilter}`),
-    barberMode ? Promise.resolve([]) : api('/relatorios/fidelidade')
-  ]);
-  $('#report-month-wrap').classList.toggle('hidden', period === 'anual');
-  $('#report-total').textContent = money(report.total.faturamento);
-  $('#report-cuts').textContent = report.total.atendimentos;
-  $('#report-ticket').textContent = money(barberMode ? report.total.comissao : report.total.ticket_medio);
-  $('#report-chart-title').textContent = period === 'anual' ? 'Atendimentos por mês' : 'Atendimentos por dia';
-  $('#report-chart-description').textContent = period === 'anual'
-    ? `Visão consolidada de ${year}, mês a mês.`
-    : `Movimento diário de ${reportMonths[month - 1]} de ${year}. Passe sobre uma coluna para ver os detalhes.`;
-  if (report.melhor_periodo) {
-    const date = String(report.melhor_periodo.periodo).slice(0, 10);
-    $('#report-best').textContent = period === 'anual' ? reportMonths[Number(date.slice(5, 7)) - 1] : `${Number(date.slice(8, 10))}/${date.slice(5, 7)}`;
-    const count = Number(report.melhor_periodo.atendimentos);
-    $('#report-best-detail').textContent = barberMode
-      ? `${count} corte${count === 1 ? '' : 's'} · ${money(report.melhor_periodo.faturamento)} bruto · ${money(report.melhor_periodo.comissao)} comissão`
-      : `${count} atendimento${count === 1 ? '' : 's'}`;
-  } else {
-    $('#report-best').textContent = '—';
-    $('#report-best-detail').textContent = 'sem atendimentos';
+  const path = barberMode ? '/barbeiro/insights' : '/relatorios/periodo';
+  const filter = !barberMode && barberId ? `&barbeiro_id=${encodeURIComponent(barberId)}` : '';
+  const status = $('#ins-status');
+  status.hidden = false;
+  status.textContent = 'Atualizando indicadores…';
+  $('#ins-body').hidden = true;
+  $('#ins-toggle').disabled = true;
+  try {
+    const [report, loyalty] = await Promise.all([
+      api(`${path}?periodo=${period}&mes=${month}&ano=${year}${filter}`),
+      barberMode ? [] : api('/relatorios/fidelidade').catch(() => null)
+    ]);
+    if (request !== reportRequest) return;
+    const points = completeReportPoints(report, month, year);
+    const total = Number(report.total.atendimentos);
+    const active = points.filter(p => p.count > 0).length;
+    const peak = points.reduce((best, p) => p.count > best.count ? p : best, {count:0});
+    const top = points.reduce((best, p) => p.sales > best.sales ? p : best, {sales:0});
+    $('#report-total').textContent = money(report.total.faturamento);
+    $('#report-cuts').textContent = total;
+    $('#report-ticket').textContent = money(barberMode ? report.total.comissao : report.total.ticket_medio);
+    $('#ins-top-label').textContent = annual ? 'Melhor mês em receita' : 'Melhor dia em receita';
+    $('#ins-top').innerHTML = top.sales ? `${money(top.sales)} <small>${top.date}</small>` : '—';
+    $('#ins-avg-label').textContent = annual ? 'Média por mês' : 'Média por dia';
+    $('#chart-average').textContent = points.length ? (total / points.length).toLocaleString('pt-BR', {maximumFractionDigits:1}) : '—';
+    const unit = annual ? (points.length === 1 ? 'mês' : 'meses') : (points.length === 1 ? 'dia' : 'dias');
+    $('#chart-active-periods').textContent = points.length ? `${active} de ${points.length} ${unit} com movimento` : 'Período futuro';
+    $('#ins-best-label').textContent = annual ? 'Mês mais cheio' : 'Dia mais cheio';
+    $('#report-best').textContent = peak.count ? peak.date : '—';
+    $('#report-best-detail').textContent = peak.count ? `${peak.count} corte${peak.count === 1 ? '' : 's'}` : '';
+    $('#ins-single').textContent = annual ? 'Por mês' : 'Por dia';
+    function draw(cumulative) {
+      $('#ins-cumulative').setAttribute('aria-pressed',String(cumulative));
+      $('#ins-single').setAttribute('aria-pressed',String(!cumulative));
+      renderInsightPlot(points, cumulative ? 'cumulative' : 'sales');
+    }
+    $('#ins-cumulative').onclick = () => draw(true);
+    $('#ins-single').onclick = () => draw(false);
+    draw($('#ins-cumulative').getAttribute('aria-pressed') === 'true');
+    renderInsightPlot(points, 'count');
+    if (!barberMode) renderInsightDetails(report, loyalty);
+    $('#ins-table').innerHTML = points.length ? `<table><caption>${annual ? year : reportMonths[month-1] + ' de ' + year}</caption>
+      <thead><tr><th>${annual ? 'Mês' : 'Dia'}</th><th>Atend.</th><th>Faturamento</th><th>${barberMode ? 'Comissão' : 'Acumulado'}</th></tr></thead>
+      <tbody>${points.map(p => `<tr><th scope="row">${p.date}</th><td>${p.count}</td><td>${money(p.sales)}</td><td>${money(barberMode ? p.commission : p.cumulative)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="ins-empty">O período selecionado ainda não começou.</p>';
+    status.hidden = true;
+    $('#ins-body').hidden = false;
+    $('#ins-toggle').disabled = false;
+  } catch (error) {
+    if (request !== reportRequest) return;
+    status.textContent = error.message + ' ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Tentar novamente';
+    retry.onclick = loadReports;
+    status.append(retry);
   }
-  const chartPoints = completeReportPoints(report, month, year);
-  const chartTotal = chartPoints.reduce((sum, point) => sum + point.value, 0);
-  const activePeriods = chartPoints.filter((point) => point.value > 0).length;
-  const peak = chartPoints.reduce((best, point) => point.value > best.value ? point : best, { value: 0, fullLabel: '—' });
-  $('#chart-active-periods').textContent = `${activePeriods} de ${chartPoints.length}`;
-  $('#chart-average').textContent = (chartTotal / Math.max(chartPoints.length, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-  $('#chart-peak').textContent = peak.value ? `${peak.value} · ${peak.fullLabel}` : '—';
-  renderAttendanceChart(chartPoints);
-  renderRevenueChart(chartPoints, Number(report.total.faturamento || 0));
-  if (!barberMode) {
-    $('#barber-report').innerHTML = report.por_barbeiro.map((item) => `<div class="report-row"><b>${escapeHTML(item.nome)}</b><span>${item.cortes} cortes</span><span>${money(item.faturamento)}</span></div>`).join('') || '<p class="empty">Sem dados no período.</p>';
-    $('#loyalty-report').innerHTML = loyalty.slice(0, 10).map((item) => `<div class="report-row"><b>${escapeHTML(item.cliente_nome || item.cliente_telefone)}</b><span>${item.total_cortes} cortes</span><span>faltam ${item.cortes_para_premio}</span></div>`).join('') || '<p class="empty">Sem clientes fidelizados ainda.</p>';
-  }
-}
-
-// Bar chart: one column per period makes daily volume easier to compare than a smoothed line.
-function renderAttendanceChart(points) {
-  const width = 760, height = 286, left = 46, right = 18, top = 30, bottom = 46;
-  const chartWidth = width - left - right, chartHeight = height - top - bottom;
-  const maximum = Math.max(1, ...points.map((point) => point.value));
-  const scaleMax = Math.max(4, Math.ceil(maximum / 4) * 4);
-  const slot = chartWidth / Math.max(points.length, 1);
-  const barWidth = Math.max(5, Math.min(28, slot * .62));
-  const x = (index) => left + slot * index + slot / 2;
-  const y = (value) => top + chartHeight - (value / scaleMax * chartHeight);
-  const labelStep = Math.max(1, Math.ceil(points.length / 9));
-  const grid = Array.from({ length: 5 }, (_, index) => {
-    const value = Math.round(scaleMax * (4 - index) / 4);
-    const py = top + chartHeight * index / 4;
-    return `<line x1="${left}" y1="${py}" x2="${width - right}" y2="${py}"/><text x="${left - 9}" y="${py + 3}">${value}</text>`;
-  }).join('');
-  const labels = points.map((point, index) => (index % labelStep === 0 || index === points.length - 1)
-    ? `<text x="${x(index)}" y="${height - 14}" text-anchor="middle">${escapeHTML(point.label)}</text>` : '').join('');
-  const bestValue = Math.max(...points.map((point) => point.value), 0);
-  const bars = points.map((point, index) => {
-    const barHeight = point.value ? Math.max(3, point.value / scaleMax * chartHeight) : 0;
-    const barX = x(index) - barWidth / 2;
-    const barY = top + chartHeight - barHeight;
-    const best = point.value === bestValue && bestValue > 0 ? ' is-best' : '';
-    const valueLabel = point.value > 0 && (point.value === bestValue || points.length <= 12)
-      ? `<text class="chart-value" x="${x(index)}" y="${barY - 7}" text-anchor="middle">${point.value}</text>` : '';
-    const accessibleLabel = `${point.fullLabel || point.label}: ${point.value} atendimento${point.value === 1 ? '' : 's'}`;
-    return `<rect class="chart-bar${best}" tabindex="0" aria-label="${escapeHTML(accessibleLabel)}" x="${barX.toFixed(1)}" y="${barY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="5"><title>${escapeHTML(accessibleLabel)}</title></rect>${valueLabel}`;
-  }).join('');
-  const empty = bestValue === 0 ? '<p class="chart-empty">Ainda não há atendimentos concluídos neste período.</p>' : '';
-  $('#attendance-chart').innerHTML = `${empty}<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfico de atendimentos no período"><g class="chart-grid">${grid}${labels}</g><g class="chart-bars">${bars}</g></svg>`;
-}
-
-function renderRevenueChart(points, total) {
-  const values = points.map((point) => point.value); const sum = values.reduce((a,b) => a+b,0) || 1;
-  let running = 0; const series = values.map((value, index) => ({ label: points[index].label, value: running += total * value / sum }));
-  const width=760,height=286,left=46,right=18,top=30,bottom=46,cw=width-left-right,ch=height-top-bottom,max=Math.max(1,...series.map(x=>x.value));
-  const x=(i)=>left+(series.length===1?cw/2:i*cw/(series.length-1)), y=(v)=>top+ch-v/max*ch;
-  const grid=[0,.25,.5,.75,1].map(n=>{const py=top+ch*n;return `<line x1="${left}" y1="${py}" x2="${width-right}" y2="${py}"/><text x="${left-9}" y="${py+3}">${money(max*(1-n)).replace(',00','')}</text>`}).join('');
-  const path=series.map((p,i)=>`${i?'L':'M'}${x(i)},${y(p.value)}`).join(' '); const labels=series.map((p,i)=>`<text x="${x(i)}" y="${height-14}" text-anchor="middle">${escapeHTML(p.label)}</text>`).join(''); const dots=series.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="4"/><text class="chart-value" x="${x(i)}" y="${y(p.value)-9}" text-anchor="middle">${money(p.value).replace(',00','')}</text>`).join('');
-  $('#revenue-chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Evolução do faturamento"><g class="chart-grid">${grid}${labels}</g><path class="revenue-line" d="${path}"/>${dots}</svg>`;
 }
 
 const modal = $('#modal');

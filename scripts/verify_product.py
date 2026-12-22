@@ -400,7 +400,7 @@ def run():
                         if path == "/api/painel/contexto":
                             data = {"perfil": "administrador", "nome": "Leonardo", "barbearia_id": 1,
                                     "assinatura": {"active": True, "plan": "premium",
-                                                   "features": ["relatorios", "financeiro", "exportacoes"]}}
+                                                   "features": ["relatorios", "financeiro", "exportacoes", "anual"]}}
                         elif path == "/api/painel/resumo":
                             data = {"total": 270, "cortes": 6, "agendamentos": [agenda_record] if agenda_record else [],
                                     "estoque": [], "fidelidade": []}
@@ -408,7 +408,7 @@ def run():
                             data = {"active": billing_status in ("active", "trialing"), "plan": "premium",
                                     "managed_by_stripe": True, "status": billing_status,
                                     "current_period_end": "2027-01-05T15:00:00Z",
-                                    "features": ["relatorios", "financeiro", "exportacoes"]}
+                                    "features": ["relatorios", "financeiro", "exportacoes", "anual"]}
                         elif path == "/api/billing/checkout":
                             checkout_attempts.append(route.request.post_data_json)
                             route.fulfill(status=503, json={"detail": "Checkout simulado"})
@@ -508,6 +508,17 @@ def run():
                                     for key in ("pix", "dinheiro", "cartao", "sem_registro")}}
                         elif path == "/api/relatorios/dia":
                             data = {"total": {"total": 270, "cortes": 6}}
+                        elif path == "/api/relatorios/periodo":
+                            params = parse_qs(urlparse(route.request.url).query)
+                            period = params["periodo"][0]
+                            year, month = int(params["ano"][0]), int(params["mes"][0])
+                            buckets = [date(year, i, 1) if period == "anual" else date(year, month, i) for i in (1, 2)]
+                            data = {
+                                "periodo": period, "total": {"atendimentos": 2, "faturamento": 80, "ticket_medio": 40},
+                                "pontos": [{"periodo": day.isoformat(), "atendimentos": 1, "faturamento": amount}
+                                           for day, amount in zip(buckets, (50, 30))],
+                                "por_barbeiro": [{"nome": "Leonardo", "cortes": 2, "faturamento": 80}],
+                            }
                         elif path == "/api/push/config":
                             data = {"enabled": False}
                         else:
@@ -538,6 +549,31 @@ def run():
                         page.click("#theme-toggle")
                     page.screenshot(path=str(ARTIFACTS / f"panel-{theme}-{width}.png"), full_page=True, animations="disabled")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Panel overflow at {width}"
+                if width < 821:
+                    page.click("#menu")
+                page.click('[data-view="relatorios"]')
+                page.locator("#ins-body").wait_for()
+                page.select_option("#report-year", str(date.today().year - 1))
+                page.locator("#ins-body").wait_for()
+                assert page.locator("#ins-prev svg").is_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Insights overflow at {width}"
+                chart = page.locator("#revenue-chart [role=slider]")
+                chart.press("Home")
+                assert "50,00" in chart.get_attribute("aria-valuetext")
+                chart.press("ArrowRight")
+                assert "80,00" in chart.get_attribute("aria-valuetext")
+                page.click("#ins-single")
+                chart.press("Home")
+                chart.press("ArrowRight")
+                assert "30,00" in chart.get_attribute("aria-valuetext")
+                page.select_option("#report-period", "anual")
+                page.locator("#ins-single").filter(has_text="Por mês").wait_for()
+                assert page.locator("#report-month").is_hidden()
+                page.click("#ins-toggle")
+                assert page.locator("#ins-table tbody tr").count() == 12
+                assert "80,00" in page.locator("#ins-table tbody tr").nth(1).inner_text()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                page.click("#ins-toggle")
                 if width < 821:
                     page.click("#menu")
                 page.click('[data-view="agenda"]')
