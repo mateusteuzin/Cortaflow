@@ -169,6 +169,21 @@ def verify_storefront(browser, base, width, height):
     page.close()
 
 
+def swipe_agenda(page, direction):
+    """Dispatch a single-finger horizontal gesture over the date strip in Chromium."""
+    strip = page.locator("#agenda-strip")
+    strip.scroll_into_view_if_needed()
+    rect = strip.bounding_box()
+    x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    session = page.context.new_cdp_session(page)
+    try:
+        for kind, offset in [("touchStart", 0), ("touchMove", 35), ("touchMove", 92), ("touchEnd", 92)]:
+            points = [] if kind == "touchEnd" else [{"x": x + direction * offset, "y": y}]
+            session.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+    finally:
+        session.detach()
+
+
 def run():
     from app.services.email import _email_html
 
@@ -382,6 +397,7 @@ def run():
                 new_customers = []
                 appointment_changes = []
                 agenda_record = {}
+                sample_week = []
                 payment_events = []
                 finance_queries = []
                 delayed_weeks = []
@@ -458,7 +474,7 @@ def run():
                             if delay_week_requests:
                                 delayed_weeks.append(route)
                                 return
-                            data = [agenda_record] if agenda_record else []
+                            data = [agenda_record] if agenda_record else sample_week
                         elif path == "/api/agendamentos/42":
                             appointment_changes.append(route.request.method)
                             status = "cancelado" if route.request.method == "DELETE" else route.request.post_data_json["status"]
@@ -500,7 +516,13 @@ def run():
                             query = parse_qs(urlparse(route.request.url).query)
                             finance_queries.append(query)
                             method = agenda_record.get("forma_pagamento")
-                            data = {"atendimentos": 2, "profissional": "Leonardo" if "barbeiro_id" in query else None,
+                            data = {"inicio": "2025-12-01", "fim": "2026-01-01", "periodo": "mensal",
+                                    "atendimentos_detalhes": [{"data_hora": f"2025-12-{i:02d}T10:00", "preco": 10}
+                                                              for i in range(1, 9)],
+                                    "vendas_detalhes": [{"data_hora": "2025-12-01T12:00", "total_venda": 10}],
+                                    "despesas": [{"id": 3, "data": "2025-12-01", "valor": 20, "categoria": "outros",
+                                                 "descricao": "Conta de teste"}],
+                                    "atendimentos": 8, "profissional": "Leonardo" if "barbeiro_id" in query else None,
                                     "periodo_label": "29/12/2025 a 03/01/2026" if query.get("data_inicio") == ["2025-12-29"] else "Período de teste",
                                     "faturamento_total": 90, "faturamento_servicos": 80, "faturamento_produtos": 10,
                                     "comissoes": 35, "custos_produtos": 5, "despesas_total": 20, "lucro_liquido": 30,
@@ -576,11 +598,54 @@ def run():
                 page.click("#ins-toggle")
                 if width < 821:
                     page.click("#menu")
+                shop_day = page.input_value("#agenda-date")
+                for i, status in enumerate(("cancelado", "concluido", "nao_compareceu", "confirmado")):
+                    sample_week.append({"id": 100 + i, "data_hora": shop_day + "T23:59:00",
+                                        "cliente_nome": "Teste " + str(i), "status": status, "barbeiro_id": 1,
+                                        "barbeiro_nome": "Leonardo", "servico": "Corte", "preco": 30})
                 page.click('[data-view="agenda"]')
                 page.locator("#agenda:not(.hidden)").wait_for()
+                upcoming = page.locator(".agenda-card.is-next:visible")
+                upcoming.wait_for(timeout=5000)
+                assert "Teste 3" in upcoming.inner_text()
+                assert "Teste 3" in page.inner_text("#agenda-jump")
+                page.click("#agenda-jump")
+                assert upcoming.evaluate("el => document.activeElement === el")
+                page.evaluate("window.scrollTo(0,0)")
+                assert page.is_visible("#agenda-columns") == (width >= 1024)
+                if width >= 1024:
+                    page.click("#agenda-columns")
+                    assert page.locator(".op-column-date").count() == 7
+                    assert page.locator("#agenda-week").evaluate("el => getComputedStyle(el).display === 'grid'")
+                    page.locator('.op-column-date[aria-current="date"]').click()
+                    assert page.get_attribute("#agenda-one", "aria-pressed") == "true"
+                else:
+                    swipe_agenda(page, -1)
+                    tomorrow = (date.fromisoformat(shop_day) + timedelta(days=1)).isoformat()
+                    page.locator(f'#agenda-strip [data-day="{tomorrow}"][aria-pressed="true"]').wait_for(timeout=5000)
+                    swipe_agenda(page, 1)
+                    upcoming.wait_for(timeout=5000)
+                    assert page.input_value("#agenda-date") == shop_day
+                sample_week.clear()
                 page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agenda overflow at {width}"
                 page.locator('[data-agenda-professional="1"]').click()
+                assert page.locator("#agenda-strip button").count() == 7
+                page.click("#agenda-all")
+                assert page.locator("#agenda-week .op-day:visible").count() == 7
+                first_day = page.locator("#agenda-strip button").first
+                first_day.click()
+                assert page.input_value("#agenda-date") == first_day.get_attribute("data-day")
+                assert page.locator("#agenda-week .op-day:visible").count() == 1
+                before_cut = len(suggestion_requests)
+                page.click('#agenda .op-actions [data-action="past-cut"]')
+                assert page.locator("#appointment-suggestions").is_hidden()
+                assert page.input_value('#modal-form [name="appointment_date"]') == page.input_value("#agenda-date")
+                assert page.locator('#modal-form [value="realizado"]').is_checked()
+                assert len(suggestion_requests) == before_cut
+                page.click("#modal-close")
+                page.click("#agenda-today")
+                page.locator("#agenda-calendar").wait_for()
                 page.click("#agenda .lunch-open")
                 assert page.is_disabled('[data-lunch-day="6"]')
                 page.click('[data-lunch-day="5"]')
@@ -767,6 +832,17 @@ def run():
                     ("#finance-outflow-expenses", "20,00"), ("#finance-profit", "30,00"),
                 ):
                     assert page.locator(selector).inner_text().endswith(amount)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                flow = page.locator("#finance-breakdown [role=slider]")
+                flow.press("Home")
+                assert "20,00" in flow.get_attribute("aria-valuetext")
+                assert flow.get_attribute("aria-valuemax") == "31"
+                page.click("#finance-spend")
+                assert page.inner_text("#finance-revenue").endswith("20,00")
+                page.click("#finance-income")
+                assert page.inner_text("#finance-revenue").endswith("90,00")
+                page.click("#expense-list summary")
+                assert "Conta de teste" in page.inner_text("#expense-list")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 page.select_option("#finance-period", "semana")
                 page.locator("#finance-commission-total").filter(has_text="35,00").wait_for()

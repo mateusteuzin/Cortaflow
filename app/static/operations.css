@@ -1,0 +1,407 @@
+/* Agenda and Finance share the surface, typography and color tokens of Insights. */
+#app .op-view {
+  --op-gap:clamp(14px,1.45vw,24px);
+  --op-pad:clamp(18px,1.85vw,32px);
+  color:var(--ws-heading); font-size:14px; font-variant-numeric:tabular-nums;
+}
+#app .op-view [hidden] { display:none; }
+#app .op-view :is(button,select,summary,input,.ins-plot):focus-visible,
+#app .op-date:focus-within { outline:2px solid var(--studio-curve); outline-offset:2px; }
+#app .op-icon {
+  flex:none; width:18px; height:18px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+#app .op-view :is(button,summary,select) { cursor:pointer; }
+#app .op-view .op-head, .op-actions, .op-dates, #app .op-btn, .op-date,
+.op-filterbar,.op-find,.op-day-heading,.op-switch,.op-row,.op-export,.op-feedback,.op-day-end,.op-period {
+  display:flex; align-items:center; gap:8px;
+}
+#app .op-view .op-head {
+  flex-flow:row wrap; justify-content:space-between; align-items:center; margin:0 0 var(--op-gap);
+  gap:12px; padding:0; border:0; background:transparent; box-shadow:none;
+}
+#app .op-view :is(.op-btn,input,select), #app .op-view .op-date {
+  color:var(--ws-heading); background:var(--ws-surface); font:550 13px/1.25 var(--sans);
+  min-width:0; min-height:44px; width:auto; margin:0; padding:0 14px; letter-spacing:-.01em;
+  border:1px solid var(--ws-border); border-radius:11px; text-transform:none; box-shadow:none;
+}
+#app .op-view .op-btn { justify-content:center; gap:8px; white-space:nowrap; }
+#app .op-view .op-btn:hover, #app .op-view select:hover { background:var(--ws-hover); }
+#app .op-view .op-primary { color:#101113; background:var(--studio-brand); border-color:transparent; font-weight:680; }
+#app .op-view .op-primary:hover { background:#e2f128; }
+#app .op-view button:disabled { cursor:default; opacity:.54; }
+#app .op-view .op-switch { flex:none; gap:2px; background:var(--studio-canvas); padding:3px; border:1px solid var(--ws-border); border-radius:10px; }
+#app .op-switch button {
+  color:var(--ws-muted); background:none; padding:0 13px; min-height:34px; font-size:12px;
+  font-weight:570; border:0; border-radius:7px;
+}
+#app .op-switch button[aria-pressed=true] { background:var(--studio-layer); color:var(--ws-heading); }
+html:not([data-theme=dark]) #app .op-switch button[aria-pressed=true] { background:white; box-shadow:0 1px 3px #0002; }
+
+/* The seven-day selector keeps its week in memory when switching dates. */
+#app #agenda .op-date { position:relative; overflow:hidden; padding-inline:0 12px; border:none; background:none; }
+#app #agenda .op-date strong { font-size:19px; font-weight:630; letter-spacing:-.04em; }
+#agenda-range::first-letter, #agenda-day-title::first-letter, .op-day h3::first-letter { text-transform:uppercase; }
+#app #agenda .op-date input { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
+.op-date input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+#app #agenda .op-dates button:not(#agenda-today) { padding:0; width:44px; }
+#app #agenda .op-dates .op-icon { color:var(--ws-muted); }
+#agenda .op-filterbar { justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+#app #agenda .professional-filter-wrap { min-width:0; padding:0; margin:0; max-width:100%; background:none; border:0; box-shadow:none; }
+#agenda-professional-filter { display:flex; gap:6px; overflow-x:auto; scrollbar-width:thin; padding:3px; margin:-3px; }
+#agenda-professional-filter button {
+  display:flex; gap:8px; align-items:center; min-height:44px; padding:5px 12px 5px 7px;
+  border:1px solid var(--ws-border); background:var(--ws-surface); color:var(--ws-heading); border-radius:24px; flex:none;
+}
+#agenda-professional-filter i { width:29px; height:29px; display:grid; place-items:center; border-radius:50%; overflow:hidden; font:600 12px var(--sans); background:var(--studio-layer); }
+#agenda-professional-filter img { width:100%; height:100%; object-fit:cover; }
+#agenda-professional-filter b { max-width:155px; font-size:13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:560; }
+#agenda-professional-filter small { font-size:12px; color:var(--ws-muted); }
+#agenda-professional-filter button[aria-pressed=true] { color:var(--ws-accent-ink); background:var(--ws-accent-soft); border-color:color-mix(in srgb,var(--studio-curve) 46%,var(--ws-border)); }
+#agenda-professional-filter button[aria-pressed=true] i { color:#141516; background:var(--studio-brand); }
+#app #agenda .op-find { margin-left:auto; min-width:0; }
+#agenda .op-find label { display:flex; align-items:center; min-width:0; margin:0; position:relative; }
+#agenda .op-find .op-icon { position:absolute; left:14px; color:var(--ws-muted); pointer-events:none; }
+#app #agenda #agenda-search { width:clamp(190px,18vw,330px); padding-left:40px; font-weight:450; }
+#app #agenda #agenda-search::placeholder { color:var(--ws-muted); opacity:1; }
+#app #agenda #agenda-status { width:163px; }
+#agenda .op-feedback { justify-content:space-between; }
+#agenda .op-feedback:has(#agenda-results:empty) { display:none; }
+#app #agenda #agenda-results, #app #finance-status { margin:0 0 12px; color:var(--ws-muted); font-size:13px; }
+#agenda .op-feedback button { margin-bottom:12px; }
+#agenda-strip {
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:6px; gap:4px;
+  background:var(--ws-surface); border-radius:16px; border:1px solid var(--ws-border);
+}
+#agenda-strip button {
+  border-radius:11px; position:relative; display:grid; align-content:center; justify-items:center; gap:4px;
+  padding:10px 0; min-width:0; border:1px solid transparent; color:var(--ws-muted); background:transparent;
+}
+#agenda-strip button:hover { background:var(--ws-hover); }
+#agenda-strip button > span { text-transform:capitalize; font-size:13px; font-weight:540; }
+#agenda-strip button b { color:var(--ws-heading); font:650 26px/1.12 var(--sans); letter-spacing:-.04em; }
+#agenda-strip button small { font-size:12px; font-weight:450; }
+#agenda-strip button[aria-current]::before { content:""; position:absolute; right:9px; top:9px; width:6px; height:6px; border-radius:50%; background:var(--studio-curve); }
+#agenda-strip button[aria-pressed=true] { color:#171915; background:var(--studio-brand); }
+#agenda-strip button[aria-pressed=true] b { color:inherit; }
+#agenda-strip button[aria-pressed=true]::before { background:#171915; }
+#agenda .op-day-heading { justify-content:space-between; margin:20px 0 14px; }
+#agenda #agenda-day-title, #agenda .op-day h3 { font:620 19px/1.25 var(--sans); letter-spacing:-.035em; color:var(--ws-heading); margin:0; }
+#agenda .op-day {
+  background:var(--ws-surface); border:1px solid var(--ws-border); border-radius:16px;
+  margin-bottom:14px; padding:0 var(--op-pad); min-width:0;
+}
+#agenda .op-day h3 { padding-top:18px; font-size:16px; }
+#agenda .op-day .lunch-line {
+  display:flex; gap:8px; align-items:center; padding:0; margin:12px 0; color:var(--ws-muted);
+  background:none; font-size:13px; font-weight:470;
+}
+#agenda .op-day .lunch-line::before { content:""; width:15px; height:15px; flex:none; border:1.5px solid currentColor; border-radius:50%; background:linear-gradient(currentColor,currentColor) 50% 26% / 1.5px 5px no-repeat,linear-gradient(currentColor,currentColor) 76% 60% / 4px 1.5px no-repeat; }
+#agenda .lunch-line b { color:var(--ws-heading); font-weight:550; }
+#app #agenda .agenda-card, #app #agenda .agenda-card:hover {
+  display:grid; grid-template-columns:76px minmax(125px,1.5fr) minmax(84px,1fr) minmax(94px,1fr) 130px auto;
+  align-items:center; gap:16px; background:none; border:0; border-bottom:1px solid var(--ws-border);
+  padding:18px 0; margin:0; border-radius:0; box-shadow:none; transform:none; min-width:0; overflow:visible;
+  color:var(--ws-heading); font-size:14px; text-align:left;
+}
+#agenda .lunch-line + .agenda-card { border-top:1px solid var(--ws-border); }
+#agenda .op-time, #agenda .op-person, #agenda .op-price { display:grid; gap:5px; min-width:0; }
+#agenda .op-time time { font:630 18px/1.2 var(--sans); letter-spacing:-.025em; }
+#agenda .op-person strong { font-weight:620; font-size:15px; }
+#agenda .op-person, #agenda .op-staff { overflow-wrap:anywhere; }
+#agenda .op-person small span { display:none; }
+#agenda .op-price { font-weight:560; }
+#agenda .op-staff { color:var(--ws-muted); font-size:13px; }
+#app #agenda .agenda-card small { color:var(--ws-muted); font:450 13px/1.35 var(--sans); margin:0; }
+#app #agenda .agenda-card .is-pending { color:var(--ws-warning-ink); }
+#agenda .op-state {
+  justify-self:start; padding:6px 10px; border-radius:7px; background:var(--ws-info-soft); color:var(--ws-info-ink);
+  font-weight:560; font-size:12px; line-height:1.25;
+}
+#agenda .status-confirmado .op-state { color:var(--ws-positive-ink); background:var(--ws-positive-soft); }
+#agenda :is(.status-concluido,.status-realizado) .op-state { color:var(--ws-muted); background:var(--studio-layer); }
+#agenda :is(.status-cancelado,.status-nao_compareceu) .op-state { color:var(--ws-danger-ink); background:var(--ws-danger-soft); }
+#agenda .op-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; width:216px; }
+#app #agenda .op-tools :is(.appointment-action,summary) {
+  display:flex; gap:6px; align-items:center; justify-content:center; min-height:44px; margin:0;
+  background:transparent; border:1px solid var(--ws-border); border-radius:10px; color:var(--ws-heading);
+  font-size:13px; padding:8px 12px; font-weight:540; line-height:1.2; width:auto; box-shadow:none;
+}
+#app #agenda .op-tools b { font-weight:inherit; }
+#app #agenda .op-tools .appointment-more summary { color:var(--ws-muted); list-style:none; padding:0; width:44px; font-size:0; gap:0; min-width:44px; }
+#app #agenda .op-tools summary::after {
+  content:""; width:4px; height:4px; border-radius:50%; background:currentColor;
+  box-shadow:7px 0 currentColor,-7px 0 currentColor;
+}
+#app #agenda .op-tools details[open] summary { background:var(--studio-layer); color:var(--ws-heading); }
+#app #agenda .op-tools > .appointment-action:not(:only-child) { min-width:112px; }
+#app #agenda .op-tools svg { flex:none; }
+#app #agenda .op-tools summary::-webkit-details-marker { display:none; }
+#app #agenda .op-tools .appointment-action.success { background:var(--ws-accent-soft); color:var(--ws-accent-ink); border-color:transparent; }
+#app #agenda .op-tools .danger { color:var(--ws-danger-ink); }
+#app #agenda .op-tools :is(.appointment-action,summary):hover { background:var(--ws-hover); border-color:var(--ws-muted); }
+#app #agenda .op-tools:has(details[open]) {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:start;
+}
+#app #agenda .op-tools:has(details[open]) > button {
+  grid-area:1 / 1; position:relative; z-index:1; justify-self:end; max-width:100%;
+}
+#app #agenda .op-tools details[open] { grid-row:1; grid-column:1 / -1; }
+#app #agenda .agenda-card:has(details[open]) { align-items:start; }
+#app #agenda .op-tools details[open] summary { margin-left:auto; }
+#app #agenda .op-tools .appointment-more-list { position:static; display:grid; padding:0; border:none; box-shadow:none; gap:6px; margin:8px 0 0; }
+#app #agenda .op-tools .appointment-more-list button { justify-content:flex-start; }
+#agenda .op-day-end { justify-content:space-between; padding:12px 0; font-size:13px; color:var(--ws-muted); }
+#app #agenda .op-day-end button { margin-left:auto; }
+
+/* Financial results and payment details. */
+#app #financeiro .op-period { flex-wrap:wrap; min-width:0; }
+#app #financeiro .op-period label {
+  display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ws-muted);
+  margin:0; min-width:0; text-transform:none; font-weight:500;
+}
+#app #financeiro .op-period select { max-width:200px; }
+#app #financeiro .op-period :is(input,select) { padding:0 10px; }
+#app #financeiro #finance-settlement {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 20px;
+  background:var(--ws-accent-soft); color:var(--ws-heading); border:1px solid var(--ws-border);
+  border-radius:14px; margin:0 0 var(--op-gap); flex-wrap:wrap;
+}
+#app #finance-settlement h2 { color:inherit; font-weight:600; font-size:15px; letter-spacing:-.02em; margin:0; }
+#app #finance-settlement p { color:var(--ws-muted); font-size:13px; margin:4px 0 0; }
+#app #finance-settlement strong { color:var(--ws-accent-ink); font-size:22px; }
+.op-books { display:grid; gap:var(--op-gap); grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
+#app #financeiro .op-sheet {
+  background:var(--ws-surface); border:1px solid var(--ws-border); border-radius:16px;
+  padding:var(--op-pad); margin:0; color:var(--ws-heading); min-width:0; box-shadow:none;
+}
+#financeiro .op-row { justify-content:space-between; flex-wrap:wrap; }
+#financeiro .op-row h2 { display:flex; gap:9px; align-items:center; margin:0; font-size:17px; line-height:1.25; font-weight:610; color:var(--ws-heading); letter-spacing:-.03em; }
+#financeiro .op-row h2 .op-icon { color:var(--ws-muted); }
+#financeiro .op-row > div > h2 { font:530 14px/1.25 var(--sans); letter-spacing:-.01em; color:var(--ws-muted); }
+#financeiro .op-row .op-amount {
+  display:block; margin-top:6px; color:var(--ws-heading); letter-spacing:-.055em;
+  font:650 clamp(30px,2.65vw,46px)/1.18 var(--sans);
+}
+#app #financeiro .is-negative .op-amount { color:var(--ws-danger-ink); }
+#financeiro .op-margin { display:grid; justify-items:end; font-size:13px; color:var(--ws-muted); gap:5px; }
+#financeiro .op-margin b { font-size:19px; letter-spacing:-.03em; color:var(--ws-positive-ink); }
+#financeiro .is-negative .op-margin b { color:var(--ws-danger-ink); }
+#finance-ratio,.op-meter { display:block; height:7px; border-radius:5px; background:var(--studio-layer); }
+#finance-ratio { margin:26px 0; }
+#finance-ratio i,.op-meter i { display:block; height:100%; background:var(--studio-curve); border-radius:inherit; }
+#financeiro .op-ledger { padding:13px 0; font-size:15px; border-bottom:1px solid var(--ws-border); }
+#financeiro .op-ledger b { font-weight:610; }
+#financeiro .op-sheet :is(dl,dd) { margin:0; padding:0; }
+#financeiro #finance-costs { display:grid; gap:15px; margin:18px 0 0; font-size:14px; color:var(--ws-muted); }
+#finance-costs > div, #finance-methods > div, .op-methods p { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#finance-costs dd { white-space:nowrap; font-weight:520; color:var(--ws-heading); }
+#app #financeiro .op-split {
+  display:grid; grid-template-columns:1fr 1fr; padding-top:18px; border-top:1px solid var(--ws-border);
+  font-size:13px; color:var(--ws-muted);
+}
+#financeiro .op-split > div + div { padding-left:22px; border-left:1px solid var(--ws-border); }
+#app #financeiro .op-split dd { font-size:clamp(18px,1.5vw,24px); letter-spacing:-.04em; color:var(--ws-heading); font-weight:610; margin-top:6px; }
+#financeiro .op-flow .op-row { align-items:flex-start; }
+#financeiro #finance-breakdown { min-width:0; margin:0; padding-right:23px; }
+#financeiro .ins-tick { white-space:nowrap; }
+#financeiro :is(#finance-spend-note,#finance-outflow-scope) { font-size:13px; line-height:1.5; margin:16px 0 0; color:var(--ws-muted); }
+#financeiro #finance-spend-note { padding-top:18px; border-top:1px solid var(--ws-border); }
+#financeiro .op-row > strong { font-size:18px; letter-spacing:-.03em; color:var(--ws-heading); font-weight:620; }
+#app #expense-list, #app #finance-methods { margin:18px 0 0; }
+#app #finance-methods > div { gap:20px; padding:12px 0; }
+#app #finance-methods dt { width:110px; display:flex; align-items:center; gap:10px; font-weight:540; }
+#app #finance-methods .payment-icon { width:32px; height:32px; background:var(--studio-layer); border:0; display:grid; place-items:center; border-radius:9px; }
+#app #finance-methods .payment-icon img { width:21px; height:21px; filter:brightness(.12); }
+html[data-theme=dark] #app #finance-methods .payment-icon img { filter:brightness(0) invert(.93); }
+#app #finance-methods dd { display:grid; flex:1; grid-template-columns:1fr 56px minmax(95px,auto); gap:10px; align-items:center; text-align:right; }
+#finance-methods dd small { color:var(--ws-muted); font-size:13px; }
+#finance-methods dd strong { font-weight:560; color:var(--ws-heading); }
+#financeiro .op-methods p { border-top:1px solid var(--ws-border); color:var(--ws-muted); padding:14px 0 0; margin:12px 0 0; font-size:13px; }
+#financeiro #finance-payment-pending strong { color:var(--ws-warning-ink); }
+#financeiro .op-methods p strong { color:var(--ws-heading); font-weight:610; }
+#app #expense-list details { border-bottom:1px solid var(--ws-border); }
+#expense-list summary { display:flex; align-items:center; min-height:56px; gap:12px; font-weight:510; list-style:none; }
+#expense-list summary::-webkit-details-marker { display:none; }
+#expense-list summary b { margin-left:auto; white-space:nowrap; font-weight:560; }
+#expense-list summary::after { content:""; width:8px; height:8px; border:solid var(--ws-muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 4px 3px 0; }
+#expense-list details[open] summary::after { transform:rotate(225deg); }
+#expense-list .op-item { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:12px 0; border-top:1px solid var(--ws-border); }
+#expense-list .op-item > div { flex:1 1 128px; overflow-wrap:anywhere; }
+#expense-list .op-item small { display:block; font-size:12px; margin-top:4px; color:var(--ws-muted); }
+#expense-list .op-item [data-action=remove-expense] { color:var(--ws-danger-ink); }
+#financeiro .op-export { justify-content:flex-end; margin-top:var(--op-gap); color:var(--ws-muted); font-size:13px; }
+#financeiro .op-export span { margin-right:6px; }
+#financeiro .op-methods .op-payment-note { border:0; display:block; line-height:1.55; padding:0; margin-top:14px; font-size:12px; }
+
+/* The panel keeps its wide sidebar down to 821px. Keep its labels visible too. */
+@media(min-width:821px) and (max-width:1180px) {
+  #app #sidebar .brand-copy { display:flex; }
+  #app #sidebar :is(nav button,.public-link,.logout-button) > span:last-child { display:block; }
+  #app #sidebar :is(.sidebar-top,nav button,.public-link,.logout-button) { justify-content:flex-start; }
+  #app #sidebar .nav-label { text-align:left; }
+  #app #sidebar [data-tooltip]:hover::after { display:none; }
+}
+@media(max-width:1230px) {
+  #app #agenda .agenda-card, #app #agenda .agenda-card:hover { grid-template-columns:65px minmax(128px,1fr) minmax(92px,.65fr) 106px 184px; gap:10px; }
+  #agenda .op-staff { display:none; }
+  #agenda .op-person small span { display:inline; }
+  #agenda .op-tools { width:184px; }
+  #agenda .op-tools > button { flex:1; }
+  #agenda .op-state { padding-inline:7px; }
+  #app #financeiro .op-head { align-items:flex-start; }
+}
+@media(max-width:1090px) {
+  .op-books { grid-template-columns:minmax(0,1fr); }
+  #agenda .op-actions { width:100%; }
+  #app #agenda .op-actions .op-btn { flex:auto; }
+  #app #agenda .op-find { width:100%; }
+  #agenda .op-find label { flex:1; }
+  #app #agenda #agenda-search { width:100%; }
+}
+@media(max-width:975px) {
+  #app #agenda .agenda-card, #app #agenda .agenda-card:hover {
+    grid-template-columns:66px minmax(0,1fr) auto;
+    grid-template-areas:"time person price" "status status actions"; gap:12px; padding-block:16px;
+  }
+  #agenda .op-time { grid-area:time; }
+  #agenda .op-person { grid-area:person; }
+  #agenda .op-price { grid-area:price; max-width:132px; text-align:right; }
+  #agenda .op-state { grid-area:status; }
+  #agenda .op-tools { grid-area:actions; }
+}
+@media(max-width:720px) {
+  #app .op-view { --op-pad:16px; }
+  #app .op-view .op-head { gap:10px; margin-bottom:12px; }
+  #agenda .op-dates { width:100%; gap:5px; }
+  #app #agenda .op-date { flex:1; gap:7px; padding-right:0; }
+  #app #agenda .op-date strong { font-size:16px; }
+  #app #agenda .op-actions { gap:6px; }
+  #app #agenda .op-actions .op-btn { flex-direction:column; gap:4px; font-size:12px; min-height:60px; padding:6px; }
+  #app #agenda .op-filterbar { gap:10px; margin-bottom:12px; }
+  #app #agenda #agenda-status { width:42%; padding:0 5px; font-size:12px; }
+  #app #agenda #agenda-search { padding:0 6px 0 30px; font-size:13px; }
+  #app #agenda .op-find .op-icon { width:16px; left:9px; }
+  #agenda-professional-filter button { padding:4px 9px 4px 5px; gap:5px; }
+  #agenda-professional-filter button b { font-size:12px; }
+  #agenda-professional-filter i { width:25px; height:25px; }
+  #agenda-strip { padding:4px; gap:1px; border-radius:13px; }
+  #agenda-strip button { padding-block:7px; gap:5px; border-radius:9px; }
+  #agenda-strip button > span { font-size:12px; }
+  #agenda-strip button b { font-size:20px; }
+  #agenda-strip button small { font-size:12px; }
+  #agenda-strip button small span { display:none; }
+  #agenda-strip button[aria-current]::before { right:3px; top:4px; width:4px; height:4px; }
+  #agenda .op-day-heading { margin:12px 0; }
+  #agenda #agenda-day-title { font-size:16px; }
+  #app .op-view .op-switch button { min-height:38px; padding:0 10px; }
+  #app #financeiro .op-period { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  #app #financeiro .op-period :is(input,select) { width:100%; max-width:none; padding-inline:7px; }
+  #app #financeiro .op-period label { gap:3px; font-size:12px; }
+  #app #financeiro .op-period input { padding-inline:3px; font-size:12px; }
+  #app #financeiro .op-actions { width:100%; }
+  #app #financeiro .op-actions button { flex:1; padding-inline:6px; }
+  #financeiro .op-row .op-amount { font-size:clamp(24px,6.6vw,31px); }
+  #app #financeiro .op-switch button { padding:0 7px; }
+  #financeiro .op-row h2 { font-size:15px; gap:6px; }
+  #financeiro .op-row > strong { font-size:16px; }
+  #app #finance-methods > div { gap:8px; }
+  #app #finance-methods dt { width:94px; gap:6px; font-size:13px; }
+  #app #finance-methods dd { gap:6px; grid-template-columns:1fr 46px minmax(82px,auto); font-size:13px; }
+  #finance-methods dd small { font-size:12px; }
+  #financeiro .op-export span { margin-right:auto; }
+  #app .op-export .op-btn { padding-inline:9px; }
+}
+@media(max-width:520px) {
+  #agenda .op-day { padding:0 13px; }
+  #app #agenda .agenda-card, #app #agenda .agenda-card:hover { grid-template-columns:55px minmax(0,1fr) auto; gap:12px 10px; }
+  #agenda .op-price { max-width:96px; font-size:13px; }
+  #agenda .op-time time { font-size:16px; }
+  #agenda .op-person strong { font-size:14px; }
+  #app #agenda .agenda-card small { font-size:12px; }
+  #agenda .op-tools { width:100%; justify-self:end; grid-column:2 / 4; max-width:calc(100% - 34px); justify-content:flex-end; }
+  #agenda .op-state { max-width:96px; font-size:12px; }
+  #app #agenda .op-tools .appointment-action { padding:7px 9px; font-size:12px; }
+  #app #agenda .op-tools > .appointment-action:not(:only-child) { min-width:0; }
+  #agenda .op-tools > button { flex:0 1 auto; max-width:calc(100% - 52px); }
+  #agenda .op-tools > button:only-child { max-width:none; }
+  #agenda .op-tools:has(details[open]) { width:100%; }
+  #app #agenda .op-tools:has(details[open]) > .appointment-action { width:auto; max-width:100%; }
+  #app #agenda .agenda-card:has(details[open]) .op-state { margin-top:7px; }
+  #app #financeiro #finance-settlement { padding:14px; }
+  #app #financeiro #finance-settlement strong { font-size:20px; }
+  #financeiro .op-methods .op-row { flex-direction:column; align-items:flex-start; }
+  #financeiro .op-methods .op-row > strong { font-size:24px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .op-view button, .op-view summary { transition:color .14s, background-color .14s, border-color .14s; }
+}
+
+/* Next appointment and the desktop week board */
+#app #agenda .agenda-card.is-next {
+  position:relative; background:color-mix(in srgb,var(--ws-accent-soft) 60%,transparent);
+  box-shadow:inset 3px 0 var(--studio-curve); border-radius:10px;
+  padding-inline:12px; margin-inline:-12px;
+}
+#agenda .is-next .op-time time, #agenda .op-next { color:var(--ws-accent-ink); }
+#agenda .op-next { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:650; }
+#agenda .op-next::before { content:""; width:6px; height:6px; background:var(--studio-curve); border-radius:50%; }
+#agenda-calendar:not(.op-columns) { touch-action:pan-y pinch-zoom; }
+@media(max-width:1023px) { #agenda-columns { display:none; } }
+@media(max-width:520px) {
+  #app #agenda .agenda-card.is-next { margin-inline:-9px; padding-inline:9px; }
+}
+#agenda .op-columns #agenda-week {
+  display:grid; grid-template-columns:repeat(7,minmax(132px,1fr)); gap:8px;
+  overflow-x:auto; padding:3px 3px 12px; margin:-3px; scrollbar-width:thin;
+}
+#agenda .op-columns .op-day { padding:0 6px 6px; margin:0; border-radius:13px; }
+#agenda .op-column-date {
+  display:grid; grid-template-columns:1fr auto; align-items:center; row-gap:4px;
+  width:100%; margin:6px 0 9px; padding:10px; border:0; border-radius:9px; text-align:left;
+  background:var(--studio-layer); color:var(--ws-heading); font-size:13px; text-transform:capitalize;
+}
+#agenda .op-column-date b { font-size:24px; grid-area:1/2/3/3; letter-spacing:-.05em; }
+#agenda .op-column-date small { font-size:12px; text-transform:none; font-weight:480; }
+#agenda .op-column-date:hover { box-shadow:inset 0 0 0 1px var(--studio-curve); }
+#agenda .op-column-date[aria-current] { background:var(--studio-brand); color:#121312; }
+#agenda .op-columns .op-day .lunch-line { display:grid; gap:2px; font-size:12px; padding-inline:6px; }
+#agenda .op-columns .lunch-line::before { display:none; }
+#app #agenda .op-columns .agenda-card {
+  display:flex; flex-direction:column; align-items:stretch; gap:10px; margin:6px 0 0; padding:12px 8px;
+  background:var(--studio-canvas); border:1px solid var(--ws-border); border-radius:10px;
+}
+#app #agenda .op-columns .agenda-card.is-next { border-color:var(--studio-curve); background:var(--ws-accent-soft); box-shadow:none; }
+#agenda .op-columns .op-time { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px; }
+#agenda .op-columns .op-time time { font-size:16px; }
+#agenda .op-columns .op-person strong, #agenda .op-columns .op-price { font-size:13px; }
+#app #agenda .op-columns .agenda-card small { font-size:12px; }
+#agenda .op-columns .op-staff { display:none; }
+#agenda-calendar:not(.op-columns) .op-person small span::before { content:" · "; }
+#agenda .op-columns .op-person small span { display:block; margin-top:3px; }
+#agenda .op-columns .op-state { align-self:flex-start; padding:5px 6px; }
+#app #agenda .op-columns .op-tools { width:100%; display:grid; grid-template-columns:minmax(0,1fr); gap:5px; }
+#app #agenda .op-columns .op-tools > *, #app #agenda .op-columns .op-tools:has(details[open]) > button { grid-area:auto; width:100%; }
+#app #agenda .op-columns .op-tools .appointment-action,
+#app #agenda .op-columns .op-tools .appointment-more summary,
+#app #agenda .op-columns .op-day-end button {
+  width:100%; min-width:0; padding:6px 4px; white-space:normal; font-size:12px;
+  gap:4px; overflow-wrap:anywhere; line-height:1.3;
+}
+#app #agenda .op-columns .op-tools summary::after, #agenda .op-columns .op-tools svg { display:none; }
+#app #agenda .op-columns .op-tools .appointment-more-list button { justify-content:center; }
+#agenda .op-columns .op-day-end { flex-direction:column; text-align:center; padding:8px 0 0; font-size:12px; }
+#agenda .op-columns .op-day-end span { padding:12px 0; }
+
+#agenda-jump {
+  width:100%; display:flex; align-items:center; gap:10px; padding:10px 14px;
+  min-height:44px; margin:0 0 12px; border-radius:11px; color:var(--ws-accent-ink);
+  background:var(--ws-accent-soft); border:1px solid transparent; font-size:13px;
+}
+#agenda-jump:hover { border-color:var(--studio-curve); }
+#agenda-jump time { font-weight:700; font-variant-numeric:tabular-nums; }
+#agenda-jump b {
+  min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  color:var(--ws-heading); font-weight:570; margin-right:auto;
+}
+#agenda .agenda-card.is-next:focus-visible { outline:2px solid var(--studio-curve); outline-offset:1px; }

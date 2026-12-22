@@ -74,3 +74,11 @@ O profissional consulta a própria comissão. A gestão vê o ticket médio e a 
 ### Consulta do caixa por dia
 
 O campo nativo “Dia do recebimento” e as ações Hoje/Atualizar ficam agrupados no cabeçalho, com quebra de linha no celular. A seleção filtra os pagamentos pela data de recebimento no fuso do aplicativo; pendências atuais continuam separadas e explicitamente identificadas. Durante a consulta, o resultado anterior fica oculto para não atribuir valores à data errada.
+
+### Agenda e Financeiro
+
+A Agenda abre no dia selecionado. Os sete botões indicam a quantidade de atendimentos de cada dia e permitem trocar de data sem consultar a semana novamente. A busca por cliente ou serviço e o filtro de situação abrangem a semana. O menu de cada atendimento mantém a ação principal visível e separa as ações de edição e cancelamento. Lançar corte abre o registro de serviço realizado, sem consultar horários livres.
+
+No Financeiro, o gráfico alterna entre faturamento e despesas cadastradas. Serviços e produtos compõem a receita. Comissões, custos de produtos e despesas compõem as saídas. Mostre separadamente os pagamentos por método, as pendências e os valores sem método registrado. Use o Caixa para consultar recebimentos pela data em que foram pagos.
+
+No celular, deslizar horizontalmente na agenda troca o dia, inclusive ao cruzar o limite da semana. Em telas a partir de 1024 px, a opção Colunas mantém os sete dias alinhados e permite abrir um dia pelo cabeçalho. O destaque Próximo considera o horário da barbearia e o profissional selecionado. Só entram agendamentos e confirmações do dia, incluindo horários simultâneos. O atalho leva ao atendimento sem alterar seu estado.

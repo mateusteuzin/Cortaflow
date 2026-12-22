@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/styles.css?v=20261208-lancar-corte">
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
   <link rel="stylesheet" href="/panel-workspace.css?v=insights-1">
+  <link rel="stylesheet" href="/operations.css?v=operacao-2">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen">
@@ -198,21 +199,49 @@
         </div>
       </section>
 
-      <section id="agenda" class="view hidden">
-        <div class="section-heading"><div><h2 id="agenda-heading">Agenda</h2><p id="agenda-description">Marque horários e cadastre clientes sem sair da agenda.</p></div><div class="agenda-quick-actions"><button type="button" class="button button-outline owner-only lunch-open" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v5a3 3 0 0 0 6 0V3M6 3v18M19 21V3c-4 1-5 6-5 11h5"/></svg>Pausa de almoço</button><button class="button button-primary" type="button" data-action="add-appointment">+ Novo agendamento</button><button class="button button-outline" type="button" data-action="add-customer">+ Novo cliente</button></div></div>
+      <section id="agenda" class="view hidden op-view" aria-labelledby="title">
+        <div class="section-heading op-head">
+          <div class="op-dates">
+            <label class="op-date"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M7 15h2"/></svg><strong id="agenda-range">Semana atual</strong><input id="agenda-date" aria-label="Ir para a data" type="date"></label>
+            <button id="agenda-prev" class="op-btn" type="button" aria-label="Semana anterior"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button id="agenda-today" class="op-btn" type="button">Hoje</button>
+            <button id="agenda-next" class="op-btn" type="button" aria-label="Próxima semana"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+          <div class="op-actions">
+            <button type="button" class="op-btn owner-only lunch-open" aria-haspopup="dialog" aria-label="Pausa de almoço"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v5a3 3 0 0 0 6 0V3M6 3v18M19 21V3c-4 1-5 6-5 11h5"/></svg>Almoço</button>
+            <button class="op-btn" type="button" data-action="add-customer" aria-label="Novo cliente"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 8v6m-3-3h6"/></svg>Cliente</button>
+            <button class="op-btn" type="button" data-action="past-cut"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M9 17.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M8 9l13 11M8 15 21 4"/></svg>Lançar corte</button>
+            <button class="op-btn op-primary" type="button" data-action="add-appointment" aria-label="Novo agendamento"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Agendar</button>
+          </div>
+        </div>
         <p id="lunch-conflicts" role="status" hidden></p>
-        <div class="agenda-toolbar"><div class="agenda-nav"><button id="agenda-prev" class="icon-button" type="button" aria-label="Semana anterior">‹</button><button id="agenda-today" class="button button-outline" type="button">Hoje</button><button id="agenda-next" class="icon-button" type="button" aria-label="Próxima semana">›</button><strong id="agenda-range">Semana atual</strong></div><div class="agenda-filters"><label for="agenda-date">Ir para a data<input id="agenda-date" type="date"></label><select id="agenda-barber" class="agenda-barber-native" aria-label="Profissional"><option value="">Todos os profissionais</option></select></div></div>
-        <div class="professional-filter-wrap">
-          <div class="professional-filter-head"><strong>Profissional</strong></div>
-          <div id="agenda-professional-filter" class="agenda-professional-filter" role="group" aria-label="Filtrar agenda por profissional"></div>
+        <div class="op-filterbar">
+          <div class="professional-filter-wrap">
+            <select id="agenda-barber" hidden aria-label="Profissional"><option value="">Toda a equipe</option></select>
+            <div id="agenda-professional-filter" role="group" aria-label="Filtrar agenda por profissional"></div>
+          </div>
+          <div class="op-find">
+            <label><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg><input id="agenda-search" aria-label="Buscar cliente ou serviço na semana" type="search" placeholder="Cliente ou serviço" autocomplete="off" maxlength="120"></label>
+            <select id="agenda-status" aria-label="Situação"><option value="">Todos os status</option><option value="agendado">Agendados</option><option value="confirmado">Confirmados</option><option value="em_andamento">Em andamento</option><option value="concluido">Concluídos</option><option value="cancelado">Cancelados</option><option value="nao_compareceu">Não compareceram</option></select>
+          </div>
         </div>
-        <div class="agenda-search-tools">
-          <label>Buscar na semana<input id="agenda-search" type="search" placeholder="Nome do cliente ou serviço" autocomplete="off" maxlength="120"></label>
-          <label>Situação<select id="agenda-status"><option value="">Todas</option><option value="agendado">Agendados</option><option value="confirmado">Confirmados</option><option value="em_andamento">Em andamento</option><option value="concluido">Concluídos</option><option value="cancelado">Cancelados</option><option value="nao_compareceu">Não compareceram</option></select></label>
-          <button id="agenda-clear-search" type="button" class="button button-outline" hidden>Limpar filtros</button>
-          <p id="agenda-results" role="status"></p>
+        <div class="op-feedback"><p id="agenda-results" role="status"></p><button id="agenda-clear-search" type="button" class="op-btn" hidden>Limpar filtros</button><button id="agenda-retry" type="button" class="op-btn" hidden>Tentar novamente</button></div>
+        <div id="agenda-calendar">
+          <div id="agenda-strip" role="group" aria-label="Dias da semana"></div>
+          <div class="op-day-heading">
+            <h2 id="agenda-day-title" aria-live="polite"></h2>
+            <div class="op-switch" role="group" aria-label="Visualização da agenda">
+              <button id="agenda-one" type="button" aria-pressed="true">Dia</button>
+              <button id="agenda-all" type="button" aria-pressed="false">Semana</button>
+              <button id="agenda-columns" type="button" aria-pressed="false">Colunas</button>
+            </div>
+          </div>
+          <button type="button" id="agenda-jump" hidden>
+            <span>Próximo</span><time></time><b></b>
+            <svg class="op-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
+          </button>
+          <div id="agenda-week"></div>
         </div>
-        <div id="agenda-calendar" class="agenda-calendar panel"><div id="agenda-week" class="agenda-week"></div><div id="agenda-mobile-list" class="agenda-mobile-list"></div></div>
         <div id="appointments" class="hidden"></div>
       </section>
 
@@ -273,67 +302,65 @@
         </div>
       </section>
 
-      <section id="financeiro" class="view hidden">
-        <div class="section-heading"><div><h2>Resultado do período</h2><p>Acompanhe faturamento, despesas e lucro dos serviços realizados e produtos vendidos.</p></div><div class="finance-export-actions"><button class="button button-outline" type="button" data-go="caixa">Caixa de hoje</button><button class="button button-primary" type="button" data-action="add-expense">+ Nova despesa</button></div></div>
-        <div class="finance-toolbar panel">
-          <div class="finance-filters">
-            <label>Período<select id="finance-period">
-              <option value="mensal">Mensal</option>
-              <option value="semana">Semana passada</option>
-              <option value="personalizado">Personalizado</option>
-              <option value="anual">Anual</option>
-            </select></label>
-            <label>Profissional<select id="finance-barber"><option value="">Toda a equipe</option></select></label>
-            <label id="finance-month-wrap">Mês<select id="finance-month"></select></label>
-            <label id="finance-year-wrap">Ano<select id="finance-year"></select></label>
+      <section id="financeiro" class="view hidden op-view" aria-labelledby="title">
+        <div class="finance-toolbar op-head">
+          <div class="op-period">
+            <select id="finance-period" aria-label="Período"><option value="mensal">Mensal</option><option value="semana">Semana passada</option><option value="personalizado">Personalizado</option><option value="anual">Anual</option></select>
+            <select id="finance-barber" aria-label="Profissional"><option value="">Toda a equipe</option></select>
+            <label id="finance-month-wrap"><select id="finance-month" aria-label="Mês"></select></label>
+            <label id="finance-year-wrap"><select id="finance-year" aria-label="Ano"></select></label>
             <label class="hidden" id="finance-start-wrap">De<input id="finance-start" type="date" min="2020-01-01" max="2100-12-31" required></label>
             <label class="hidden" id="finance-end-wrap">Até<input id="finance-end" type="date" min="2020-01-01" max="2100-12-31" required></label>
           </div>
-          <div class="finance-export-actions"><button id="finance-export-xlsx" class="button button-outline" type="button">Baixar Excel</button><button id="finance-export-pdf" class="button button-dark" type="button">Gerar PDF</button></div>
+          <div class="op-actions">
+            <button class="op-btn" type="button" data-go="caixa"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h12v4M3 5v14a2 2 0 0 0 2 2h15V7M21 12h-5a2 2 0 0 0 0 4h5z"/></svg>Caixa de hoje</button>
+            <button class="op-btn op-primary" type="button" data-action="add-expense"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Nova despesa</button>
+          </div>
         </div>
         <p id="finance-status" role="status" hidden></p>
-        <section id="finance-settlement" class="panel hidden" aria-live="polite">
-          <div>
-            <h2 id="finance-settlement-title"></h2>
-            <p id="finance-settlement-detail"></p>
+        <div id="finance-content" hidden>
+          <section id="finance-settlement" class="hidden" aria-live="polite">
+            <div><h2 id="finance-settlement-title"></h2><p id="finance-settlement-detail"></p></div>
+            <strong id="finance-commission-total"></strong>
+          </section>
+          <div class="op-books">
+            <section class="op-sheet op-flow sales-plot">
+              <div class="op-row">
+                <div><h2 id="finance-chart-label">Faturamento</h2><strong id="finance-revenue" class="op-amount"></strong></div>
+                <div class="op-switch" role="group" aria-label="Gráfico do período">
+                  <button id="finance-income" type="button" aria-pressed="true">Receita</button>
+                  <button id="finance-spend" type="button" aria-pressed="false">Despesas</button>
+                </div>
+              </div>
+              <div id="finance-breakdown" class="ins-chart"></div>
+              <p id="finance-spend-note" hidden>Somente despesas cadastradas. Comissões e custos de produtos aparecem nas saídas.</p>
+              <dl class="op-split"><div><dt>Serviços</dt><dd id="finance-services"></dd></div><div><dt>Produtos</dt><dd id="finance-products"></dd></div></dl>
+            </section>
+            <section class="op-sheet finance-profit-card">
+              <div class="op-row"><div><h2>Lucro líquido</h2><strong id="finance-profit" class="op-amount"></strong></div><div class="op-margin">Margem <b id="finance-margin"></b></div></div>
+              <div id="finance-ratio" aria-hidden="true"><i></i></div>
+              <div class="op-row op-ledger"><span>Faturamento</span><b id="finance-gross"></b></div>
+              <div class="op-row op-ledger"><span>Saídas</span><b id="finance-outflows"></b></div>
+              <dl id="finance-costs">
+                <div><dt>Comissões</dt><dd id="finance-outflow-commissions"></dd></div>
+                <div><dt>Custo dos produtos</dt><dd id="finance-outflow-products"></dd></div>
+                <div><dt>Despesas cadastradas</dt><dd id="finance-outflow-expenses"></dd></div>
+              </dl>
+              <p id="finance-outflow-scope" hidden>Despesas da barbearia entram no resultado de toda a equipe.</p>
+            </section>
+            <section class="op-sheet op-methods">
+              <div class="op-row"><h2><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h12v4M3 5v14a2 2 0 0 0 2 2h15V7M21 12h-5a2 2 0 0 0 0 4h5z"/></svg>Pagamentos de serviços</h2><strong id="finance-recorded"></strong></div>
+              <dl id="finance-methods"></dl>
+              <p id="finance-payment-pending" hidden>A receber <strong id="finance-payment-pending-value"></strong></p>
+              <p id="finance-payment-legacy" hidden>Sem forma registrada <strong id="finance-payment-sem_registro"></strong></p>
+              <p class="op-payment-note">O faturamento inclui todos os serviços concluídos. Aqui, o total soma apenas Pix, dinheiro e cartão. Para conferir o que entrou em cada dia, abra o Caixa.</p>
+            </section>
+            <section class="op-sheet op-expenses">
+              <div class="op-row"><h2><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3M9 8h6m-6 5h4"/></svg>Despesas</h2><strong id="expense-total"></strong></div>
+              <div id="expense-list"></div>
+            </section>
           </div>
-          <strong id="finance-commission-total"></strong>
-        </section>
-        <div class="metrics finance-metrics">
-          <article class="metric-card"><span>FATURAMENTO</span><strong id="finance-revenue">R$ 0,00</strong><small>serviços e produtos</small></article>
-          <article class="metric-card"><span>SAÍDAS</span><strong id="finance-outflows">R$ 0,00</strong><small>comissões, custos e despesas</small></article>
-          <article class="metric-card finance-profit-card"><span>LUCRO LÍQUIDO</span><strong id="finance-profit">R$ 0,00</strong><small>faturamento menos saídas</small></article>
-          <article class="metric-card"><span>MARGEM</span><strong id="finance-margin">0%</strong><small>percentual que ficou no negócio</small></article>
-        </div>
-        <section class="panel finance-outflow-details" aria-labelledby="finance-outflow-title">
-          <h2 id="finance-outflow-title">Composição das saídas</h2>
-          <dl class="finance-outflow-list">
-            <div><dt>Comissões dos barbeiros</dt><dd id="finance-outflow-commissions">R$ 0,00</dd></div>
-            <div><dt>Custo dos produtos vendidos</dt><dd id="finance-outflow-products">R$ 0,00</dd></div>
-            <div><dt>Despesas cadastradas</dt><dd id="finance-outflow-expenses">R$ 0,00</dd></div>
-          </dl>
-          <p id="finance-outflow-scope" hidden>Para ver as despesas da barbearia, selecione Toda a equipe.</p>
-        </section>
-        <section class="panel finance-payments" aria-labelledby="finance-payments-title">
-          <h2 id="finance-payments-title">Recebimentos por forma de pagamento</h2>
-          <p>Pagamentos registrados para os serviços do período e profissional selecionados.</p>
-          <dl class="finance-payment-grid">
-            <div><dt>Pix</dt><dd id="finance-payment-pix">R$ 0,00</dd></div>
-            <div><dt>Dinheiro</dt><dd id="finance-payment-dinheiro">R$ 0,00</dd></div>
-            <div><dt>Cartão</dt><dd id="finance-payment-cartao">R$ 0,00</dd></div>
-          </dl>
-          <p id="finance-payment-pending" hidden>A receber pelos atendimentos do período <strong id="finance-payment-pending-value">R$ 0,00</strong></p>
-          <p id="finance-payment-legacy" hidden>Atendimentos concluídos sem forma de pagamento informada: <strong id="finance-payment-sem_registro">R$ 0,00</strong></p>
-        </section>
-        <div class="finance-grid">
-          <div class="panel finance-composition">
-            <div class="panel-head"><div><span class="eyebrow">MOVIMENTO DO PERÍODO</span><h2>Fluxo financeiro</h2></div><span class="finance-legend"><i></i> Faturamento <i></i> Despesas cadastradas</span></div>
-            <div id="finance-breakdown"></div>
-          </div>
-          <div class="panel expense-panel">
-            <div class="panel-head"><div><span class="eyebrow">CONTROLE DE SAÍDAS</span><h2>Despesas cadastradas</h2></div><strong id="expense-total">R$ 0,00</strong></div>
-            <div id="expense-list"></div>
-          </div>
+          <div class="op-export"><span>Exportar relatório</span><button id="finance-export-xlsx" class="op-btn" type="button"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></svg>Excel</button><button id="finance-export-pdf" class="op-btn" type="button"><svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></svg>PDF</button></div>
         </div>
       </section>
 
@@ -541,6 +568,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=insights-1"></script>
+  <script src="/app.js?v=operacao-2"></script>
 </body>
 </html>

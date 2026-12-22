@@ -26,6 +26,8 @@ let customerClients = [];
 let financeExpenses = [];
 let sessionContext = null;
 let toastTimer;
+let agendaMode = 'day';
+const agendaDesktop = window.matchMedia('(min-width: 1024px)');
 let agendaWeekRequest = 0;
 let agendaWeekDays = [];
 let agendaWeekAppointments = [];
@@ -302,13 +304,40 @@ function bindNavigation() {
     date.value = isoDate(addDays(new Date((date.value || localDate()) + 'T12:00:00'), offset));
     refreshWeek();
   };
-  $('#agenda-date').onchange = refreshWeek;
-  $('#agenda-search').oninput = renderAgendaCalendar;
-  $('#agenda-status').onchange = renderAgendaCalendar;
+  $('#agenda-date').onchange = () => { agendaMode = 'day'; refreshWeek(); };
+  $('#agenda-retry').onclick = refreshWeek;
+  $('#agenda-calendar').onclick = event => {
+    const button = event.target.closest('[data-day]');
+    if (button) selectAgendaDay(button.dataset.day);
+  };
+  $('#agenda-one').onclick = () => { agendaMode = 'day'; renderAgendaCalendar(); };
+  $('#agenda-all').onclick = () => { agendaMode = 'week'; renderAgendaCalendar(); };
+  $('#agenda-columns').onclick = () => { agendaMode = 'columns'; renderAgendaCalendar(); };
+  agendaDesktop.addEventListener('change', () => {
+    if (!agendaDesktop.matches && agendaMode === 'columns') {
+      agendaMode = 'week';
+      renderAgendaCalendar();
+    }
+  });
+  $('#agenda-jump').onclick = () => {
+    const target = $('#agenda-week .op-day:not([hidden]) .is-next');
+    if (!target) return;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center', inline:'nearest'});
+  };
+  bindAgendaSwipe(refreshWeek);
+  window.setInterval(highlightNextAppointment, 15000);
+  document.addEventListener('visibilitychange', highlightNextAppointment);
+  const searchWeek = () => {
+    if (agendaMode !== 'columns') agendaMode = $('#agenda-search').value.trim() || $('#agenda-status').value ? 'week' : 'day';
+    renderAgendaCalendar();
+  };
+  $('#agenda-search').oninput = searchWeek;
+  $('#agenda-status').onchange = searchWeek;
   $('#agenda-clear-search').onclick = () => {
     $('#agenda-search').value = '';
     $('#agenda-status').value = '';
-    renderAgendaCalendar();
+    searchWeek();
     $('#agenda-search').focus();
   };
   $('#agenda-professional-filter').onclick = (event) => {
@@ -317,14 +346,13 @@ function bindNavigation() {
     $('#agenda-barber').value = button.dataset.agendaProfessional;
     localStorage.setItem('agendaProfessional', button.dataset.agendaProfessional);
     $('#agenda-professional-filter').querySelectorAll('button[data-agenda-professional]').forEach((item) => {
-      item.classList.toggle('is-active', item === button);
       item.setAttribute('aria-pressed', String(item === button));
     });
     renderAgendaCalendar();
   };
   $('#agenda-prev').onclick = () => moveWeek(-7);
   $('#agenda-next').onclick = () => moveWeek(7);
-  $('#agenda-today').onclick = () => { $('#agenda-date').value = localDate(); refreshWeek(); };
+  $('#agenda-today').onclick = () => { agendaMode = 'day'; $('#agenda-date').value = shopDateTime().slice(0,10); refreshWeek(); };
   $('#account-logo-file').onchange = (event) => {
     const file = event.target.files?.[0];
     if (file) $('#account-logo-preview').src = URL.createObjectURL(file);
@@ -355,6 +383,9 @@ function bindNavigation() {
     if (action === 'add-service') openService();
     if (action === 'add-product') openProduct();
     if (action === 'add-expense') openExpense();
+    if (action === 'past-cut') {
+      openAppointment(null, { date: actionButton.dataset.date || $('#agenda-date').value, completed: true });
+    }
     if (action === 'add-appointment') {
       const client = customerClients.find((item) => Number(item.id) === Number(actionButton.dataset.clientId));
       openAppointment(null, client ? {
@@ -414,7 +445,7 @@ async function start() {
   const avatar = $('#topbar-avatar');
   if (avatar) avatar.textContent = ownerName.slice(0, 1).toUpperCase();
   $('#today').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
-  $('#agenda-date').value = localDate();
+  $('#agenda-date').value = shopDateTime().slice(0,10);
   try {
     sessionContext = await api('/painel/contexto');
     localStorage.setItem('name', sessionContext.nome || 'gestor');
@@ -1102,31 +1133,41 @@ function rememberAppointments(items) {
 
 const pendingAppointmentActions = new Set();
 
+const appointmentIcons = {
+  check: 'M5 12l4 4L19 6',
+  edit: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+  reschedule: 'M3 4v6h6M4 10a8.5 8.5 0 1 1 1 7M12 8v5l3 2',
+  absent: 'M12 8v5m0 3v.2M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18',
+  cancel: 'M6 6l12 12M18 6 6 18',
+  trash: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
+};
+
 function appointmentActionButton(action, id, icon, label, tone = '') {
   const disabled = pendingAppointmentActions.has(Number(id)) ? ' disabled' : '';
-  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${Number(id)}"${disabled}>${icon ? `<span aria-hidden="true">${icon}</span>` : ''}<b>${escapeHTML(label)}</b></button>`;
+  const mark = icon ? `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${appointmentIcons[icon]}"/></svg>` : '';
+  return `<button class="appointment-action ${tone}" type="button" data-action="${action}" data-id="${Number(id)}"${disabled}>${mark}<b>${escapeHTML(label)}</b></button>`;
 }
 
 function appointmentActions(appointment) {
   const status = appointment.status || 'agendado';
   const id = appointment.id;
   if (status === 'cancelado' || status === 'nao_compareceu') {
-    return appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger');
+    return appointmentActionButton('remove-appointment', id, 'trash', 'Apagar', 'danger');
   }
   if (['concluido', 'realizado'].includes(status)) {
     const payment = appointmentActionButton('appointment-payment', id, '', appointment.pagamento_pendente ? 'Registrar pagamento' : 'Pagamento');
     return `${payment}<details class="appointment-more"><summary>Mais ações</summary><div class="appointment-more-list">
-      ${appointmentActionButton('edit-appointment', id, '✎', 'Editar')}
-      ${appointmentActionButton('remove-appointment', id, '⌫', 'Apagar', 'danger')}
+      ${appointmentActionButton('edit-appointment', id, 'edit', 'Editar')}
+      ${appointmentActionButton('remove-appointment', id, 'trash', 'Apagar', 'danger')}
     </div></details>`;
   }
   const primary = status === 'agendado'
-    ? appointmentActionButton('confirm', id, '✓', 'Confirmar', 'success')
-    : appointmentActionButton('complete', id, '✓', 'Concluir', 'success');
+    ? appointmentActionButton('confirm', id, 'check', 'Confirmar', 'success')
+    : appointmentActionButton('complete', id, 'check', 'Concluir', 'success');
   return `${primary}<details class="appointment-more"><summary>Mais ações</summary><div class="appointment-more-list">
-    ${appointmentActionButton('edit-appointment', id, '↻', 'Reagendar')}
-    ${appointmentActionButton('no-show', id, '!', 'Não compareceu', 'warning')}
-    ${appointmentActionButton('cancel', id, '×', 'Cancelar horário', 'danger')}
+    ${appointmentActionButton('edit-appointment', id, 'reschedule', 'Reagendar')}
+    ${appointmentActionButton('no-show', id, 'absent', 'Não compareceu', 'warning')}
+    ${appointmentActionButton('cancel', id, 'cancel', 'Cancelar horário', 'danger')}
   </div></details>`;
 }
 
@@ -1243,14 +1284,12 @@ function renderAgendaProfessionalFilter(appointments) {
     const isActive = selected === value;
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
     const avatar = photo ? `<img src="${escapeHTML(photo)}" alt="">` : `<span>${escapeHTML(initials)}</span>`;
-    return `<button class="professional-filter-button ${isActive ? 'is-active' : ''}" type="button" data-agenda-professional="${escapeHTML(value)}" aria-pressed="${isActive}">
-      <i class="professional-filter-avatar">${avatar}</i>
-      <b>${escapeHTML(name)}</b>
-      <small>${count} ${count === 1 ? 'horário' : 'horários'}</small>
-      <em aria-hidden="true">✓</em>
+    return `<button type="button" data-agenda-professional="${escapeHTML(value)}" aria-pressed="${isActive}" aria-label="${escapeHTML(name)}, ${count} ${count === 1 ? 'horário' : 'horários'} na semana">
+      <i aria-hidden="true">${value ? avatar : '<svg class="op-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7M17 15a5 5 0 0 1 4 5"/></svg>'}</i>
+      <b>${escapeHTML(name)}</b><small>${count}</small>
     </button>`;
   };
-  const all = option('', 'Toda a equipe', '', appointments.length);
+  const all = option('', 'Equipe', '', appointments.length);
   const professionals = active.map((barber) => option(
     barber.id,
     barber.nome,
@@ -1267,28 +1306,121 @@ async function loadAppointments() {
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const calendar = $('#agenda-calendar');
   calendar.setAttribute('aria-busy', 'true');
+  calendar.hidden = true;
+  $('#agenda-retry').hidden = true;
+  $('#agenda-clear-search').hidden = true;
+  $('#agenda-range').textContent = 'Carregando…';
   $('#agenda-results').textContent = 'Carregando a semana…';
   try {
     const appointments = await api(`/agendamentos/semana?inicio=${isoDate(days[0])}&fim=${isoDate(days[6])}`);
     if (request !== agendaWeekRequest) return;
     agendaWeekDays = days;
-    agendaWeekAppointments = appointments;
+    agendaWeekAppointments = appointments.slice().sort((a,b) => new Date(a.data_hora) - new Date(b.data_hora));
     rememberAppointments(appointments);
     renderAgendaProfessionalFilter(appointments);
-    calendar.removeAttribute('aria-busy');
+    calendar.hidden = false;
     renderAgendaCalendar();
   } catch (error) {
     if (request !== agendaWeekRequest) return;
-    $('#agenda-results').textContent = 'Não foi possível atualizar a semana. Tente novamente.';
+    $('#agenda-results').textContent = 'Não foi possível atualizar a semana.';
+    $('#agenda-retry').hidden = false;
+    $('#agenda-range').textContent = 'Escolher data';
     throw error;
   } finally {
     if (request === agendaWeekRequest) calendar.removeAttribute('aria-busy');
   }
 }
 
+function bindAgendaSwipe(refreshWeek) {
+  const area = $('#agenda-calendar');
+  let start = null;
+  const cancel = () => { start = null; };
+  area.addEventListener('touchstart', event => {
+    cancel();
+    if (event.touches.length !== 1 || event.target.closest('.op-tools, .op-switch, .op-day-end, details')) return;
+    const touch = event.touches[0];
+    start = { x:touch.clientX, y:touch.clientY, id:touch.identifier };
+  }, {passive:true});
+  area.addEventListener('touchmove', event => {
+    if (!start) return;
+    const touch = event.touches[0];
+    const dy = Math.abs(touch.clientY - start.y);
+    if (event.touches.length !== 1 || (dy > 12 && dy > Math.abs(touch.clientX - start.x))) cancel();
+  }, {passive:true});
+  area.addEventListener('touchcancel', cancel, {passive:true});
+  area.addEventListener('touchend', event => {
+    const origin = start;
+    cancel();
+    const touch = event.changedTouches[0];
+    if (!origin || area.hidden || event.touches.length || touch.identifier !== origin.id) return;
+    const dx = touch.clientX - origin.x;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < 1.6 * Math.abs(touch.clientY - origin.y)) return;
+    // Avoid a synthetic tap on a date button after a swipe.
+    if (event.cancelable) event.preventDefault();
+    const input = $('#agenda-date');
+    const next = isoDate(addDays(new Date(input.value + 'T12:00:00'), dx < 0 ? 1 : -1));
+    if (agendaWeekDays.some(day => isoDate(day) === next)) {
+      selectAgendaDay(next, false);
+    } else {
+      input.value = next;
+      agendaMode = 'day';
+      refreshWeek();
+    }
+  }, {passive:false});
+}
+
+// The API stores local shop timestamps. Keep simultaneous bookings highlighted together.
+function highlightNextAppointment() {
+  if (document.hidden || $('#agenda').classList.contains('hidden') || $('#agenda-calendar').hidden) return;
+  const now = shopDateTime();
+  const barber = $('#agenda-barber').value;
+  const upcoming = agendaWeekAppointments.find(item =>
+    (!barber || String(item.barbeiro_id) === barber)
+    && ['agendado','confirmado'].includes(item.status || 'agendado')
+    && item.data_hora.slice(0,10) === now.slice(0,10)
+    && item.data_hora.slice(0,16) >= now
+  );
+  const next = upcoming?.data_hora.slice(0,16);
+  for (const card of $$('#agenda-week .agenda-card[data-upcoming]')) {
+    const active = card.dataset.upcoming === next;
+    card.classList.toggle('is-next', active);
+    card.querySelector('.op-next').hidden = !active;
+  }
+  const visible = $$('#agenda-week .op-day:not([hidden]) .is-next');
+  const jump = $('#agenda-jump');
+  jump.hidden = !visible.length;
+  if (visible.length) {
+    jump.querySelector('time').textContent = next.slice(11);
+    jump.querySelector('b').textContent = Array.from(visible, card => card.querySelector('.op-person strong').textContent).join(' · ');
+  }
+}
+
+function agendaRow(item) {
+  const status = item.status || 'agendado';
+  const time = new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const barber = item.barbeiro_nome || 'Equipe';
+  const eligible = status === 'agendado' || status === 'confirmado';
+  const stamp = eligible ? `data-upcoming="${escapeHTML(item.data_hora.slice(0,16))}"` : '';
+  return `<article class="agenda-card status-${escapeHTML(status)}" tabindex="-1" ${stamp}>
+    <div class="op-time"><time datetime="${escapeHTML(item.data_hora)}">${time}</time><small>${Number(item.duracao_minutos || 30)} min</small></div>
+    <div class="op-person"><span class="op-next" hidden>Próximo</span><strong>${escapeHTML(item.cliente_nome)}</strong><small>${escapeHTML(item.servico || 'Atendimento')}<span>${escapeHTML(barber)}</span></small></div>
+    <div class="op-staff">${escapeHTML(barber)}</div>
+    <div class="op-price">${money(item.preco)}${appointmentPaymentTag(item)}</div>
+    <span class="op-state">${escapeHTML(statusLabel[status] || status)}</span>
+    <div class="op-tools">${appointmentActions(item)}</div>
+  </article>`;
+}
+
+function selectAgendaDay(value, focus = true) {
+  $('#agenda-date').value = value;
+  agendaMode = 'day';
+  renderAgendaCalendar();
+  if (focus) $(`#agenda-strip [data-day="${value}"]`)?.focus({preventScroll:true});
+}
+
 function renderAgendaCalendar() {
   const days = agendaWeekDays;
-  if (!days.length) return;
+  if (!days.length || $('#agenda-calendar').hidden) return;
   const barber = $('#agenda-barber').value;
   const query = normalizeSearch($('#agenda-search').value.trim());
   const statusFilter = $('#agenda-status').value;
@@ -1299,26 +1431,59 @@ function renderAgendaCalendar() {
       && (!statusFilter || status === statusFilter)
       && (!query || normalizeSearch(`${item.cliente_nome || ''} ${item.servico || ''}`).includes(query));
   });
+  const selected = $('#agenda-date').value;
+  const today = shopDateTime().slice(0,10);
+  const agendaWeekly = agendaMode !== 'day';
+  const columns = agendaMode === 'columns';
+  $('#agenda-calendar').classList.toggle('op-columns', columns);
+  $('#agenda-strip').hidden = columns;
+  const format = (day, opts) => day.toLocaleDateString('pt-BR', opts).replaceAll('.', '');
+  const prettyDay = day => format(day, {weekday:'long', day:'numeric', month:'short'});
+  const title = format(days[0], {month:'long', year:'numeric'});
+  $('#agenda-range').textContent = days[0].getMonth() === days[6].getMonth() ? title
+    : format(days[0], {day:'numeric', month:'short'}) + ' – ' + format(days[6], {day:'numeric', month:'short', year:'numeric'});
   $('#agenda-clear-search').hidden = !filtered;
-  if (!$('#agenda-calendar').hasAttribute('aria-busy')) {
-    $('#agenda-results').textContent = filtered
-      ? (appointments.length ? `${appointments.length} ${appointments.length === 1 ? 'resultado' : 'resultados'} na semana` : 'Nenhum atendimento encontrado. Altere ou limpe os filtros.')
-      : '';
-  }
-  $('#agenda-range').textContent = `${days[0].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${days[6].toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-  const today = localDate();
-  const byDay = (day) => appointments.filter((item) => isoDate(new Date(item.data_hora)) === isoDate(day));
-  const emptyDay = filtered ? 'Sem resultados' : 'Sem agendamentos';
-  const card = (item) => { const status = item.status || 'agendado'; return `<article class="agenda-card status-${escapeHTML(status)}"><div class="agenda-card-time">${new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="agenda-card-body"><strong>${escapeHTML(item.cliente_nome)}</strong><span>${escapeHTML(item.servico || 'Atendimento')}</span><small><b>Responsável:</b> ${escapeHTML(item.barbeiro_nome || 'Equipe')} · ${Number(item.duracao_minutos || 30)} min · ${money(item.preco)}</small>${appointmentPaymentTag(item)}</div><span class="agenda-card-status">${escapeHTML(statusLabel[status] || status)}</span><div class="agenda-card-actions">${appointmentActions(item)}</div></article>`; };
-  const addForDay = (day) => {
+  $('#agenda-results').textContent = !filtered ? '' : appointments.length
+    ? `${appointments.length} ${appointments.length === 1 ? 'resultado' : 'resultados'} na semana`
+    : 'Nenhum atendimento encontrado. Altere ou limpe os filtros.';
+  $('#agenda-one').setAttribute('aria-pressed', String(!agendaWeekly));
+  $('#agenda-all').setAttribute('aria-pressed', String(agendaMode === 'week'));
+  $('#agenda-columns').setAttribute('aria-pressed', String(columns));
+  const entries = days.map(day => {
     const key = isoDate(day);
-    if (key < today) return '';
-    const label = day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-    return `<button class="agenda-add-day" type="button" data-action="add-appointment" data-date="${key}" aria-label="Agendar para ${label}">+ Agendar</button>`;
-  };
-  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${filtered ? '' : lunchForDay(day, barber)}${list.map(card).join('') || `<div class="agenda-empty">${emptyDay}</div>`}${addForDay(day)}</div></div>`; }).join('');
-  const mobileDays = filtered ? days.filter((day) => byDay(day).length) : days;
-  $('#agenda-mobile-list').innerHTML = mobileDays.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${filtered ? '' : lunchForDay(day, barber)}${list.map(card).join('') || `<p class="agenda-empty">${emptyDay}</p>`}${addForDay(day)}</section>`; }).join('');
+    const list = appointments.filter(item => isoDate(new Date(item.data_hora)) === key);
+    return { day, key, list };
+  });
+  $('#agenda-strip').innerHTML = entries.map(({day, key, list}) => {
+    const count = list.length;
+    const summary = count === 1 ? '1 atendimento' : count + ' atendimentos';
+    return `<button type="button" data-day="${key}" aria-pressed="${!agendaWeekly && key === selected}"
+      aria-label="${prettyDay(day)}, ${summary}" ${key === today ? 'aria-current="date"' : ''}>
+      <span>${format(day, {weekday:'short'})}</span><b>${day.getDate()}</b>
+      <small class="${count ? 'has-hours' : ''}">${count}<span> ${count === 1 ? 'horário' : 'horários'}</span></small></button>`;
+  }).join('');
+  const chosenDay = entries.find(entry => entry.key === selected);
+  const heading = agendaWeekly || !chosenDay ? 'Semana completa' : prettyDay(chosenDay.day);
+  $('#agenda-day-title').textContent = heading;
+  $('#agenda-week').innerHTML = entries.map(({day, key, list}) => {
+    const visible = agendaWeekly ? (columns || !filtered || list.length) : key === selected;
+    const empty = filtered ? 'Sem resultados neste dia' : 'Nenhum horário marcado';
+    const add = key < today
+      ? `<button type="button" class="op-btn" data-action="past-cut" data-date="${key}">Lançar corte feito</button>`
+      : `<button class="op-btn agenda-add-day" type="button" data-action="add-appointment" data-date="${key}" aria-label="Agendar para ${prettyDay(day)}">+ Agendar</button>`;
+    const dayTitle = columns
+      ? `<button class="op-column-date" type="button" data-day="${key}" aria-label="Ver ${prettyDay(day)}" ${key === today ? 'aria-current="date"' : ''}>
+          <span>${format(day,{weekday:'short'})}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'horário' : 'horários'}</small>
+        </button>`
+      : agendaWeekly ? `<h3>${prettyDay(day)}</h3>` : '';
+    return `<section class="op-day" ${visible ? '' : 'hidden'}>
+      ${dayTitle}
+      ${filtered ? '' : lunchForDay(day, barber)}
+      ${list.map(agendaRow).join('')}
+      <div class="op-day-end">${list.length ? '' : `<span>${empty}</span>`}${add}</div>
+    </section>`;
+  }).join('');
+  highlightNextAppointment();
 }
 
 function renderClients(query = '') {
@@ -1512,7 +1677,7 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
   time.onchange = syncTime;
   [date, form.elements.servico_id, form.querySelector('select[name="barbeiro_id"]')]
     .forEach((control) => { control.onchange = loadSlots; });
-  loadSlots();
+  if (form.elements.appointment_mode.value !== 'realizado') loadSlots();
   if (!searchClients) return loadSlots;
 
   const search = $('#appointment-customer-search');
@@ -1650,7 +1815,10 @@ function openAppointment(id = null, preset = {}) {
     if (agendaVisible) $('#agenda-date').value = data.data_hora.slice(0, 10);
     return refreshAfterAppointment(completed ? 'Corte lançado como concluído' : 'Agendamento salvo');
   }, 'Salvar agendamento');
+  const completed = $('#modal-form [name="appointment_mode"][value="realizado"]');
+  if (preset.completed) completed.checked = true;
   bindAppointmentMode(bindAppointmentSuggestions({ barberMode, searchClients }), date);
+  if (preset.completed) completed.dispatchEvent(new Event('change'));
 }
 
 async function updateAppointmentStatus(id, status, successMessage) {
@@ -1949,8 +2117,6 @@ function applyAccessMode() {
     $('#metric-revenue-note').textContent = 'somente meus serviços realizados';
     $('#metric-team-label').textContent = 'MINHA COMISSÃO HOJE';
     $('#metric-team-note').textContent = 'calculada somente nos meus serviços';
-    $('#agenda-heading').textContent = 'Minha agenda';
-    $('#agenda-description').textContent = 'Consulte e atualize somente os seus horários.';
     $('#report-total-label').textContent = 'Meu faturamento bruto';
     $('#report-ticket-label').textContent = 'Minha comissão';
     $('#report-details').classList.add('hidden');
@@ -2044,48 +2210,94 @@ function setupFinanceFilters() {
   $('#finance-end-wrap').classList.toggle('hidden', !range);
 }
 
-function renderFinanceCharts(result) {
-  const days = new Map();
-  const annual = result.periodo === 'anual';
-  const add = (rawDate, key, amount) => {
-    const date = String(rawDate || '').slice(0, annual ? 7 : 10);
+// The API uses an exclusive end date. Sum the rows in cents before drawing either series.
+function financialSeries(result) {
+  if (!result.inicio || !result.fim) return [];
+  const start = new Date(result.inicio.slice(0, 10) + 'T12:00:00');
+  const end = new Date(result.fim.slice(0, 10) + 'T12:00:00');
+  const monthly = result.periodo === 'anual' || addDays(start, 62) < end;
+  const key = date => date.slice(0, monthly ? 7 : 10);
+  const totals = new Map();
+  const add = (date, field, amount) => {
     if (!date) return;
-    const item = days.get(date) || { income: 0, outflow: 0 };
-    item[key] += Number(amount || 0);
-    days.set(date, item);
+    const bucket = key(date);
+    const point = totals.get(bucket) || {sales:0, spend:0};
+    point[field] += Math.round(Number(amount || 0) * 100);
+    totals.set(bucket, point);
   };
-  (result.atendimentos_detalhes || []).forEach((item) => add(item.data_hora, 'income', item.preco));
-  (result.vendas_detalhes || []).forEach((item) => add(item.data_hora || item.criado_em, 'income', item.total_venda));
-  (result.despesas || []).forEach((item) => add(item.data, 'outflow', item.valor));
-  let points = annual
-    ? Array.from({ length: 12 }, (_, index) => {
-      const date = `${result.ano}-${String(index + 1).padStart(2, '0')}`;
-      return [date, days.get(date) || { income: 0, outflow: 0 }];
-    })
-    : [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
-  if (result.periodo === 'mensal') points = points.slice(-7);
-  const series = points.length ? points : [['', { income: 0, outflow: 0 }]];
-  const max = Math.max(1, ...series.flatMap(([, item]) => [item.income, item.outflow]));
-  const width = 680, height = 210, left = 38, right = 12, top = 18, bottom = 30, chartWidth = width - left - right, chartHeight = height - top - bottom;
-  const xy = (index, value) => [left + (series.length === 1 ? chartWidth / 2 : index * chartWidth / (series.length - 1)), top + chartHeight - value / max * chartHeight];
-  const path = (key) => series.map(([, item], index) => { const [x, y] = xy(index, item[key]); return `${index ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`; }).join(' ');
-  const grid = [0, .25, .5, .75, 1].map((step) => { const y = top + chartHeight * step; return `<line x1="${left}" y1="${y}" x2="${width-right}" y2="${y}"/><text x="4" y="${y+4}">${money(max * (1-step)).replace(',00','')}</text>`; }).join('');
-  const labels = series.map(([date], index) => {
-    if (!annual && index % Math.ceil(series.length / 7) !== 0) return '';
-    const [x] = xy(index, 0);
-    const label = annual
-      ? new Date(`${date}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-      : new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-    return `<text x="${x}" y="${height-5}" text-anchor="middle">${date ? label : '—'}</text>`;
+  for (const row of result.atendimentos_detalhes || []) add(row.data_hora, 'sales', row.preco);
+  for (const row of result.vendas_detalhes || []) add(row.data_hora || row.criado_em, 'sales', row.total_venda);
+  for (const row of result.despesas || []) add(row.data, 'spend', row.valor);
+  const points = [];
+  const today = key(shopDateTime());
+  const multipleYears = start.getFullYear() !== addDays(end,-1).getFullYear();
+  for (const date = new Date(start); date < end;) {
+    const stamp = isoDate(date);
+    const bucket = key(stamp);
+    const row = totals.get(bucket);
+    if (bucket <= today || row) {
+      const month = reportMonths[date.getMonth()].slice(0,3);
+      const year = stamp.slice(2,4);
+      const label = monthly ? month + (multipleYears ? '/' + year : '')
+        : result.periodo === 'mensal' ? stamp.slice(8) : stamp.slice(8) + '/' + stamp.slice(5,7);
+      points.push({label, date: monthly ? month + ' ' + stamp.slice(0,4) : date.toLocaleDateString('pt-BR'),
+        sales: (row?.sales || 0) / 100, spend: (row?.spend || 0) / 100});
+    }
+    if (monthly) date.setMonth(date.getMonth()+1, 1);
+    else date.setDate(date.getDate()+1);
+  }
+  return points;
+}
+
+function renderFinanceCharts(result) {
+  const points = financialSeries(result);
+  function draw(spend) {
+    $('#finance-income').setAttribute('aria-pressed', String(!spend));
+    $('#finance-spend').setAttribute('aria-pressed', String(spend));
+    $('#finance-chart-label').textContent = spend ? 'Despesas cadastradas' : 'Faturamento';
+    $('#finance-revenue').textContent = money(spend ? result.despesas_total : result.faturamento_total);
+    $('.op-flow .op-split').hidden = spend;
+    $('#finance-spend-note').hidden = !spend;
+    renderInsightPlot(points, spend ? 'spend' : 'sales', $('#finance-breakdown'));
+  }
+  $('#finance-income').onclick = () => draw(false);
+  $('#finance-spend').onclick = () => draw(true);
+  draw(false);
+
+  const groups = new Map();
+  for (const item of result.despesas || []) {
+    const name = item.categoria_label || expenseCategories[item.categoria] || 'Outros';
+    if (!groups.has(name)) groups.set(name, {sum:0, items:[]});
+    const group = groups.get(name);
+    group.sum += Math.round(Number(item.valor) * 100);
+    group.items.push(item);
+  }
+  $('#expense-list').innerHTML = [...groups].sort((a,b) => b[1].sum - a[1].sum).map(([name,group]) =>
+    `<details><summary>${escapeHTML(name)}<b>${money(group.sum/100)}</b></summary>
+      ${group.items.map(item => `<div class="op-item">
+        <div>${escapeHTML(item.descricao)}<small>${new Date(item.data + 'T12:00:00').toLocaleDateString('pt-BR')} · ${money(item.valor)}</small></div>
+        <button type="button" class="op-btn" data-action="edit-expense" data-id="${Number(item.id)}">Editar</button>
+        <button type="button" class="op-btn" data-action="remove-expense" data-id="${Number(item.id)}">Excluir</button>
+      </div>`).join('')}
+    </details>`
+  ).join('') || `<p class="ins-empty">${result.profissional ? 'Selecione toda a equipe para consultar as despesas da barbearia.' : 'Nenhuma despesa cadastrada neste período.'}</p>`;
+}
+
+function renderFinancePayments(payments) {
+  const amounts = recordedPaymentMethods.map(method => Math.round(Number(payments[method] || 0) * 100));
+  const sum = amounts.reduce((a,b) => a + b, 0);
+  $('#finance-recorded').textContent = money(sum / 100);
+  $('#finance-methods').innerHTML = recordedPaymentMethods.map((method,i) => {
+    const ratio = sum ? amounts[i] * 100 / sum : 0;
+    return `<div><dt>${paymentIcon(method)}${paymentMethods[method]}</dt>
+      <dd><span class="op-meter"><i style="width:${ratio}%"></i></span>
+      <small>${ratio.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</small>
+      <strong id="finance-payment-${method}">${money(amounts[i]/100)}</strong></dd></div>`;
   }).join('');
-  $('#finance-breakdown').innerHTML = `<div class="finance-line-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Faturamento e despesas cadastradas ao longo do período"><g class="chart-grid">${grid}${labels}</g><path class="finance-income-line" d="${path('income')}"/><path class="finance-outflow-line" d="${path('outflow')}"/></svg></div>`;
-  const groups = Object.values((result.despesas || []).reduce((all, item) => { const label = item.categoria_label || expenseCategories[item.categoria] || 'Outros'; all[label] = (all[label] || 0) + Number(item.valor || 0); return all; }, {}));
-  const entries = Object.entries((result.despesas || []).reduce((all, item) => { const label = item.categoria_label || expenseCategories[item.categoria] || 'Outros'; all[label] = (all[label] || 0) + Number(item.valor || 0); return all; }, {}));
-  const total = Number(result.despesas_total || 0);
-  let cursor = 0;
-  const stops = entries.map(([, value], index) => { const end = cursor + (total ? value / total * 100 : 0); const tone = ['#111216','#585a60','#a9abb0','#dedfe2'][index % 4]; const stop = `${tone} ${cursor}% ${end}%`; cursor = end; return stop; }).join(',') || '#ececef 0 100%';
-  const legend = entries.map(([label, value], index) => `<li><i class="expense-dot dot-${index % 4}"></i><span>${escapeHTML(label)}</span><b>${money(value)}</b><small>${total ? (value / total * 100).toLocaleString('pt-BR',{maximumFractionDigits:1}) : 0}%</small></li>`).join('') || '<li><span>Nenhuma despesa cadastrada</span></li>';
-  $('#expense-list').innerHTML = `<div class="expense-visual"><div class="expense-donut" style="background:conic-gradient(${stops})"><span><b>${money(total)}</b><small>Total</small></span></div><ul class="expense-legend-list">${legend}</ul></div>`;
+  $('#finance-payment-sem_registro').textContent = money(payments.sem_registro);
+  $('#finance-payment-pending-value').textContent = money(payments.pendente);
+  $('#finance-payment-pending').hidden = !Number(payments.pendente);
+  $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
 }
 
 function cashRow(item, pending) {
@@ -2185,13 +2397,22 @@ async function loadFinance() {
   setupFinanceFilters();
   const status = $('#finance-status');
   status.hidden = false;
+  $('#finance-content').hidden = true;
   status.textContent = 'Calculando o resultado…';
   let result, params;
   try {
     params = financeQuery();
     result = await api('/financeiro/resumo?' + params);
   } catch (error) {
-    if (request === financeRequest) status.textContent = error.message;
+    if (request === financeRequest) {
+      status.textContent = error.message + ' ';
+      const retry = document.createElement('button');
+      retry.className = 'op-btn';
+      retry.type = 'button';
+      retry.textContent = 'Tentar novamente';
+      retry.onclick = loadFinance;
+      status.append(retry);
+    }
     return;
   }
   if (request !== financeRequest) return;
@@ -2211,7 +2432,11 @@ async function loadFinance() {
   const productCosts = Number(result.custos_produtos);
   const expenses = Number(result.despesas_total);
   const outflows = commissions + productCosts + expenses;
-  $('#finance-revenue').textContent = money(result.faturamento_total);
+  $('#finance-gross').textContent = money(result.faturamento_total);
+  $('#finance-services').textContent = money(result.faturamento_servicos);
+  $('#finance-products').textContent = money(result.faturamento_produtos);
+  $('#finance-ratio i').style.width = Math.max(0, Math.min(100, Number(result.margem_liquida))) + '%';
+  $('#finance-ratio').hidden = Number(result.faturamento_total) <= 0;
   $('#finance-outflows').textContent = money(outflows);
   $('#finance-outflow-commissions').textContent = money(commissions);
   $('#finance-outflow-products').textContent = money(productCosts);
@@ -2220,15 +2445,10 @@ async function loadFinance() {
   $('#finance-profit').textContent = money(result.lucro_liquido);
   $('#finance-margin').textContent = `${Number(result.margem_liquida).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   $('#expense-total').textContent = money(result.despesas_total);
-  const payments = result.recebimentos_servicos || {};
-  for (const method of Object.keys(paymentMethods)) {
-    $('#finance-payment-' + method).textContent = money(payments[method] || 0);
-  }
-  $('#finance-payment-pending-value').textContent = money(payments.pendente);
-  $('#finance-payment-pending').hidden = !Number(payments.pendente);
-  $('#finance-payment-legacy').hidden = !Number(payments.sem_registro);
+  renderFinancePayments(result.recebimentos_servicos || {});
   $('.finance-profit-card').classList.toggle('is-negative', Number(result.lucro_liquido) < 0);
   renderFinanceCharts(result);
+  $('#finance-content').hidden = false;
   status.hidden = true;
 }
 
@@ -2343,12 +2563,13 @@ function chartScale(maximum) {
   return Math.ceil(step / power * 2) / 2 * power * 4;
 }
 
-function renderInsightPlot(points, type) {
+function renderInsightPlot(points, type, target) {
   const bars = type === 'count';
-  const host = $(bars ? '#attendance-chart' : '#revenue-chart');
+  const host = target || $(bars ? '#attendance-chart' : '#revenue-chart');
+  const ink = host.id + '-ink';
   const max = Math.max(0, ...points.map(p => p[type]));
   if (!max) {
-    host.innerHTML = `<p class="ins-empty">${bars ? 'Nenhum atendimento concluído neste período.' : 'Sem faturamento neste período.'}</p>`;
+    host.innerHTML = `<p class="ins-empty">${bars ? 'Nenhum atendimento concluído neste período.' : type === 'spend' ? 'Nenhuma despesa neste período.' : 'Sem faturamento neste período.'}</p>`;
     return;
   }
   const ceiling = bars ? Math.ceil(max / 4) * 4 : chartScale(max);
@@ -2359,8 +2580,9 @@ function renderInsightPlot(points, type) {
     const number = val >= 1000 ? (val / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 2}) + ' mil' : val.toLocaleString('pt-BR');
     return `<span class="ins-gridline" style="top:${i * 25}%"><i>${number}</i></span>`;
   }).join('');
-  const labels = Array.from({length: Math.min(6, points.length)}, (_, i) => {
-    const index = Math.round(i * (points.length - 1) / Math.max(1, Math.min(5, points.length - 1)));
+  const tickCount = Math.min(points.length, points.some(p => p.label.length > 3) ? 4 : 6);
+  const labels = Array.from({length: tickCount}, (_, i) => {
+    const index = Math.round(i * (points.length - 1) / Math.max(1, tickCount - 1));
     return `<span class="ins-tick" style="left:${x(index)/10}%">${points[index].label}</span>`;
   }).join('');
   let art;
@@ -2370,14 +2592,14 @@ function renderInsightPlot(points, type) {
       rx="6" ry="3" class="${p.count === max ? 'is-peak' : ''}"/>`).join('');
   } else {
     const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p[type])}`).join(' ');
-    art = `<defs><linearGradient id="ins-ink" x1="0" x2="0" y1="0" y2="1">
+    art = `<defs><linearGradient id="${ink}" x1="0" x2="0" y1="0" y2="1">
       <stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
       </linearGradient></defs>
-      <path d="${path} L${x(points.length-1)} 200 L${x(0)} 200 Z" fill="url(#ins-ink)"/>
+      <path d="${path} L${x(points.length-1)} 200 L${x(0)} 200 Z" fill="url(#${ink})"/>
       <path d="${path}" stroke="currentColor" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none" stroke-linejoin="round"/>`;
   }
   const end = points.length - 1;
-  const name = bars ? 'Atendimentos' : type === 'sales' ? 'Faturamento' : 'Faturamento acumulado';
+  const name = bars ? 'Atendimentos' : type === 'spend' ? 'Despesas cadastradas' : type === 'sales' ? 'Faturamento' : 'Faturamento acumulado';
   host.innerHTML = `<div class="ins-plot" tabindex="0" role="slider" aria-label="${name}" aria-valuemin="1" aria-valuemax="${points.length}">
     ${ticks}${labels}<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">${art}</svg>
     <div class="ins-marker" aria-hidden="true"><i></i></div><div class="ins-pop" aria-hidden="true"></div></div>`;

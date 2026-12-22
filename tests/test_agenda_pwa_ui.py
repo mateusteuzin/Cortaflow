@@ -42,8 +42,8 @@ class AgendaPwaUiTests(unittest.TestCase):
         self.assertIn("function removeClient(id)", script)
         self.assertIn("data-action=\"remove-client\"", script)
         self.assertIn("['concluido', 'realizado'].includes(status)", script)
-        self.assertIn("'edit-appointment', id, '✎', 'Editar'", script)
-        self.assertIn("'remove-appointment', id, '⌫', 'Apagar'", script)
+        self.assertIn("'edit-appointment', id, 'edit', 'Editar'", script)
+        self.assertIn("'remove-appointment', id, 'trash', 'Apagar'", script)
 
 
 if __name__ == "__main__":
