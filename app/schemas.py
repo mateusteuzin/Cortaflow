@@ -341,6 +341,29 @@ class ShopUpdate(BaseModel):
         return normalize_email(value)
 
 
+class LunchSchedule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    barbeiro_ids: set[int] = Field(min_length=1)
+    dias: set[int] = Field(min_length=1, max_length=7)
+    inicio: time | None = None
+    fim: time | None = None
+
+    @field_validator("dias")
+    @classmethod
+    def valid_days(cls, days):
+        if not days <= set(range(7)):
+            raise ValueError("Escolha dias da semana válidos")
+        return days
+
+    @field_validator("inicio", "fim")
+    @classmethod
+    def local_minutes(cls, value):
+        if value and (value.tzinfo or value.second or value.microsecond):
+            raise ValueError("Use o horário local em horas e minutos")
+        return value
+
+
 class BusinessHour(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

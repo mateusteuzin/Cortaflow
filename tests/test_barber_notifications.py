@@ -176,9 +176,11 @@ class NotificationDispatchTests(unittest.TestCase):
         self.assertIn("send_owner_notification", functions)
         self.assertIn("send_appointment_push", functions)
 
+    @patch("app.main.db")
     @patch("app.main.one")
-    def test_rebooking_schedules_one_versioned_event(self, mocked_one):
+    def test_rebooking_schedules_one_versioned_event(self, mocked_one, database):
         before = {
+            "duracao_minutos": 30,
             "id": 42,
             "barbearia_id": 7,
             "barbeiro_id": 9,
@@ -190,7 +192,8 @@ class NotificationDispatchTests(unittest.TestCase):
             "data_hora": datetime(2026, 7, 30, 15, 0),
             "atualizado_em": datetime(2026, 7, 29, 12, 0),
         }
-        mocked_one.side_effect = [before, current]
+        mocked_one.return_value = before
+        database.return_value.__enter__.return_value.fetchone.side_effect = [{"pausas_almoco": {}}, current]
         tasks = BackgroundTasks()
 
         update_appointment(

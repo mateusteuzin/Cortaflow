@@ -89,11 +89,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/landing.css?v=20260731-auth-restore">
-  <link rel="stylesheet" href="/landing-agency.css?v=20260801-phone-float">
-  <link rel="stylesheet" href="/cortaflow-2026.css?v=20260801-phone-frame-v4">
+  <link rel="stylesheet" href="/landing.css?v=acesso-1">
+  <link rel="stylesheet" href="/landing-agency.css?v=acesso-1">
+  <link rel="stylesheet" href="/cortaflow-2026.css?v=acesso-1">
   <link rel="preload" href="/assets/anton.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/vitrine.css?v=studio-2">
+  <link rel="stylesheet" href="/acesso.css?v=acesso-1">
 </head>
 <body>
   <header class="site-header" id="masthead">
@@ -240,40 +241,26 @@
   </footer>
 
   <div id="auth-modal" class="auth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <button id="modal-backdrop" class="modal-backdrop" type="button" aria-label="Fechar"></button>
+    <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
     <section class="auth-panel" data-mode="login" tabindex="-1">
-      <aside class="auth-context">
-        <div class="auth-context-media" aria-hidden="true"></div>
-        <div class="auth-context-inner">
-          <img src="/assets/cortaflow-logo-transparent.png" alt="CortaFlow">
-          <div class="auth-context-copy">
-            <span id="auth-context-eyebrow">ACESSO À OPERAÇÃO</span>
-            <h2 id="auth-context-title">Tudo o que acontece na sua barbearia, em um só painel.</h2>
-            <p id="auth-context-description">Agenda, equipe, clientes e resultados protegidos pelo seu acesso.</p>
-          </div>
-          <div class="auth-trust">
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Conexão protegida</span>
-            <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> Pagamento pela Stripe</span>
-          </div>
-          <small>CortaFlow · Gestão inteligente para barbearias</small>
-        </div>
+      <aside class="auth-context" aria-hidden="true">
+        <img class="access-logo" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="">
+        <div class="access-poster">Sua agenda,<br><strong>seu ritmo.</strong></div>
       </aside>
-
       <div class="auth-content">
-        <button id="modal-close" class="modal-close" type="button" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
-        <div class="auth-mobile-brand">
-          <img src="/assets/cortaflow-logo-on-light.png?v=20260802-mobile-auth" alt="CortaFlow">
-          <span>Gestão inteligente para barbearias</span>
+        <div class="access-bar">
+          <img class="access-logo" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow">
+          <button id="modal-close" class="modal-close" type="button" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
         </div>
         <p id="auth-live" class="sr-only" aria-live="polite"></p>
 
         <form id="login-form" class="auth-form" novalidate>
           <header class="auth-form-header">
-            <span class="form-kicker">ACESSO SEGURO</span>
-            <h2 id="auth-title">Bem-vindo de volta.</h2>
-            <p id="login-description">Entre para acompanhar sua operação.</p>
+            <span class="form-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 4-4 8-8 9-4-1-8-5-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Acesso seguro</span>
+            <h2 id="auth-title">Bem-vindo de volta</h2>
+            <p id="login-description">Entre para gerenciar sua barbearia.</p>
           </header>
           <div id="login-payment-next" class="login-payment-next hidden">
             <span class="status-mark" aria-hidden="true">✓</span>
@@ -281,85 +268,102 @@
           </div>
           <div class="form-field">
             <label for="email">E-mail</label>
-            <input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@barbearia.com">
+            <span class="field-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg><input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@barbearia.com"></span>
           </div>
           <div class="form-field">
             <div class="field-label-row"><label for="password">Senha</label><button id="forgot-password" class="forgot-password" type="button">Esqueci minha senha</button></div>
-            <span class="password-field"><input id="password" type="password" autocomplete="current-password" required placeholder="Digite sua senha"><button class="password-toggle" data-password-toggle="password" type="button" aria-label="Mostrar senha" aria-pressed="false"><span>Mostrar</span></button></span>
+            <span class="password-field field-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2"/></svg><input id="password" type="password" autocomplete="current-password" required placeholder="Digite sua senha"><button class="password-toggle" data-password-toggle="password" type="button" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button></span>
           </div>
           <p id="login-error" class="form-error" role="alert"></p>
           <p id="verification-notice" class="form-notice hidden" role="status"></p>
-          <button class="form-submit" type="submit"><span class="button-label">Entrar no painel</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <button class="form-submit" type="submit"><span class="button-label">Entrar no painel</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
           <button id="resend-verification" class="form-secondary hidden" type="button">Reenviar confirmação</button>
-          <div class="auth-divider"><span>ou</span></div>
-          <button class="google-login" data-google-login type="button" aria-disabled="true">
+          <div class="auth-divider hidden"><span>ou</span></div>
+          <button class="google-login hidden" data-google-login type="button" aria-disabled="true">
             <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.15c1.84-1.69 2.9-4.18 2.9-7.42Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.15-2.45c-.87.58-1.98.92-3.3.92-2.54 0-4.69-1.72-5.46-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"/><path fill="#FBBC05" d="M6.54 13.83A5.86 5.86 0 0 1 6.23 12c0-.64.11-1.26.31-1.83V7.64H3.28A9.74 9.74 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.36l3.26-2.53Z"/><path fill="#EA4335" d="M12 6.14c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.27 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.39l3.26 2.53c.77-2.31 2.92-4.03 5.46-4.03Z"/></svg>
-            <span>Continuar com Google</span><small>Em breve</small>
+            <span>Continuar com Google</span>
           </button>
-          <div class="auth-switch"><span>Novo no CortaFlow?</span><button id="show-register" type="button">Criar minha conta</button></div>
-          <small class="form-security"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Seus dados são enviados por conexão segura.</small>
+          <div class="auth-switch"><span>Ainda não tem conta?</span><button id="show-register" type="button">Criar conta</button></div>
         </form>
 
         <form id="register-form" class="auth-form hidden" novalidate>
-          <div class="signup-progress" aria-label="Etapa 1 de 5: tamanho da equipe">
-            <span class="active" aria-current="step"><b>1</b><em>Equipe</em></span><i></i><span><b>2</b><em>Conta</em></span><i></i><span><b>3</b><em>Plano</em></span><i></i><span><b>4</b><em>E-mail</em></span><i></i><span><b>5</b><em>Teste grátis</em></span>
-          </div>
+          <ol class="access-steps" aria-label="Etapas do cadastro">
+            <li aria-current="step">Equipe</li><li>Conta</li><li>Confirmação</li>
+          </ol>
           <header class="auth-form-header">
-            <span class="form-kicker">ETAPA 1 DE 5</span>
-            <h2 id="register-title">Quantos profissionais trabalham com você?</h2>
-            <p>Com isso, indicamos o plano que combina com a sua operação.</p>
+            <button id="change-team" class="auth-back hidden" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7m-7-7h18"/></svg>Alterar equipe</button>
+            <h2 id="register-title" tabindex="-1">Qual o tamanho da equipe?</h2>
+            <p>Inclua você se também atende clientes.</p>
           </header>
-          <fieldset class="team-size-picker" id="team-size-picker">
-            <legend>Selecione uma opção</legend>
-            <label><input type="radio" name="team_size" value="solo"><span><b>Trabalho sozinho</b><small>1 profissional</small></span></label>
-            <label><input type="radio" name="team_size" value="duo"><span><b>Somos 2 profissionais</b><small>Até 2 profissionais</small></span></label>
-            <label><input type="radio" name="team_size" value="team"><span><b>Somos 3 ou mais</b><small>Equipe em crescimento</small></span></label>
-          </fieldset>
+          <div id="team-size-picker" role="group" aria-labelledby="register-title">
+            <button type="button" value="solo">
+              <svg class="team-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1"/></svg>
+              <span><b>Só eu</b><small></small></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button type="button" value="duo">
+              <svg class="team-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a5.5 5.5 0 0 1 5.5-5.5h3A5.5 5.5 0 0 1 16 20m0-15.5a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5.5"/></svg>
+              <span><b>2 profissionais</b><small></small></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button type="button" value="team">
+              <svg class="team-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M6 20a6 6 0 0 1 12 0M5.5 6a3 3 0 0 0 0 6M18.5 6a3 3 0 0 1 0 6M1 19a5 5 0 0 1 4-5m18 5a5 5 0 0 0-4-5"/></svg>
+              <span><b>3 ou mais profissionais</b><small></small></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <p class="trial-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg>14 dias grátis, sem cartão</p>
+          </div>
+          <input type="hidden" name="team_size">
           <input id="register-plan" type="hidden" name="plano" value="profissional">
           <div id="register-onboarding-details" class="register-onboarding-details hidden">
-          <p id="plan-adjustment" role="status" hidden></p>
-          <section class="recommended-plan" aria-live="polite"><span>PLANO SELECIONADO</span><div><b id="recommended-plan-name">Profissional</b><strong id="recommended-plan-price">R$ 44,90/mês</strong></div><p id="recommended-plan-capacity">Até 2 profissionais • 14 dias grátis • sem cartão • R$ 0 hoje</p><button id="change-recommended-plan" type="button">Ver e trocar plano</button></section>
-          <fieldset class="register-plan-picker hidden" id="register-plan-options">
-            <legend>Escolha outro plano compatível <small>14 dias grátis</small></legend>
-            <label><input type="radio" name="plan_choice" value="essencial"><span><b>Essencial</b><small>1 profissional</small></span><strong>R$ 29,90<small>/mês</small></strong></label>
-            <label class="recommended"><input type="radio" name="plan_choice" value="profissional" checked><span><b>Profissional</b><small>Até 2 profissionais</small></span><strong>R$ 44,90<small>/mês</small></strong></label>
-            <label><input type="radio" name="plan_choice" value="premium"><span><b>Premium</b><small>Equipe ilimitada</small></span><strong>R$ 64,90<small>/mês</small></strong></label>
-          </fieldset>
-          <button class="google-login google-register" data-google-register type="button" aria-disabled="true" aria-describedby="google-register-help">
-            <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.15c1.84-1.69 2.9-4.18 2.9-7.42Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.15-2.45c-.87.58-1.98.92-3.3.92-2.54 0-4.69-1.72-5.46-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"/><path fill="#FBBC05" d="M6.54 13.83A5.86 5.86 0 0 1 6.23 12c0-.64.11-1.26.31-1.83V7.64H3.28A9.74 9.74 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.36l3.26-2.53Z"/><path fill="#EA4335" d="M12 6.14c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.27 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.39l3.26 2.53c.77-2.31 2.92-4.03 5.46-4.03Z"/></svg>
-            <span>Continuar com Google</span><small id="google-register-help">Plano Profissional</small>
-          </button>
-          <div class="auth-divider register-divider"><span>ou preencha seus dados</span></div>
-          <div class="form-grid">
-            <div class="form-field"><label for="register-name">Seu nome</label><input id="register-name" name="nome" autocomplete="name" required placeholder="Nome completo"></div>
-            <div class="form-field"><label for="shop-name-register">Nome da barbearia</label><input id="shop-name-register" name="barbearia_nome" autocomplete="organization" required placeholder="Nome do negócio"></div>
-            <div class="form-field"><label for="register-email">E-mail profissional</label><input id="register-email" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@suaempresa.com.br" aria-describedby="register-email-help"><small id="register-email-help">Você receberá a confirmação e os avisos da assinatura.</small></div>
-            <div class="form-field"><label for="register-phone">Telefone</label><input id="register-phone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></div>
-          </div>
-          <div class="form-field">
-            <label for="register-password">Crie uma senha</label>
-            <span class="password-field"><input id="register-password" name="senha" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Use uma frase longa" aria-describedby="register-password-help"><button class="password-toggle" data-password-toggle="register-password" type="button" aria-label="Mostrar senha" aria-pressed="false"><span>Mostrar</span></button></span>
-            <div id="register-password-help" class="password-strength" data-password-strength="register-password" aria-live="polite"><i></i><span>Use uma frase com 12 caracteres ou mais. Você pode colar do gerenciador.</span></div>
+            <p id="plan-adjustment" role="status" hidden></p>
+            <section class="recommended-plan" aria-live="polite">
+              <div><b id="recommended-plan-name">Profissional</b><strong id="recommended-plan-price">R$ 44,90/mês</strong></div>
+              <p id="recommended-plan-capacity"></p>
+              <button id="change-recommended-plan" type="button" aria-expanded="false" aria-controls="register-plan-options">Trocar plano</button>
+            </section>
+            <fieldset class="register-plan-picker hidden" id="register-plan-options">
+              <legend>Planos para sua equipe</legend>
+              <label><input type="radio" name="plan_choice" value="essencial"><span><b>Essencial</b><small>1 profissional</small></span><strong>R$ 29,90<small>/mês</small></strong></label>
+              <label class="recommended"><input type="radio" name="plan_choice" value="profissional" checked><span><b>Profissional</b><small>Até 2 profissionais</small></span><strong>R$ 44,90<small>/mês</small></strong></label>
+              <label><input type="radio" name="plan_choice" value="premium"><span><b>Premium</b><small>Equipe ilimitada</small></span><strong>R$ 64,90<small>/mês</small></strong></label>
+            </fieldset>
+            <button class="google-login google-register hidden" data-google-register type="button" aria-disabled="true">
+              <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.15c1.84-1.69 2.9-4.18 2.9-7.42Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.15-2.45c-.87.58-1.98.92-3.3.92-2.54 0-4.69-1.72-5.46-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"/><path fill="#FBBC05" d="M6.54 13.83A5.86 5.86 0 0 1 6.23 12c0-.64.11-1.26.31-1.83V7.64H3.28A9.74 9.74 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.36l3.26-2.53Z"/><path fill="#EA4335" d="M12 6.14c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.27 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.39l3.26 2.53c.77-2.31 2.92-4.03 5.46-4.03Z"/></svg>
+              <span>Continuar com Google</span>
+            </button>
+            <div class="auth-divider register-divider hidden"><span>ou preencha seus dados</span></div>
+            <div class="form-grid">
+              <div class="form-field"><label for="register-name">Seu nome</label><input id="register-name" name="nome" autocomplete="name" required placeholder="Nome completo"></div>
+              <div class="form-field"><label for="shop-name-register">Nome da barbearia</label><input id="shop-name-register" name="barbearia_nome" autocomplete="organization" required placeholder="Sua barbearia"></div>
+              <div class="form-field"><label for="register-email">E-mail profissional</label><input id="register-email" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="nome@email.com" aria-describedby="register-email-help"><small id="register-email-help" class="sr-only">Você receberá a confirmação e os avisos da assinatura.</small></div>
+              <div class="form-field"><label for="register-phone">Telefone <small>(opcional)</small></label><input id="register-phone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></div>
+            </div>
+            <div class="form-field">
+              <label for="register-password">Crie uma senha</label>
+              <span class="password-field"><input id="register-password" name="senha" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Digite sua senha" aria-describedby="register-password-help"><button class="password-toggle" data-password-toggle="register-password" type="button" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button></span>
+              <div id="register-password-help" class="password-strength" data-password-strength="register-password" aria-live="polite"><i></i><span>Use pelo menos 12 caracteres.</span></div>
+            </div>
+            <button class="form-submit" type="submit"><span class="button-label">Continuar para confirmação</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
+            <p class="payment-disclaimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> O teste termina em 14 dias. Sem cartão, não há cobrança nem renovação.</p>
           </div>
           <p id="register-error" class="form-error" role="alert"></p>
-          <button class="form-submit" type="submit"><span class="button-label">Continuar para confirmação</span><span class="button-spinner" aria-hidden="true"></span></button>
-          <p class="payment-disclaimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> 14 dias grátis, sem cartão e sem cobrança hoje. Se não adicionar pagamento, o trial é cancelado automaticamente.</p>
           <div class="auth-switch"><span>Já tem uma conta?</span><button id="show-login" type="button">Entrar</button></div>
-          </div>
         </form>
 
         <section id="verification-step" class="auth-form verification-step hidden">
-          <div class="signup-progress" aria-label="Etapa 2 de 3: confirmação do e-mail"><span class="done"><b>✓</b><em>Conta</em></span><i class="done"></i><span class="active" aria-current="step"><b>2</b><em>E-mail</em></span><i></i><span><b>3</b><em>Teste grátis</em></span></div>
+          <ol class="access-steps" aria-label="Etapas do cadastro">
+            <li>Equipe</li><li>Conta</li><li aria-current="step">Confirmação</li>
+          </ol>
           <div class="state-illustration mail-illustration" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/><circle cx="18.5" cy="5.5" r="3.5"/></svg></div>
           <header class="auth-form-header">
-            <span class="form-kicker">CONFIRME SEU E-MAIL</span>
-            <h2 id="verification-title">Agora, confira sua caixa de entrada.</h2>
-            <p>Enviamos um link seguro para <strong id="verification-email"></strong>.</p>
+            <h2 id="verification-title">Confirme seu e-mail</h2>
+            <p>E-mail de cadastro <strong id="verification-email"></strong></p>
           </header>
           <div id="email-sent-status" class="delivery-status" role="status"><span aria-hidden="true">✓</span><div><b>E-mail enviado</b><small>O link é válido por 24 horas</small></div></div>
-          <ol class="verification-help"><li><span>Abra a caixa de entrada informada.</span></li><li><span>Procure pelo e-mail da CortaFlow.</span></li><li><span>Confirme para seguir à Stripe.</span></li></ol>
+          <ol class="verification-help"><li><span>Abra a caixa de entrada informada.</span></li><li><span>Procure pelo e-mail da CortaFlow.</span></li><li><span>Abra o link para confirmar seu cadastro.</span></li></ol>
           <p class="spam-help">Não encontrou? Verifique Spam, Promoções e Social.</p>
-          <button id="verification-resend" class="form-submit" type="button"><span class="button-label">Reenviar e-mail</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <button id="verification-resend" class="form-submit" type="button"><span class="button-label">Reenviar e-mail</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
           <button id="verification-login" class="form-secondary" type="button">Já confirmei, continuar</button>
         </section>
 
@@ -367,14 +371,13 @@
           <button class="auth-back" id="forgot-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Voltar para entrar</button>
           <div class="state-illustration" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></div>
           <header class="auth-form-header">
-            <span class="form-kicker">RECUPERAR ACESSO</span>
-            <h2 id="forgot-title">Vamos recuperar sua conta.</h2>
+            <h2 id="forgot-title">Recuperar senha</h2>
             <p>Você receberá um link de uso único para criar uma nova senha.</p>
           </header>
-          <div class="form-field"><label for="forgot-email">E-mail da conta</label><input id="forgot-email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@suaempresa.com.br"></div>
+          <div class="form-field"><label for="forgot-email">E-mail da conta</label><input id="forgot-email" type="email" inputmode="email" autocomplete="email" required placeholder="nome@email.com"></div>
           <p id="forgot-error" class="form-error" role="alert"></p>
           <p id="forgot-notice" class="form-notice hidden" role="status"></p>
-          <button class="form-submit" type="submit"><span class="button-label">Enviar link seguro</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <button class="form-submit" type="submit"><span class="button-label">Enviar link seguro</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
           <small class="form-security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7 9 18l-5-5"/></svg> Por segurança, o link expira e só pode ser usado uma vez.</small>
         </form>
 
@@ -382,15 +385,14 @@
           <button class="auth-back" id="reset-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Voltar para entrar</button>
           <div class="state-illustration" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
           <header class="auth-form-header">
-            <span class="form-kicker">NOVA SENHA</span>
-            <h2 id="reset-title">Defina uma senha segura.</h2>
+            <h2 id="reset-title">Crie uma nova senha</h2>
             <p>Use uma senha nova, diferente das anteriores.</p>
           </header>
-          <div class="form-field"><label for="reset-password">Nova senha</label><span class="password-field"><input id="reset-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Use uma frase longa" aria-describedby="reset-password-help"><button class="password-toggle" data-password-toggle="reset-password" type="button" aria-label="Mostrar senha" aria-pressed="false"><span>Mostrar</span></button></span><div id="reset-password-help" class="password-strength" data-password-strength="reset-password" aria-live="polite"><i></i><span>Use uma frase com 12 caracteres ou mais. Você pode colar do gerenciador.</span></div></div>
-          <div class="form-field"><label for="reset-password-confirmation">Confirme a nova senha</label><span class="password-field"><input id="reset-password-confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Digite novamente"><button class="password-toggle" data-password-toggle="reset-password-confirmation" type="button" aria-label="Mostrar senha" aria-pressed="false"><span>Mostrar</span></button></span></div>
+          <div class="form-field"><label for="reset-password">Nova senha</label><span class="password-field"><input id="reset-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Digite sua senha" aria-describedby="reset-password-help"><button class="password-toggle" data-password-toggle="reset-password" type="button" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button></span><div id="reset-password-help" class="password-strength" data-password-strength="reset-password" aria-live="polite"><i></i><span>Use pelo menos 12 caracteres.</span></div></div>
+          <div class="form-field"><label for="reset-password-confirmation">Confirme a nova senha</label><span class="password-field"><input id="reset-password-confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Digite novamente"><button class="password-toggle" data-password-toggle="reset-password-confirmation" type="button" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg></button></span></div>
           <p id="reset-error" class="form-error" role="alert"></p>
           <p id="reset-notice" class="form-notice hidden" role="status"></p>
-          <button class="form-submit" type="submit"><span class="button-label">Atualizar minha senha</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <button class="form-submit" type="submit"><span class="button-label">Atualizar minha senha</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
         </form>
 
         <section id="checkout-step" class="auth-form checkout-step hidden" aria-live="polite">
@@ -402,7 +404,7 @@
           </header>
           <div id="checkout-plan-summary" class="checkout-plan-summary hidden"><span>PLANO SELECIONADO</span><strong></strong></div>
           <p id="checkout-error" class="form-error" role="alert"></p>
-          <button id="checkout-primary" class="form-submit hidden" type="button"><span class="button-label">Tentar novamente</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <button id="checkout-primary" class="form-submit hidden" type="button"><span class="button-label">Tentar novamente</span><svg class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span class="button-spinner" aria-hidden="true"></span></button>
           <button id="checkout-login" class="form-secondary hidden" type="button">Voltar para entrar</button>
           <a class="checkout-support" href="mailto:cortaflow178@gmail.com">Precisa de ajuda? Fale com o suporte</a>
         </section>
@@ -433,6 +435,6 @@
     </form>
   </dialog>
   <div id="toast" class="site-toast" role="status" aria-live="polite"></div>
-  <script src="/landing.js?v=studio-2"></script>
+  <script src="/landing.js?v=acesso-1"></script>
 </body>
 </html>

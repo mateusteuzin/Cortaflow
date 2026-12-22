@@ -39,43 +39,11 @@ const modeHeadings = {
 };
 const modeFocus = {
   login: '#email',
-  register: '#team-size-picker input',
+  register: '#register-title',
   verification: '#verification-resend',
   forgot: '#forgot-email',
   reset: '#reset-password',
   checkout: '.auth-panel'
-};
-const contextContent = {
-  login: {
-    eyebrow: 'ACESSO À OPERAÇÃO',
-    title: 'Tudo o que acontece na sua barbearia, em um só painel.',
-    description: 'Agenda, equipe, clientes e resultados protegidos pelo seu acesso.'
-  },
-  register: {
-    eyebrow: 'SUA OPERAÇÃO COMEÇA AQUI',
-    title: 'Uma base profissional para crescer com controle.',
-    description: 'Escolha o plano, confirme seu e-mail e comece 14 dias grátis sem cartão.'
-  },
-  verification: {
-    eyebrow: 'ETAPA 2 DE 3',
-    title: 'Seu acesso começa com um e-mail confirmado.',
-    description: 'Essa verificação protege a conta e libera a próxima etapa do cadastro.'
-  },
-  forgot: {
-    eyebrow: 'RECUPERAÇÃO SEGURA',
-    title: 'Volte ao painel sem perder seus dados.',
-    description: 'Enviaremos um link de uso único para o e-mail cadastrado.'
-  },
-  reset: {
-    eyebrow: 'PROTEÇÃO DA CONTA',
-    title: 'Uma senha longa é a melhor linha de defesa.',
-    description: 'Use uma frase fácil para você lembrar e difícil para outras pessoas adivinharem.'
-  },
-  checkout: {
-    eyebrow: 'ÚLTIMA ETAPA',
-    title: 'Seu teste grátis está protegido.',
-    description: 'São 14 dias grátis sem cartão. Você só adiciona pagamento se quiser continuar depois.'
-  }
 };
 
 let toastTimer;
@@ -147,6 +115,7 @@ function showMessage(selector, message) {
   const element = $(selector);
   element.textContent = message;
   element.classList.remove('hidden');
+  if (element.classList.contains('form-error')) element.scrollIntoView({ block: 'nearest' });
 }
 
 async function api(path, options = {}) {
@@ -178,13 +147,9 @@ async function loadPublicConfiguration() {
   } catch {
     googleOAuthConfigured = false;
   }
-  $$('[data-google-login], [data-google-register]').forEach((button) => {
-    button.setAttribute('aria-disabled', String(!googleOAuthConfigured));
-  });
-  updateGoogleRegisterButton();
-  $$('[data-google-login]').forEach((button) => {
-    const helper = $('small', button);
-    if (helper) helper.textContent = googleOAuthConfigured ? 'Seguro' : 'Configurar';
+  $$('.google-login, .auth-divider').forEach((element) => {
+    element.classList.toggle('hidden', !googleOAuthConfigured);
+    if (element.matches('button')) element.setAttribute('aria-disabled', String(!googleOAuthConfigured));
   });
 }
 
@@ -210,40 +175,64 @@ function updateSelectedPlan(plan = selectedPlan()) {
   const capacity = $('#recommended-plan-capacity');
   if (name) name.textContent = selected.name;
   if (price) price.textContent = selected.price;
-  if (capacity) capacity.textContent = `${selected.capacity} • 14 dias grátis • R$ 0 hoje`;
-  updateGoogleRegisterButton(plan);
+  if (capacity) capacity.textContent = `${selected.capacity} · 14 dias grátis`;
 }
 
-function selectTeamSize(teamSize) {
-  if (!teamPlanRules[teamSize]) return;
+function togglePlans(expanded) {
+  $('#register-plan-options').classList.toggle('hidden', !expanded);
+  const button = $('#change-recommended-plan');
+  button.setAttribute('aria-expanded', String(expanded));
+  button.textContent = expanded ? 'Fechar planos' : 'Trocar plano';
+}
+
+function planForTeam(teamSize) {
+  return requestedPlan && planIsCompatible(requestedPlan, teamSize)
+    ? requestedPlan
+    : recommendedPlanForTeam(teamSize);
+}
+
+function showRegistrationStep(teamSize) {
+  const details = Boolean(teamPlanRules[teamSize]);
+  const form = $('#register-form');
+  form.elements.team_size.value = details ? teamSize : '';
+  form.classList.toggle('account-step', details);
+  $('#team-size-picker').classList.toggle('hidden', details);
+  $('#register-onboarding-details').classList.toggle('hidden', !details);
+  $('#change-team').classList.toggle('hidden', !details);
+  $('#register-title').textContent = details ? 'Dados da conta' : 'Qual o tamanho da equipe?';
+  $('.auth-form-header p', form).hidden = details;
+  $$('.access-steps li', form).forEach((step, index) => {
+    if (index === Number(details)) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+  });
+  clearMessage('#register-error');
+  togglePlans(false);
+  if (!details) {
+    $$('#team-size-picker button').forEach((button) => {
+      $('small', button).textContent = planSummary(planForTeam(button.value));
+    });
+    return;
+  }
+
   localStorage.setItem('selectedTeamSize', teamSize);
-  const input = $(`#team-size-picker input[value="${teamSize}"]`);
-  if (input) input.checked = true;
-  $('#register-onboarding-details')?.classList.remove('hidden');
-  $('#register-form .auth-form-header .form-kicker').textContent = 'ETAPA 2 DE 5';
-  $('#register-title').textContent = 'Agora, conte sobre sua barbearia.';
-  const compatible = requestedPlan && planIsCompatible(requestedPlan, teamSize);
-  const chosen = compatible ? requestedPlan : recommendedPlanForTeam(teamSize);
+  const chosen = planForTeam(teamSize);
   updateSelectedPlan(chosen);
   const note = $('#plan-adjustment');
-  note.hidden = !requestedPlan || compatible;
+  note.hidden = !requestedPlan || requestedPlan === chosen;
   note.textContent = note.hidden ? '' : `O plano ${plans[requestedPlan].name} não comporta essa equipe. Confira o valor do ${plans[chosen].name} antes de continuar.`;
+  const choices = $$('#register-plan-options input');
+  choices.forEach((input) => {
+    input.disabled = !planIsCompatible(input.value, teamSize);
+    input.closest('label').hidden = input.disabled;
+  });
+  $('#change-recommended-plan').hidden = choices.filter(input => !input.disabled).length < 2;
   announce(`Plano ${plans[chosen].name} selecionado.`);
 }
 
-function updateGoogleRegisterButton(plan = selectedPlan()) {
-  const button = $('[data-google-register]');
-  if (!button) return;
-  const selected = plans[plan] || plans.profissional;
-  const helper = $('small', button);
-  if (helper) helper.textContent = googleOAuthConfigured ? `Plano ${selected.name}` : 'Configurar Google';
-}
-
-function updateAuthContext(mode) {
-  const content = contextContent[mode] || contextContent.login;
-  $('#auth-context-eyebrow').textContent = content.eyebrow;
-  $('#auth-context-title').textContent = content.title;
-  $('#auth-context-description').textContent = content.description;
+function changeRegistrationStep(teamSize) {
+  showRegistrationStep(teamSize);
+  $('.auth-content').scrollTop = 0;
+  $('#register-title').focus({ preventScroll: true });
 }
 
 function showAuth(mode = 'login', { focus = true } = {}) {
@@ -261,26 +250,24 @@ function showAuth(mode = 'login', { focus = true } = {}) {
   modal.setAttribute('aria-labelledby', modeHeadings[mode]);
   modal.classList.remove('hidden');
   document.body.classList.add('modal-open');
+  $$('body > header, body > main, body > footer').forEach(element => { element.inert = true; });
   $('.auth-content').scrollTop = 0;
-  updateAuthContext(mode);
-  if (mode === 'register') {
-    const savedTeamSize = localStorage.getItem('selectedTeamSize');
-    if (savedTeamSize && teamPlanRules[savedTeamSize]) selectTeamSize(savedTeamSize);
-    else updateSelectedPlan();
-  }
+  if (mode === 'register') showRegistrationStep(localStorage.getItem('selectedTeamSize'));
 
   if (focus) {
-    window.setTimeout(() => {
-      const target = $(modeFocus[mode]);
-      target?.focus({ preventScroll: true });
-    }, 70);
+    const target = matchMedia('(pointer: coarse)').matches ? $('.auth-panel') : $(modeFocus[mode]);
+    target?.focus({ preventScroll: true });
   }
 }
 
 function closeAuth() {
   $('#auth-modal').classList.add('hidden');
   document.body.classList.remove('modal-open');
-  if (lastFocusedElement instanceof HTMLElement) lastFocusedElement.focus({ preventScroll: true });
+  $$('body > header, body > main, body > footer').forEach(element => { element.inert = false; });
+  if (lastFocusedElement instanceof HTMLElement) {
+    const trigger = lastFocusedElement.getClientRects().length ? lastFocusedElement : $('#menu-toggle');
+    trigger?.focus({ preventScroll: true });
+  }
 }
 
 function showVerification(email, sent = true) {
@@ -405,7 +392,7 @@ function bindSiteNavigation() {
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === $('.auth-panel'))) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -417,12 +404,12 @@ function bindSiteNavigation() {
 
 function passwordFeedback(value) {
   const length = value.length;
-  if (!length) return { score: 0, color: '#b06a44', text: 'Use uma frase com 12 caracteres ou mais. Você pode colar do gerenciador.' };
+  if (!length) return { score: 0, color: '#b06a44', text: 'Use pelo menos 12 caracteres.' };
   if (length < 12) {
     const missing = 12 - length;
     return { score: 24, color: '#a84c42', text: `Continue: faltam ${missing} ${missing === 1 ? 'caractere' : 'caracteres'}.` };
   }
-  if (length < 16) return { score: 52, color: '#a87924', text: 'Boa. Uma frase mais longa fica ainda mais resistente.' };
+  if (length < 16) return { score: 52, color: '#a87924', text: 'Comprimento mínimo atingido.' };
   if (length < 24) return { score: 78, color: '#527a5c', text: 'Senha forte.' };
   return { score: 100, color: '#356b46', text: 'Senha muito forte.' };
 }
@@ -444,7 +431,6 @@ function bindPasswordFields() {
       input.type = visible ? 'password' : 'text';
       button.setAttribute('aria-pressed', String(!visible));
       button.setAttribute('aria-label', visible ? 'Mostrar senha' : 'Ocultar senha');
-      $('span', button).textContent = visible ? 'Mostrar' : 'Ocultar';
       input.focus({ preventScroll: true });
     });
   });
@@ -758,7 +744,10 @@ function bindAuthActions() {
   });
   $('#forgot-back').addEventListener('click', () => showAuth('login'));
   $('#reset-back').addEventListener('click', () => showAuth('login'));
-  $('#show-register').addEventListener('click', () => showAuth('register'));
+  $('#show-register').addEventListener('click', () => {
+    if (!$('#register-email').value) $('#register-email').value = $('#email').value.trim();
+    showAuth('register');
+  });
   $('#show-login').addEventListener('click', () => showAuth('login'));
   $('#verification-login').addEventListener('click', () => {
     $('#email').value = pendingVerificationEmail;
@@ -772,7 +761,7 @@ function bindAuthActions() {
         location.assign('/api/auth/google/iniciar');
         return;
       }
-      toast('Login Google pronto. Falta configurar as credenciais no ambiente.');
+      toast('O acesso pelo Google está indisponível no momento.');
     });
   });
 
@@ -781,7 +770,7 @@ function bindAuthActions() {
       const plan = selectedPlan();
       clearMessage('#register-error');
       if (!googleOAuthConfigured) {
-        toast('Cadastro com Google indisponivel enquanto as credenciais nao estiverem configuradas.');
+        toast('O cadastro com Google está indisponível no momento.');
         return;
       }
       const query = new URLSearchParams({ mode: 'register', plan });
@@ -904,10 +893,10 @@ function bindAuthActions() {
   $('#register-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const teamSize = $('input[name="team_size"]:checked', form)?.value;
+    const teamSize = form.elements.team_size.value;
     if (!teamSize) {
       showMessage('#register-error', 'Selecione o tamanho da sua equipe para continuar.');
-      $('#team-size-picker input')?.focus();
+      $('#team-size-picker button')?.focus();
       return;
     }
     if (!form.checkValidity()) {
@@ -924,7 +913,7 @@ function bindAuthActions() {
     data.telefone = data.telefone.trim();
     updateSelectedPlan(data.plano);
     clearMessage('#register-error');
-    setButtonLoading(button, true, 'Reservando seus dados...');
+    setButtonLoading(button, true, 'Criando conta...');
     try {
       const result = await api('/auth/register', {
         method: 'POST',
@@ -966,15 +955,16 @@ function bindPricing() {
       else showAuth('register');
     });
   });
-  $$('#team-size-picker input[name="team_size"]').forEach((input) => {
-    input.addEventListener('change', () => selectTeamSize(input.value));
+  $$('#team-size-picker button').forEach((button) => {
+    button.addEventListener('click', () => changeRegistrationStep(button.value));
   });
-  $('#change-recommended-plan')?.addEventListener('click', () => {
-    $('#register-plan-options')?.classList.toggle('hidden');
+  $('#change-team').addEventListener('click', () => changeRegistrationStep(null));
+  $('#change-recommended-plan').addEventListener('click', () => {
+    togglePlans($('#register-plan-options').classList.contains('hidden'));
   });
   $$('#register-form input[name="plan_choice"]').forEach((input) => {
     input.addEventListener('change', () => {
-      const teamSize = localStorage.getItem('selectedTeamSize');
+      const teamSize = $('#register-form').elements.team_size.value;
       if (!planIsCompatible(input.value, teamSize)) {
         updateSelectedPlan(recommendedPlanForTeam(teamSize));
         toast('Este plano não comporta o tamanho informado da sua equipe.');
@@ -983,6 +973,8 @@ function bindPricing() {
       requestedPlan = input.value;
       $('#plan-adjustment').hidden = true;
       updateSelectedPlan(input.value);
+      togglePlans(false);
+      $('#change-recommended-plan').focus({ preventScroll: true });
     });
   });
 }

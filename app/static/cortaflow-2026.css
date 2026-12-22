@@ -27,7 +27,7 @@ button,a { -webkit-tap-highlight-color: transparent; }
 [data-reveal] { opacity: 1!important; transform: none!important; }
 .container { width: min(calc(100% - 40px),1240px); }
 .section { padding-block: clamp(72px,8vw,116px); }
-.kicker,.connected-kicker,.section-index,.form-kicker { color: #929c00!important; font-size: 11px!important; font-weight: 800!important; letter-spacing: .14em!important; }
+.kicker,.connected-kicker,.section-index { color: #929c00!important; font-size: 11px!important; font-weight: 800!important; letter-spacing: .14em!important; }
 .kicker i { background: var(--cf-accent)!important; }
 
 .site-header {
@@ -47,7 +47,7 @@ button,a { -webkit-tap-highlight-color: transparent; }
 .site-nav a { color: #c5c7c0; font-size: 12px; font-weight: 700; }
 .site-nav a:hover { color: var(--cf-accent); }
 .login-link { min-height: 44px; padding: 0 16px; border-color: rgba(255,255,255,.2); border-radius: 10px; color: #fff; }
-.header-cta,.btn.btn-gold,.form-submit,.price-card button,.btn-install-app {
+.header-cta,.btn.btn-gold,.price-card button,.btn-install-app {
   min-height: 46px;
   border: 1px solid var(--cf-accent)!important;
   border-radius: 10px!important;
@@ -56,7 +56,7 @@ button,a { -webkit-tap-highlight-color: transparent; }
   box-shadow: none!important;
   font-weight: 800!important;
 }
-.header-cta:hover,.btn.btn-gold:hover,.form-submit:hover,.price-card button:hover { background: var(--cf-accent-hover)!important; transform: translateY(-1px); }
+.header-cta:hover,.btn.btn-gold:hover,.price-card button:hover { background: var(--cf-accent-hover)!important; transform: translateY(-1px); }
 .menu-toggle { border-radius: 10px; color: #fff; }
 
 .hero {
@@ -241,15 +241,6 @@ button,a { -webkit-tap-highlight-color: transparent; }
 .footer-main nav a:hover,.footer-bottom a:hover { color: var(--cf-accent); }
 .footer-access { border-color: rgba(241,255,10,.18); background: #15161b; }
 .footer-access button { background: var(--cf-accent); color: var(--cf-ink); }
-
-.auth-panel { border-color: rgba(241,255,10,.22); }
-.auth-context { background: var(--cf-ink); }
-.auth-context-inner img,.auth-mobile-brand img { filter: none!important; }
-.google-login { border-radius: 10px; }
-.form-field input,.form-field select,.password-field { border-radius: 10px; }
-.team-size-picker label,.register-plan-picker label { border-radius: 10px; }
-.team-size-picker input,.register-plan-picker input { accent-color: #9fa900; }
-.recommended-plan { border-color: #d6de76; background: #fbffd6; }
 
 @media (max-width: 1080px) {
   .site-nav { gap: 17px; }

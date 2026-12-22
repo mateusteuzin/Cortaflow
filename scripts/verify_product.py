@@ -20,6 +20,8 @@ def verify_storefront(browser, base, width, height):
     page.set_default_timeout(6000)
     errors, checkouts = [], []
     checkout_status = 200
+    registrations = []
+    google_enabled = width in (390, 1024, 1920)
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def storefront_route(route):
@@ -27,7 +29,12 @@ def verify_storefront(browser, base, width, height):
         if not route.request.url.startswith(base + "/"):
             route.abort()
         elif path == "/api/config/status":
-            route.fulfill(json={"google_oauth": {"configured": False}})
+            route.fulfill(json={"google_oauth": {"configured": google_enabled}})
+        elif path == "/api/auth/login":
+            route.fulfill(status=401, json={"detail": "Credenciais de teste inválidas"})
+        elif path == "/api/auth/register":
+            registrations.append(route.request.post_data_json)
+            route.fulfill(json={"email_sent": True})
         elif path == "/api/billing/checkout":
             checkouts.append(route.request.post_data_json)
             if checkout_status == 200:
@@ -53,6 +60,51 @@ def verify_storefront(browser, base, width, height):
     assert page.locator("#sample-booking img").evaluate_all("els => els.every(el => el.naturalWidth > 0)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
     page.screenshot(path=str(ARTIFACTS / f"home-{width}.png"), animations="disabled")
+
+    def check_access(name):
+        assert page.locator(".auth-content").evaluate(
+            "el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1"
+        ), (width, name)
+        page.screenshot(path=str(ARTIFACTS / f"{name}-{width}.png"), animations="disabled")
+
+    login_link = page.locator(".login-link:visible, .footer-access button:visible").first
+    login_link.click()
+    assert page.is_visible("[data-google-login]") == google_enabled
+    assert page.is_visible("#login-form .auth-divider") == google_enabled
+    check_access("entrar")
+    page.fill("#email", "teste@example.test")
+    page.fill("#password", "senha-simulada")
+    page.click('[data-password-toggle="password"]')
+    assert page.get_attribute("#password", "type") == "text"
+    page.click('[data-password-toggle="password"]')
+    assert page.get_attribute("#password", "type") == "password"
+    page.click("#login-form .form-submit")
+    page.locator("#login-error").wait_for()
+    page.click("#forgot-password")
+    assert page.input_value("#forgot-email") == "teste@example.test"
+    page.click("#forgot-back")
+    page.click("#show-register")
+    check_access("equipe")
+    page.click('#team-size-picker button[value="duo"]')
+    assert page.input_value("#register-plan") == "profissional"
+    assert page.input_value("#register-email") == "teste@example.test"
+    assert page.is_visible("[data-google-register]") == google_enabled
+    page.click("#change-recommended-plan")
+    assert page.is_hidden('#register-plan-options input[value="essencial"]')
+    page.click('#register-plan-options input[value="premium"]')
+    assert page.input_value("#register-plan") == "premium"
+    page.fill("#register-name", "Teste Local")
+    page.fill("#shop-name-register", "Barbearia de Teste")
+    page.fill("#register-password", "frase-de-teste-local")
+    page.click("#register-form .form-submit")
+    page.locator("#verification-step").wait_for()
+    assert registrations == [{"plano": "premium", "email": "teste@example.test",
+                              "barbearia_nome": "Barbearia de Teste", "nome": "Teste Local",
+                              "telefone": "", "senha": "frase-de-teste-local"}]
+    assert page.inner_text("#verification-email") == "teste@example.test"
+    page.keyboard.press("Escape")
+    assert page.is_hidden("#auth-modal")
+    assert login_link.evaluate("el => el === document.activeElement")
     if page.is_visible("#menu-toggle"):
         page.click("#menu-toggle")
         page.click('#site-nav a[href="#produto"]')
@@ -74,10 +126,15 @@ def verify_storefront(browser, base, width, height):
     assert "64,90" in page.inner_text("#recommended-plan-price")
     page.click("#modal-close")
     page.click('[data-plan="essencial"]')
-    page.locator("#team-size-picker label").last.click()
+    page.fill("#register-name", "Teste de volta")
+    page.click("#change-team")
+    page.locator("#team-size-picker button").last.click()
     assert page.is_visible("#plan-adjustment")
     assert page.input_value("#register-plan") == "premium"
-    page.locator("#team-size-picker label").first.click()
+    assert page.is_hidden("#change-recommended-plan")
+    page.click("#change-team")
+    page.locator("#team-size-picker button").first.click()
+    assert page.input_value("#register-name") == "Teste de volta"
     assert page.input_value("#register-plan") == "essencial"
     assert page.is_hidden("#plan-adjustment")
     page.click("#modal-close")
@@ -365,6 +422,15 @@ def run():
                                     "email_notificacoes": "teste@example.com"}
                         elif path == "/api/barbearia/barbeiros":
                             data = [{"id": 1, "nome": "Leonardo", "ativo": True, "comissao_percentual": 40}]
+                        elif path == "/api/barbearia/horarios-funcionamento":
+                            data = [{"dia_semana": d, "ativo": d < 6, "hora_inicio": "08:00",
+                                     "hora_fim": "20:00"} for d in range(7)]
+                        elif path == "/api/barbearia/pausas-almoco":
+                            patch = route.request.post_data_json
+                            assert patch["barbeiro_ids"] == [1] and patch["dias"] == list(range(5))
+                            assert patch["inicio"] == "12:00" and patch["fim"] == "12:40"
+                            pauses = {str(d): {"inicio": "12:00", "fim": "12:40"} for d in range(5)}
+                            data = {"profissionais": [{"id": 1, "pausas_almoco": pauses}], "reservas_existentes": 1}
                         elif path == "/api/servicos":
                             data = [{"id": 7, "nome": "Corte", "preco": 30, "duracao_minutos": 30, "ativo": True}]
                         elif path == "/api/clientes":
@@ -479,6 +545,21 @@ def run():
                 page.screenshot(path=str(ARTIFACTS / f"agenda-{width}.png"), full_page=True, animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agenda overflow at {width}"
                 page.locator('[data-agenda-professional="1"]').click()
+                page.click("#agenda .lunch-open")
+                assert page.is_disabled('[data-lunch-day="6"]')
+                page.click('[data-lunch-day="5"]')
+                page.click('[data-minutes="40"]')
+                assert page.input_value("#lunch-end") == "12:40"
+                assert page.locator("#modal").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                page.screenshot(path=str(ARTIFACTS / f"almoco-{width}.png"), animations="disabled")
+                page.click("#modal-submit")
+                page.locator("#lunch-conflicts").wait_for()
+                assert page.locator("#agenda-week .lunch-line").count() == 5
+                page.click("#agenda .lunch-open")
+                assert page.input_value("#lunch-end") == "12:40"
+                page.click("#lunch-remove")
+                assert page.is_hidden("#lunch-hours")
+                page.click("#modal-close")
                 form = page.locator("#modal-form")
                 page.locator('#agenda .section-heading [data-action="add-appointment"]').click()
                 page.get_by_role("button", name="14:30").wait_for()

@@ -331,6 +331,9 @@ function bindNavigation() {
     const file = event.target.files?.[0];
     if (file) $('#account-logo-preview').src = URL.createObjectURL(file);
   };
+  $$('.lunch-open').forEach(button => button.onclick = () => openLunch(
+    button.closest('#agenda') ? $('#agenda-barber').value : ''
+  ));
   $('#account-form').onsubmit = saveProfile;
   $('#barber-account-form').onsubmit = saveBarberSelf;
   $('#barber-account-photo-file').onchange = (event) => {
@@ -727,6 +730,155 @@ async function loadProfile() {
   form.elements.notificar_novos_agendamentos.checked = shopProfile.notificar_novos_agendamentos !== false;
   form.elements.public_booking_enabled.checked = shopProfile.public_booking_enabled !== false;
   renderBusinessHours();
+}
+
+const lunchDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+function openLunch(selected = '') {
+  const active = barbers.filter(item => item.ativo);
+  const workdays = businessHours.filter(day => day.ativo);
+  if (!active.length || !workdays.length) return toast('Cadastre a equipe e salve os horários de atendimento primeiro.');
+  const people = active.map(item => `<option value="${item.id}">${escapeHTML(item.nome)}</option>`).join('');
+  const days = lunchDays.map((name, day) => {
+    const open = workdays.some(item => item.dia_semana === day);
+    return `<button type="button" data-lunch-day="${day}" aria-pressed="false" ${open ? '' : 'disabled aria-label="' + name + ', fechado"'}>${name}</button>`;
+  }).join('');
+  const teamOption = active.length > 1 ? '<option value="">Toda a equipe</option>' : '';
+  fields(`<div class="lunch-editor">
+    <label>Aplicar a<select id="lunch-person">${teamOption}${people}</select></label>
+    <div id="lunch-saved"></div>
+    <div class="lunch-days-head"><strong id="lunch-days-label">Repetir toda semana</strong>
+      <button id="lunch-all" type="button">Todos os dias abertos</button></div>
+    <div class="lunch-days" role="group" aria-labelledby="lunch-days-label">${days}</div>
+    <div id="lunch-hours">
+      <div class="lunch-times">
+        <label>Saída<input type="time" id="lunch-start" required></label>
+        <label>Retorno<input type="time" id="lunch-end" required></label>
+      </div>
+      <div class="lunch-presets" role="group" aria-label="Duração do almoço">
+        <button type="button" data-minutes="40">40 min</button>
+        <button type="button" data-minutes="60">1 hora</button>
+        <span>Ou ajuste o retorno</span>
+      </div>
+    </div>
+    <p id="lunch-summary" role="status"></p>
+    <button type="button" id="lunch-remove" hidden>Remover pausa dos dias selecionados</button>
+  </div>`, 'Pausa de almoço', async () => {
+    const chosen = selectedDays();
+    if (!chosen.length) throw new Error('Selecione pelo menos um dia.');
+    if (!removing) {
+      if (!start.value || end.value <= start.value) throw new Error('O retorno precisa ser depois da saída.');
+      const invalid = workdays.find(day => chosen.includes(day.dia_semana)
+        && (start.value < day.hora_inicio.slice(0,5) || end.value > day.hora_fim.slice(0,5)));
+      if (invalid) throw new Error(`${lunchDays[invalid.dia_semana]} · Escolha um intervalo entre ${invalid.hora_inicio.slice(0,5)} e ${invalid.hora_fim.slice(0,5)}.`);
+    }
+    const body = { barbeiro_ids: professionals().map(item => item.id), dias: chosen,
+      inicio: removing ? null : start.value, fim: removing ? null : end.value };
+    const result = await api('/barbearia/pausas-almoco', {method: 'PUT', body: JSON.stringify(body)});
+    result.profissionais.forEach(item => {
+      const barber = barbers.find(b => b.id === item.id);
+      if (barber) barber.pausas_almoco = item.pausas_almoco;
+    });
+    const warning = $('#lunch-conflicts');
+    warning.hidden = !result.reservas_existentes;
+    warning.textContent = warning.hidden ? '' : `Reservas já marcadas nesse intervalo: ${result.reservas_existentes}. Elas foram mantidas. Confira a agenda antes do almoço.`;
+    renderAgendaCalendar();
+    return removing ? 'Pausa removida nos dias selecionados' : 'Pausa de almoço salva';
+  }, 'Salvar pausa');
+
+  const person = $('#lunch-person');
+  const start = $('#lunch-start');
+  const end = $('#lunch-end');
+  const remove = $('#lunch-remove');
+  const buttons = Array.from($$('[data-lunch-day]'));
+  const professionals = () => active.filter(b => !person.value || String(b.id) === person.value);
+  const selectedDays = () => buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => Number(b.dataset.lunchDay));
+  const minutes = time => Number(time.slice(0,2)) * 60 + Number(time.slice(3));
+  let removing = false;
+  let duration = 60;
+
+  function refresh() {
+    $('#modal-error').textContent = '';
+    const chosen = selectedDays();
+    const hasLunch = professionals().some(b => chosen.some(d => b.pausas_almoco?.[d]));
+    if (!hasLunch) removing = false;
+    remove.hidden = !hasLunch;
+    remove.textContent = removing ? 'Voltar a editar horários' : 'Remover pausa dos dias selecionados';
+    $('#lunch-hours').hidden = removing;
+    start.disabled = end.disabled = removing;
+    $('#modal-submit').textContent = removing ? 'Confirmar remoção' : 'Salvar pausa';
+    $$('[data-minutes]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === minutes(end.value) - minutes(start.value))));
+    const group = person.selectedOptions[0].textContent;
+    let note = 'Selecione pelo menos um dia de atendimento.';
+    if (chosen.length) {
+      const when = chosen.map(d => lunchDays[d]).join(', ');
+      note = removing ? `${group} · Remover o almoço de ${when}?`
+        : !start.value || !end.value || end.value <= start.value ? 'Escolha uma saída e um retorno válido.'
+        : `${group} · ${start.value} às ${end.value} · ${when}. Reservas já marcadas serão mantidas.`;
+    }
+    $('#lunch-summary').textContent = note;
+  }
+  function selectDays(selected) {
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(!b.disabled && selected.includes(Number(b.dataset.lunchDay)))));
+    refresh();
+  }
+  function loadPerson() {
+    removing = false;
+    const groups = professionals().flatMap(b => {
+      const intervals = new Map();
+      for (const d of workdays) {
+        const pause = b.pausas_almoco?.[d.dia_semana];
+        if (!pause) continue;
+        const key = pause.inicio + pause.fim;
+        if (!intervals.has(key)) intervals.set(key, {...pause, days: [], name: b.nome});
+        intervals.get(key).days.push(d.dia_semana);
+      }
+      return [...intervals.values()];
+    });
+    $('#lunch-saved').textContent = groups.map(g => `${g.name} · ${g.inicio}–${g.fim} · ${g.days.map(d => lunchDays[d]).join(', ')}`).join('\n');
+    const preset = groups[0];
+    start.value = preset?.inicio || '12:00';
+    end.value = preset?.fim || '13:00';
+    duration = minutes(end.value) - minutes(start.value);
+    const mixed = groups.length && (groups.length !== professionals().length || groups.some(g =>
+      g.inicio !== preset.inicio || g.fim !== preset.fim || g.days.join() !== preset.days.join()));
+    selectDays(mixed && !person.value ? [] : preset?.days || workdays.map(d => d.dia_semana));
+  }
+  function recalculate() {
+    const total = minutes(start.value) + duration;
+    end.value = start.value && total < 1440 ? [Math.floor(total / 60), total % 60].map(n => String(n).padStart(2, '0')).join(':') : '';
+    refresh();
+  }
+  buttons.forEach(b => b.onclick = () => {
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    refresh();
+  });
+  $('#lunch-all').onclick = () => selectDays(workdays.map(day => day.dia_semana));
+  $$('[data-minutes]').forEach(b => b.onclick = () => { duration = Number(b.dataset.minutes); recalculate(); });
+  start.onchange = recalculate;
+  end.onchange = () => {
+    if (start.value && end.value > start.value) duration = minutes(end.value) - minutes(start.value);
+    refresh();
+  };
+  remove.onclick = () => { removing = !removing; refresh(); };
+  person.onchange = loadPerson;
+  person.value = active.length === 1 ? String(active[0].id) : selected;
+  loadPerson();
+}
+
+function lunchForDay(day, barber) {
+  const weekday = (day.getDay() + 6) % 7;
+  if (businessHours.length && !businessHours.some(d => d.ativo && d.dia_semana === weekday)) return '';
+  const team = barbers.filter(b => b.ativo && (!barber || String(b.id) === barber));
+  const windows = new Map();
+  team.forEach(b => {
+    const pause = b.pausas_almoco?.[weekday];
+    if (!pause) return;
+    const key = `${pause.inicio}–${pause.fim}`;
+    if (!windows.has(key)) windows.set(key, []);
+    windows.get(key).push(b.nome);
+  });
+  return [...windows].map(([time, names]) => `<div class="lunch-line">Almoço${names.length === team.length ? '' : ' · ' + escapeHTML(names.join(', '))} <b>${escapeHTML(time)}</b></div>`).join('');
 }
 
 function renderBusinessHours() {
@@ -1168,9 +1320,9 @@ function renderAgendaCalendar() {
     const label = day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
     return `<button class="agenda-add-day" type="button" data-action="add-appointment" data-date="${key}" aria-label="Agendar para ${label}">+ Agendar</button>`;
   };
-  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${list.map(card).join('') || `<div class="agenda-empty">${emptyDay}</div>`}${addForDay(day)}</div></div>`; }).join('');
+  $('#agenda-week').innerHTML = days.map((day) => { const list = byDay(day); const key = isoDate(day); return `<div class="agenda-day ${key === today ? 'is-today' : ''}"><header><span>${day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${day.getDate()}</b><small>${list.length} ${list.length === 1 ? 'atendimento' : 'atendimentos'}</small></header><div class="agenda-day-list">${filtered ? '' : lunchForDay(day, barber)}${list.map(card).join('') || `<div class="agenda-empty">${emptyDay}</div>`}${addForDay(day)}</div></div>`; }).join('');
   const mobileDays = filtered ? days.filter((day) => byDay(day).length) : days;
-  $('#agenda-mobile-list').innerHTML = mobileDays.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${list.map(card).join('') || `<p class="agenda-empty">${emptyDay}</p>`}${addForDay(day)}</section>`; }).join('');
+  $('#agenda-mobile-list').innerHTML = mobileDays.map((day) => { const list = byDay(day); const key = isoDate(day); return `<section class="agenda-mobile-day ${key === today ? 'is-today' : ''}"><h3>${day.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</h3>${filtered ? '' : lunchForDay(day, barber)}${list.map(card).join('') || `<p class="agenda-empty">${emptyDay}</p>`}${addForDay(day)}</section>`; }).join('');
 }
 
 function renderClients(query = '') {

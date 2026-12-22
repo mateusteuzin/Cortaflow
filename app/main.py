@@ -319,6 +319,7 @@ def ensure_current_schema():
         cur.execute("""ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS forma_pagamento TEXT
             CHECK (forma_pagamento IN ('pix','dinheiro','cartao'))""")
         cur.execute((Path(__file__).resolve().parents[1] / "sql" / "019_appointment_cash_history.sql").read_text(encoding="utf-8"))
+        cur.execute((Path(__file__).resolve().parents[1] / "sql" / "020_pausas_almoco.sql").read_text(encoding="utf-8"))
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ DEFAULT NOW()")
         cur.execute("""CREATE TABLE IF NOT EXISTS clientes (
           id SERIAL PRIMARY KEY,
@@ -1791,6 +1792,67 @@ def update_business_hours(items: list[BusinessHour], user=Depends(current_user))
 @app.get("/api/barbearia/barbeiros")
 def barbers(user=Depends(current_user)): return all_rows("SELECT * FROM barbeiros WHERE barbearia_id=%s ORDER BY ativo DESC,nome",(user["barbearia_id"],))
 
+
+def lunch_window(schedule, day):
+    pause = (schedule or {}).get(str(day.weekday()))
+    if not pause:
+        return None
+    return (datetime.combine(day, time.fromisoformat(pause["inicio"])),
+            datetime.combine(day, time.fromisoformat(pause["fim"])))
+
+
+def overlaps_lunch(start, duration, window):
+    return bool(window and start < window[1] and start + timedelta(minutes=duration) > window[0])
+
+
+def check_lunch(schedule, start, duration):
+    if start.tzinfo is not None:
+        raise HTTPException(422, "Informe a hora local da barbearia.")
+    window = lunch_window(schedule, start.date())
+    if overlaps_lunch(start, duration, window):
+        raise HTTPException(409, f"O atendimento coincide com o almoço das {window[0]:%H:%M} às {window[1]:%H:%M}. Escolha outro horário.")
+
+
+@app.put("/api/barbearia/pausas-almoco")
+def save_lunch(data: LunchSchedule, user=Depends(current_user)):
+    shop_id = user["barbearia_id"]
+    ids = sorted(data.barbeiro_ids)
+    days = sorted(data.dias)
+    remove = data.inicio is None and data.fim is None
+    if not remove and (not data.inicio or not data.fim or data.inicio >= data.fim):
+        raise HTTPException(422, "Informe o início e um retorno posterior ao início do almoço.")
+    with db() as cur:
+        if not remove:
+            cur.execute("""SELECT dia_semana FROM horarios_funcionamento
+                WHERE barbearia_id=%s AND dia_semana=ANY(%s)
+                AND hora_inicio<=%s AND hora_fim>=%s FOR SHARE""",
+                (shop_id, days, data.inicio, data.fim))
+            if len(cur.fetchall()) != len(days):
+                raise HTTPException(422, "O almoço precisa ficar dentro do expediente de todos os dias selecionados.")
+        cur.execute("""SELECT id FROM barbeiros WHERE barbearia_id=%s AND ativo
+            AND id=ANY(%s) ORDER BY id FOR UPDATE""", (shop_id, ids))
+        if len(cur.fetchall()) != len(ids):
+            raise HTTPException(404, "Profissional não encontrado na equipe ativa.")
+        # Only merge the selected weekdays, keeping all other lunch times intact.
+        changes = {str(day): None if remove else {
+            "inicio": data.inicio.strftime("%H:%M"), "fim": data.fim.strftime("%H:%M")
+        } for day in days}
+        cur.execute("""UPDATE barbeiros SET pausas_almoco=jsonb_strip_nulls(pausas_almoco || %s::jsonb)
+            WHERE barbearia_id=%s AND id=ANY(%s) RETURNING id,pausas_almoco""",
+            (json.dumps(changes), shop_id, ids))
+        updated = cur.fetchall()
+        conflicts = 0
+        if not remove:
+            cur.execute("""SELECT count(*) AS total FROM agendamentos
+                WHERE barbearia_id=%s AND barbeiro_id=ANY(%s) AND data_hora>=%s
+                AND status IN ('agendado','confirmado','em_andamento')
+                AND (extract(isodow FROM data_hora)::int - 1)=ANY(%s)
+                AND data_hora < data_hora::date + %s
+                AND data_hora + duracao_minutos * interval '1 minute' > data_hora::date + %s""",
+                (shop_id, ids, local_now(), days, data.fim, data.inicio))
+            conflicts = cur.fetchone()["total"]
+    return {"profissionais": updated, "reservas_existentes": conflicts}
+
 def _link_barber_access(cur, barber: dict) -> tuple[str, str, str, str]:
     email = str(barber.get("notification_email") or "").strip().lower()
     if not email:
@@ -1915,7 +1977,7 @@ def barber_self_profile(user=Depends(panel_user)):
     if user.get("perfil") != "barbeiro" or not user.get("barbeiro_id"):
         raise HTTPException(403, "Perfil profissional não vinculado")
     row=one("""SELECT id,nome,cargo,notification_email,telefone,whatsapp,
-        foto_url,ativo FROM barbeiros WHERE id=%s AND barbearia_id=%s""",
+        foto_url,ativo,pausas_almoco FROM barbeiros WHERE id=%s AND barbearia_id=%s""",
         (user["barbeiro_id"],user["barbearia_id"]))
     if not row:raise HTTPException(404,"Profissional não encontrado")
     return row
@@ -2022,13 +2084,17 @@ def insert_appointment(data, shop_id):
 
 
 def _insert_appointment(cur, data, shop_id):
-    cur.execute("""SELECT id,nome,duracao_minutos,preco FROM servicos
+    cur.execute("""SELECT id,nome,duracao_minutos,preco,
+      (SELECT pausas_almoco FROM barbeiros WHERE id=%s AND barbearia_id=%s AND ativo FOR SHARE)
+      AS pausas_almoco FROM servicos
       WHERE barbearia_id=%s AND ativo AND (id=%s OR (%s::int IS NULL AND nome=%s))
       ORDER BY CASE WHEN id=%s THEN 0 ELSE 1 END LIMIT 1""",
-      (shop_id,data.servico_id,data.servico_id,data.servico,data.servico_id))
+      (data.barbeiro_id,shop_id,shop_id,data.servico_id,data.servico_id,data.servico,data.servico_id))
     service=cur.fetchone()
     if not service:
         raise HTTPException(404,"Serviço não encontrado")
+    if not isinstance(data, CompletedAppointment):
+        check_lunch(service.get("pausas_almoco"), data.data_hora, service["duracao_minutos"])
     cur.execute("""INSERT INTO agendamentos(
       barbearia_id,barbeiro_id,servico_id,cliente_nome,cliente_telefone,cliente_email,
       data_hora,duracao_minutos,servico,preco,observacoes,whatsapp_autorizado)
@@ -2173,9 +2239,25 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
             (appointment_id,user["barbearia_id"]))
     else:
         assignments=",".join(f"{key}=%s" for key in values)
-        current=one(f"""UPDATE agendamentos SET {assignments},atualizado_em=NOW()
-          WHERE id=%s AND barbearia_id=%s{access_clause} RETURNING *""",
-          (*values.values(),*access_params))
+        with db() as cur:
+            # Check only changes to the occupied interval. Existing bookings can still
+            # be confirmed, cancelled or completed after a new pause has been saved.
+            changed = any(key in values and values[key] != before.get(key)
+                          for key in ("data_hora", "barbeiro_id", "duracao_minutos"))
+            reopened = before["status"] in ("cancelado", "nao_compareceu")
+            if (changed or reopened) and values.get("status", before["status"]) in ("agendado", "confirmado", "em_andamento"):
+                cur.execute("""SELECT pausas_almoco FROM barbeiros
+                    WHERE id=%s AND barbearia_id=%s FOR SHARE""",
+                    (values.get("barbeiro_id", before["barbeiro_id"]), user["barbearia_id"]))
+                target = cur.fetchone()
+                if not target:
+                    raise HTTPException(404, "Profissional não encontrado")
+                check_lunch(target["pausas_almoco"], values.get("data_hora", before["data_hora"]),
+                            values.get("duracao_minutos", before["duracao_minutos"]))
+            cur.execute(f"""UPDATE agendamentos SET {assignments},atualizado_em=NOW()
+              WHERE id=%s AND barbearia_id=%s{access_clause} RETURNING *""",
+              (*values.values(),*access_params))
+            current = cur.fetchone()
     if not current: raise HTTPException(404,"Agendamento não encontrado")
     if values.get("status") == "cancelado" and before["status"] != "cancelado":
         background_tasks.add_task(
@@ -2276,7 +2358,12 @@ def remove_cancelled_appointment(appointment_id:int,user=Depends(panel_user)):
     return {"ok":True}
 
 def available(shop_id:int, day:date, barber_id:int|None, duration:int=30):
-    weekday=day.weekday(); hours=one("SELECT hora_inicio,hora_fim FROM horarios_funcionamento WHERE barbearia_id=%s AND dia_semana=%s",(shop_id,weekday))
+    hours = one("""SELECT h.hora_inicio,h.hora_fim, ARRAY(
+        SELECT b.pausas_almoco FROM barbeiros b WHERE b.barbearia_id=h.barbearia_id
+        AND b.ativo AND (%s::int IS NULL OR b.id=%s)
+        ) AS schedules FROM horarios_funcionamento h
+        WHERE h.barbearia_id=%s AND h.dia_semana=%s""",
+        (barber_id, barber_id, shop_id, day.weekday()))
     if not hours:return []
     day_start=datetime.combine(day,datetime.min.time())
     day_end=day_start+timedelta(days=1)
@@ -2287,13 +2374,23 @@ def available(shop_id:int, day:date, barber_id:int|None, duration:int=30):
         params.append(barber_id)
     busy=all_rows(f"""SELECT data_hora,duracao_minutos FROM agendamentos
       WHERE {' AND '.join(clauses)}""",tuple(params))
-    cursor=datetime.combine(day,hours["hora_inicio"]); end=datetime.combine(day,hours["hora_fim"]); slots=[]
+    start = datetime.combine(day, hours["hora_inicio"])
+    end = datetime.combine(day, hours["hora_fim"])
+    windows = [lunch_window(schedule, day) for schedule in hours.get("schedules", [])]
+    # Keep the existing half-hour grid and also offer the exact return, e.g. 12:40.
+    candidates = {window[1] for window in windows if window and start <= window[1] < end}
+    cursor = start
+    while cursor < end:
+        candidates.add(cursor)
+        cursor += timedelta(minutes=30)
+    slots = []
     now = local_now()
-    while cursor+timedelta(minutes=duration)<=end:
+    for cursor in sorted(candidates):
         candidate_end=cursor+timedelta(minutes=duration)
+        if candidate_end > end or (windows and all(overlaps_lunch(cursor, duration, w) for w in windows)):
+            continue
         free=all(candidate_end<=item["data_hora"] or cursor>=item["data_hora"]+timedelta(minutes=item["duracao_minutos"]) for item in busy)
         if free and cursor>now: slots.append(cursor.strftime('%H:%M'))
-        cursor+=timedelta(minutes=30)
     return slots
 
 @app.get("/api/agendamentos/horarios-disponiveis")

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS barbeiros (
  cargo VARCHAR(80) NOT NULL DEFAULT 'Barbeiro', notification_email VARCHAR(254),
  telefone VARCHAR(30), whatsapp VARCHAR(30) NOT NULL DEFAULT '',
  comissao_percentual NUMERIC(5,2) DEFAULT 40,
+ pausas_almoco JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(pausas_almoco) = 'object'),
  foto_url TEXT, ativo BOOLEAN DEFAULT TRUE, criado_em TIMESTAMPTZ DEFAULT NOW());
 CREATE TABLE IF NOT EXISTS horarios_funcionamento (
  id SERIAL PRIMARY KEY, barbearia_id INTEGER NOT NULL REFERENCES barbearias(id) ON DELETE CASCADE,

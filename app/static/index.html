@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=20261208-lancar-corte">
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
-  <link rel="stylesheet" href="/panel-workspace.css?v=20261221-acerto">
+  <link rel="stylesheet" href="/panel-workspace.css?v=almoco-1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen">
@@ -203,7 +203,8 @@
       </section>
 
       <section id="agenda" class="view hidden">
-        <div class="section-heading"><div><h2 id="agenda-heading">Agenda</h2><p id="agenda-description">Marque horários e cadastre clientes sem sair da agenda.</p></div><div class="agenda-quick-actions"><button class="button button-primary" type="button" data-action="add-appointment">+ Novo agendamento</button><button class="button button-outline" type="button" data-action="add-customer">+ Novo cliente</button></div></div>
+        <div class="section-heading"><div><h2 id="agenda-heading">Agenda</h2><p id="agenda-description">Marque horários e cadastre clientes sem sair da agenda.</p></div><div class="agenda-quick-actions"><button type="button" class="button button-outline owner-only lunch-open" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v5a3 3 0 0 0 6 0V3M6 3v18M19 21V3c-4 1-5 6-5 11h5"/></svg>Pausa de almoço</button><button class="button button-primary" type="button" data-action="add-appointment">+ Novo agendamento</button><button class="button button-outline" type="button" data-action="add-customer">+ Novo cliente</button></div></div>
+        <p id="lunch-conflicts" role="status" hidden></p>
         <div class="agenda-toolbar"><div class="agenda-nav"><button id="agenda-prev" class="icon-button" type="button" aria-label="Semana anterior">‹</button><button id="agenda-today" class="button button-outline" type="button">Hoje</button><button id="agenda-next" class="icon-button" type="button" aria-label="Próxima semana">›</button><strong id="agenda-range">Semana atual</strong></div><div class="agenda-filters"><label for="agenda-date">Ir para a data<input id="agenda-date" type="date"></label><select id="agenda-barber" class="agenda-barber-native" aria-label="Profissional"><option value="">Todos os profissionais</option></select></div></div>
         <div class="professional-filter-wrap">
           <div class="professional-filter-head"><strong>Profissional</strong></div>
@@ -443,6 +444,7 @@
           </div>
           <section class="business-hours-card" aria-labelledby="business-hours-title">
             <div class="business-hours-heading"><div><span class="eyebrow">FUNCIONAMENTO</span><h3 id="business-hours-title">Horários de atendimento</h3><p>Defina quando os clientes poderão encontrar horários disponíveis no seu link.</p></div></div>
+            <button type="button" class="button button-outline lunch-open" aria-haspopup="dialog">Pausa de almoço</button>
             <div id="business-hours-list" class="business-hours-list" aria-live="polite"></div>
             <p id="business-hours-error" class="error" role="alert"></p>
           </section>
@@ -503,6 +505,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=assinatura-20261222"></script>
+  <script src="/app.js?v=almoco-1"></script>
 </body>
 </html>
