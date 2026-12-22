@@ -323,6 +323,17 @@ class ConfirmRequest(BaseModel):
     agendamento_id: int
 
 
+class BookingAppearance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    booking_theme: str = Field(pattern=r"^(fluxo|jade|noite|ambar|iris|rosa|terra|lima|#[0-9a-fA-F]{6})$")
+    booking_mode: Literal["light", "dark", "auto"]
+
+    @field_validator("booking_theme")
+    @classmethod
+    def valid_theme(cls, value: str):
+        return value.lower()
+
+
 class ShopUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0c0a">
+  <meta name="theme-color" content="#1539db">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=20260801-round">
   <link rel="icon" href="/icons/favicon.ico?v=20260801-round">
@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
   <link rel="stylesheet" href="/panel-workspace.css?v=insights-1">
   <link rel="stylesheet" href="/operations.css?v=operacao-2">
+  <link rel="stylesheet" href="/fluxo.css?v=1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen">
@@ -109,6 +110,7 @@
 
   <div id="app" class="app-shell hidden">
     <aside id="sidebar" class="sidebar">
+      <img class="fluxo-wordmark" src="/assets/fluxo-logo.svg" width="146" height="34" alt="CortaFlow">
       <div class="sidebar-top">
         <div class="brand-lockup">
           <span class="brand-mark"><img id="admin-shop-logo" src="/assets/cortaflow-icon-default.png" alt="" width="38" height="38"></span>
@@ -129,6 +131,7 @@
         <button data-view="financeiro" type="button" data-tooltip="Financeiro"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><path d="m3 6 6-3 6 5 6-4"/></svg></span><span>Financeiro</span></button>
         <button data-view="relatorios" type="button" data-tooltip="Insights"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 16 4-5 3 3 5-7"/></svg></span><span>Insights</span></button>
         <span class="nav-label nav-label-spaced">CONFIGURAÇÕES</span>
+        <button data-view="aparencia" class="owner-only" type="button" data-tooltip="Tema da agenda"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.7-3c-1-1.7 0-3 1.8-3H18a4 4 0 0 0 4-4c0-4-5-8-10-8Z"/><circle cx="7" cy="12" r=".9"/><circle cx="10" cy="8" r=".9"/><circle cx="15" cy="8" r=".9"/></svg></span><span>Tema da agenda</span></button>
         <button data-view="assinatura" type="button" data-tooltip="Minha assinatura"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M7 15h3"/></svg></span><span>Minha assinatura</span></button>
         <button data-view="conta" type="button" data-tooltip="Minha conta"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span>Minha conta</span></button>
       </nav>
@@ -453,6 +456,45 @@
         </div>
       </section>
 
+      <section id="aparencia" class="view hidden" aria-labelledby="theme-title">
+        <div class="theme-editor">
+          <div class="theme-settings">
+            <h2 id="theme-title">Personalize o agendamento</h2>
+            <p>Escolha como seus clientes vão ver a página de reservas. A aparência do seu painel continua independente.</p>
+            <fieldset id="theme-fields" disabled>
+              <legend>Paleta de cores</legend>
+              <div id="palettes"></div>
+              <label class="custom-color">Cor personalizada <span id="color-value"></span><input type="color" id="custom-color" value="#1539db"></label>
+              <div class="mode-picker" role="group" aria-label="Modo da página de reservas">
+                <button type="button" data-mode="light">Claro</button>
+                <button type="button" data-mode="dark">Escuro</button>
+                <button type="button" data-mode="auto">Automático</button>
+              </div>
+              <p id="mode-help"></p>
+            </fieldset>
+            <div class="theme-buttons">
+              <button type="button" id="save-appearance" class="button button-primary" disabled>Salvar tema</button>
+              <button type="button" id="undo-appearance" class="button button-outline" disabled>Desfazer</button>
+            </div>
+            <p id="theme-message" role="status"></p>
+          </div>
+          <div class="theme-stage">
+            <h3>Prévia do cliente</h3>
+            <div class="theme-sample" id="theme-sample">
+              <div class="sample-top"><img id="sample-logo" alt="" width="46" height="46"><div><strong id="sample-shop"></strong><span>Agenda online</span></div></div>
+              <div class="sample-content">
+                <strong>Escolha o serviço</strong>
+                <div class="sample-service"><img src="/assets/service-degrade.webp" alt=""><div><b>Corte degradê</b><small>40 min</small></div><b>✓</b></div>
+                <strong>Horários disponíveis</strong>
+                <div class="sample-times"><b>14:00</b><b>15:00</b><b>16:00</b></div>
+                <div class="sample-button">Continuar <span>→</span></div>
+              </div>
+            </div>
+            <small>Prévia com dados ilustrativos</small>
+            <a id="theme-public-link" target="_blank" rel="noopener">Ver página publicada ↗</a>
+          </div>
+        </div>
+      </section>
       <section id="conta" class="view hidden">
         <div class="section-heading"><div><span class="eyebrow">CONTA E IDENTIDADE</span><h2>Minha conta</h2><p>Consulte seu acesso atual e mantenha os dados da barbearia organizados.</p></div></div>
         <section class="account-subscription-summary owner-only" aria-labelledby="account-subscription-title">
@@ -485,6 +527,7 @@
             <h3>Identidade e funcionamento</h3>
             <p>As alterações abaixo afetam somente os dados da barbearia. Plano, renovação e pagamento ficam em Minha assinatura.</p>
           </div>
+          <button type="button" data-go="aparencia" class="button button-outline">Personalizar tema da agenda</button>
           <section class="booking-link-card" aria-labelledby="booking-link-title">
             <div><span class="eyebrow">AGENDA PÚBLICA</span><h3 id="booking-link-title">Link de agendamento</h3><p>Compartilhe este link para que seus clientes agendem diretamente na sua barbearia.</p></div>
             <div class="booking-link-value"><input id="booking-link-value" type="text" readonly aria-label="Link público de agendamento"><button id="copy-booking-link" class="button button-primary" type="button">Copiar link</button><a id="open-booking-link" class="button button-outline" href="#" target="_blank" rel="noopener">Abrir página</a></div>
@@ -568,6 +611,7 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=operacao-2"></script>
+  <script src="/booking-themes.js?v=1"></script>
+  <script src="/app.js?v=fluxo-1"></script>
 </body>
 </html>

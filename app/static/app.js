@@ -167,6 +167,84 @@ async function logout({ revoke = true } = {}) {
   location.replace('/');
 }
 
+function createAppearanceEditor() {
+  const { palettes, apply, custom, system } = BookingAppearance;
+  const field = $('#theme-fields');
+  const save = $('#save-appearance');
+  const undo = $('#undo-appearance');
+  const picker = $('#custom-color');
+  const message = $('#theme-message');
+  let saved, theme, mode, saving = false;
+  $('#palettes').innerHTML = Object.entries(palettes).map(([key, [name, base, accent]]) =>
+    `<button type="button" data-palette="${key}"><i style="--base:${base};--tone:${accent}"></i>${name}</button>`
+  ).join('');
+
+  function paint() {
+    if (!saved) return;
+    apply($('#theme-sample'), theme, mode);
+    $$('[data-palette]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.palette === theme)));
+    $$('#aparencia [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    picker.value = custom(theme) ? theme : palettes[theme][1];
+    $('#color-value').textContent = picker.value.toUpperCase();
+    $('#mode-help').textContent = mode === 'auto'
+      ? 'A página acompanha o modo claro ou escuro do aparelho do cliente.'
+      : 'O cliente pode alternar o modo no próprio aparelho.';
+    const changed = theme !== saved.theme || mode !== saved.mode;
+    save.disabled = undo.disabled = saving || !changed;
+    message.textContent = changed ? 'Alterações ainda não salvas.' : '';
+  }
+  function reset() {
+    ({ theme, mode } = saved);
+    paint();
+  }
+  field.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || !saved) return;
+    if (button.dataset.palette) theme = button.dataset.palette;
+    if (button.dataset.mode) mode = button.dataset.mode;
+    paint();
+  });
+  picker.oninput = () => { theme = picker.value; paint(); };
+  undo.onclick = reset;
+  system.addEventListener('change', () => { if (mode === 'auto') paint(); });
+  save.onclick = async () => {
+    if (!saved || saving) return;
+    saving = field.disabled = save.disabled = undo.disabled = true;
+    message.textContent = 'Salvando…';
+    try {
+      const result = await api('/barbearia/aparencia', { method: 'PUT', body: JSON.stringify({
+        booking_theme: theme, booking_mode: mode
+      }) });
+      saved = {theme: result.booking_theme, mode: result.booking_mode};
+      if (shopProfile) Object.assign(shopProfile, result);
+      reset();
+      message.textContent = 'Tema salvo. O novo visual já está disponível no link de agendamento.';
+    } catch (error) {
+      message.textContent = error.message || 'Não foi possível salvar o tema.';
+      save.disabled = undo.disabled = false;
+    } finally {
+      saving = field.disabled = false;
+    }
+  };
+  return async function openAppearance() {
+    if (sessionContext?.perfil === 'barbeiro') return;
+    if (!shopProfile) {
+      message.textContent = 'Carregando…';
+      try { await loadProfile(); }
+      catch (error) { message.textContent = error.message; return; }
+    }
+    setShopLogo($('#sample-logo'), shopProfile);
+    $('#sample-shop').textContent = shopProfile.nome;
+    $('#theme-public-link').href = $('#public-booking-link').href;
+    if (saved) return;
+    saved = {theme: shopProfile.booking_theme || 'fluxo', mode: shopProfile.booking_mode || 'light'};
+    field.disabled = false;
+    reset();
+  };
+}
+
+const openAppearance = createAppearanceEditor();
+
 function show(view) {
   $$('.view').forEach((element) => element.classList.toggle('hidden', element.id !== view));
   $$('nav button[data-view]').forEach((button) => {
@@ -175,10 +253,10 @@ function show(view) {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa', financeiro: 'Financeiro', relatorios: sessionContext?.perfil === 'barbeiro' ? 'Meus insights' : 'Insights', assinatura: 'Minha assinatura', conta: 'Minha conta' }[view] || 'Painel';
+  const label = { dashboard: 'Resumo do dia', agenda: 'Agenda', clientes: 'Clientes', barbeiros: 'Barbeiros', servicos: 'Serviços', produtos: 'Produtos', caixa: 'Caixa', financeiro: 'Financeiro', relatorios: sessionContext?.perfil === 'barbeiro' ? 'Meus insights' : 'Insights', assinatura: 'Minha assinatura', aparencia: 'Tema da agenda', conta: 'Minha conta' }[view] || 'Painel';
   $('#title').textContent = label;
   closeSidebar();
-  const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, caixa: loadCash, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, conta: loadProfile };
+  const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, caixa: loadCash, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, aparencia: openAppearance, conta: loadProfile };
   if (loaders[view]) loaders[view]().catch((error) => toast(error.message));
 }
 

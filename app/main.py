@@ -320,6 +320,7 @@ def ensure_current_schema():
             CHECK (forma_pagamento IN ('pix','dinheiro','cartao'))""")
         cur.execute((Path(__file__).resolve().parents[1] / "sql" / "019_appointment_cash_history.sql").read_text(encoding="utf-8"))
         cur.execute((Path(__file__).resolve().parents[1] / "sql" / "020_pausas_almoco.sql").read_text(encoding="utf-8"))
+        cur.execute((Path(__file__).resolve().parents[1] / "sql" / "021_booking_appearance.sql").read_text(encoding="utf-8"))
         cur.execute("ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ DEFAULT NOW()")
         cur.execute("""CREATE TABLE IF NOT EXISTS clientes (
           id SERIAL PRIMARY KEY,
@@ -1751,6 +1752,13 @@ def finish_paid_signup(data: CheckoutSessionRequest):
 @app.get("/api/barbearia/perfil")
 def profile(user=Depends(current_user)): return one("SELECT * FROM barbearias WHERE id=%s",(user["barbearia_id"],))
 
+@app.put("/api/barbearia/aparencia")
+def save_booking_appearance(data: BookingAppearance, user=Depends(current_user)):
+    return one("""UPDATE barbearias SET booking_theme=%s, booking_mode=%s
+        WHERE id=%s RETURNING booking_theme, booking_mode""",
+        (data.booking_theme, data.booking_mode, user["barbearia_id"]))
+
+
 @app.post("/api/barbearia/atualizar")
 def update_shop(data: ShopUpdate,user=Depends(current_user)):
     return one("""UPDATE barbearias SET nome=%s,telefone=%s,endereco=%s,cnpj=%s,logo_url=%s,
@@ -1886,8 +1894,8 @@ def _link_barber_access(cur, barber: dict) -> tuple[str, str, str, str]:
     return raw_token,email,barber["nome"],shop["nome"]
 
 def resolve_public_shop(slug:str):
-    shop=one("""SELECT id,nome,slug,telefone,endereco,logo_url,plano_ativo,public_booking_enabled
-        FROM barbearias WHERE slug=%s""",(slug.lower(),))
+    shop=one("""SELECT id,nome,slug,telefone,endereco,logo_url,plano_ativo,public_booking_enabled,
+        booking_theme,booking_mode FROM barbearias WHERE slug=%s""",(slug.lower(),))
     if not shop: raise HTTPException(404,"Barbearia não encontrada. Verifique se o link está correto.")
     if not shop["plano_ativo"] or not shop["public_booking_enabled"]:
         raise HTTPException(403,"Esta barbearia não está recebendo agendamentos no momento.")
@@ -1909,7 +1917,9 @@ def public_shop(slug:str):
     if not (logo.startswith("https://") or logo.startswith("/assets/")):
         logo=""
     return {"nome":shop["nome"],"slug":shop["slug"],"telefone":shop["telefone"],
-        "endereco":shop["endereco"],"logo_url":logo}
+        "endereco":shop["endereco"],"logo_url":logo,
+        "booking_theme":shop.get("booking_theme", "fluxo"),
+        "booking_mode":shop.get("booking_mode", "light")}
 
 @app.get("/api/public/barbearias/{slug}/servicos")
 def public_services(slug:str):

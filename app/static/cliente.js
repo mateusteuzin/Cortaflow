@@ -115,10 +115,39 @@ function showShopMark(container) {
   image.src = source;
 }
 
+function applyBookingAppearance() {
+  const {system, apply} = BookingAppearance;
+  const theme = shop.booking_theme || 'fluxo';
+  const mode = shop.booking_mode || 'light';
+  const toggle = $('#booking-mode');
+  const key = 'cortaflow-booking-mode:' + bookingSlug;
+  let override;
+  try {
+    const pref = JSON.parse(sessionStorage.getItem(key));
+    if (pref?.theme === theme && pref?.mode === mode) override = pref.override;
+  } catch (_) { /* Storage may be disabled in private windows. */ }
+  function paint() {
+    const {dark, brand} = apply(document.documentElement, theme, override || mode);
+    document.querySelector('meta[name="theme-color"]').content = brand;
+    toggle.title = dark ? 'Ativar modo claro' : 'Ativar modo escuro';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.hidden = false;
+  }
+  toggle.onclick = () => {
+    override = document.documentElement.dataset.appearance === 'dark' ? 'light' : 'dark';
+    try { sessionStorage.setItem(key, JSON.stringify({theme, mode, override})); } catch (_) {}
+    paint();
+  };
+  system.addEventListener('change', () => { if (!override && mode === 'auto') paint(); });
+  paint();
+}
+
 async function init() {
   try {
     if (!bookingSlug) throw new Error('Barbearia não encontrada. Verifique se o link está correto.');
     [shop] = await Promise.all([api(publicBase()), loadServices(), loadBarbers()]);
+    applyBookingAppearance();
     $('#shop-name').textContent = shop.nome;
     $('#shop-initials').textContent = initials(shop.nome);
     $('#shop-address').textContent = shop.endereco?.replace(/,?\s*\d{5}-?\d{3}$/, '') || 'Agendamento online';

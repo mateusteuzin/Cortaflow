@@ -2,17 +2,22 @@
 
 O CortaFlow tem duas tarefas centrais. O cliente precisa encontrar um horário e sair com uma confirmação clara. A equipe precisa registrar o atendimento e entender o que entrou no caixa. A identidade visual aproxima a reserva de uma barbearia contemporânea e dá ao painel a densidade de uma ferramenta de trabalho.
 
+## Temas da agenda
+
+O responsável escolhe a aparência do link público em Configurações → Tema da agenda. A prévia e a reserva usam as mesmas paletas e regras de contraste de `booking-themes.js` e `fluxo.css`. A escolha do cliente vale para a sessão daquela barbearia. O tema interno do painel é independente.
+
+Aplique `sql/021_booking_appearance.sql` antes de publicar esta versão em um banco existente. Para verificar em ambiente isolado, rode `python -m scripts.verify_appearance`.
+
 ## Identidade
 
 | Elemento | Aplicação |
 | --- | --- |
-| Carvão `#121212` e grafite `#1C1C1C` | Base escura da reserva e referências para o tema escuro do painel. Diferencie superfícies com linhas e contraste, usando elevação apenas quando houver sobreposição. |
-| Off-white `#F5F2EB` | Texto principal na reserva e referência para fundos editoriais claros. O tema claro do painel segue seus tokens semânticos. |
-| Amarelo da marca `#F1FF0A`, com variante `#F1EE75` na reserva | Avançar, confirmar e indicar seleção na reserva. Use texto escuro sobre o botão amarelo. No painel, preserve a variante e o foco definidos em `product-system.css`. |
-| Latão envelhecido `#B89B72`, com variante de texto `#CFB48F` na reserva | Acento editorial pontual sobre fundo escuro. Em papel, use uma variante com contraste verificado para texto. |
-| Cinza neutro `#8A8A8A` | Referência para informação de suporte em superfícies escuras. Defina o texto secundário pelo contraste com a superfície em que aparece. |
+| Azul Fluxo `#1539DB` | Barra lateral, cabeçalho e ações principais. |
+| Menta `#B9FBE5` | Seleção, horários marcados e ações em fundo azul. Use texto escuro sobre menta. |
+| Névoa `#F4F7FC` e marinho `#101C36` | Fundo e texto no modo claro. |
+| Noite `#0A101E` e branco frio `#F4F7FF` | Fundo e texto na reserva em modo escuro. |
 
-Use Inter para interface, valores e formulários. Mantenha Archivo na apresentação do produto e Oswald apenas em títulos editoriais da reserva onde o corte do tipo ajuda a leitura. Use números tabulares para preços, horários e totais. Organize o ritmo em múltiplos de 4 px e comece com margens móveis de 16 px. Use barra inferior fixa apenas quando ela tiver uma ação de etapa e reserve espaço equivalente no fluxo.
+Use DM Sans para a interface e Space Grotesk para os títulos do painel e das reservas. Mantenha Archivo na apresentação do produto. Use números tabulares para preços, horários e totais. Organize o ritmo em múltiplos de 4 px e comece com margens móveis de 16 px. Use barra inferior fixa apenas quando ela tiver uma ação de etapa e reserve espaço equivalente no fluxo.
 
 Preserve os SVGs de Pix, dinheiro e cartão. Em ações e estados, combine ícone com texto ou nome acessível. Priorize as fotografias autorizadas do próprio estabelecimento para profissionais e trabalhos. Use fotos de referência apenas quando houver direitos e contexto claros. Reserve o enquadramento das imagens e adie o carregamento das que ficam abaixo da dobra.
 
@@ -44,9 +49,9 @@ Escopo: apresentação interna, sem mudança em endpoints, estados, permissões,
 
 Referência observada: [agenda semanal do Fresha](https://www.fresha.com/help-center/knowledge-base/calendar/102254-how-you-see-your-calendar), com barra de ferramentas compacta, área de agenda contínua e cores por situação. Adaptação de princípios, não reprodução literal da marca ou de funcionalidades ausentes.
 
-Direção: ferramenta de bancada no computador, com navegação persistente, linhas de leitura alinhadas e menos altura gasta em apresentação. Mantém a marca amarela e o carvão. Sidebar 224px; conteúdo flexível com respiro lateral de 32px (40px acima de 1700px), reduzido a 24px em desktop estreito e 16px em celular. Cabeçalho de 88px/76px; controles 44px, com botões de linha desktop de 36px e controles compactos de agenda de 40px. Texto 12px metadados, 14px interface, 16px corpo, 18px seção, 20px saudação/mobile, 24px título, 26px indicador mobile, 30px indicador desktop. Raios 7px controles, 10px superfícies, 14px diálogo. Espaços 4/8/12/16/20/24/32/40px.
+Direção: ferramenta de bancada no computador, com navegação persistente, linhas de leitura alinhadas e menos altura gasta em apresentação. Usa o azul Fluxo e a seleção em menta. Sidebar 224px; conteúdo flexível com respiro lateral de 32px (40px acima de 1700px), reduzido a 24px em desktop estreito e 16px em celular. Cabeçalho de 88px/76px; controles 44px, com botões de linha desktop de 36px e controles compactos de agenda de 40px. Texto 12px metadados, 14px interface, 16px corpo, 18px seção, 20px saudação/mobile, 24px título, 26px indicador mobile, 30px indicador desktop. Raios 7px controles, 10px superfícies, 14px diálogo. Espaços 4/8/12/16/20/24/32/40px.
 
-Tokens `--ws-*` no stylesheet são a fonte de valores desta camada: superfície clara #fff, apoio #f8f9fb, borda #e1e4ea, texto #202329, secundário #606771; sidebar #191b20, separador #30333a, texto #c2c7cf e secundário #929ba8. Seleção #303425 com texto #e5ed38. Semântica claro: amarelo #f6f8de/#586019, alerta #fff4e4/#92541b, sucesso #eaf5ef/#256b4b, andamento #edf2fc/#365f9d, cancelamento #fceef0/#a53c4b. O tema escuro tem pares próprios declarados no mesmo arquivo, sem fundos brancos fixos nos novos componentes.
+Use as variáveis `--ws-*` de `panel-workspace.css` com as cores de `fluxo.css`. Em modo escuro, a barra lateral usa `#0D1D43` e as superfícies usam `#142039`. Preserve as cores semânticas de alerta, sucesso, andamento e cancelamento.
 
 Motion: retorno seco e rápido de ferramenta de trabalho; hover 140ms, press 80ms, diálogo 220ms, curva cubic-bezier(.2,0,0,1). Press reduz escala a .98 com leve escurecimento; reduced motion mantém somente feedback de cor. Não adiciona movimento ocioso. O resumo elimina destaque duplicado, a equipe perde sombras e retratos grandes, e a agenda usa faixas de cor legíveis com texto de situação.
 
@@ -65,7 +70,7 @@ Verificar desktop 1024/1440/1920px, tablet 768px e telefone 360/390px, temas cla
 
 ### Painel e Insights
 
-O menu usa carvão nos dois temas. O amarelo identifica a seção aberta, a ação principal e os pontos de destaque nos gráficos. No resumo, o próximo horário e os atalhos para agendar aparecem antes das métricas.
+O menu usa azul no modo claro e marinho no modo escuro. O menta identifica a seção aberta. No resumo, o próximo horário e os atalhos para agendar aparecem antes das métricas.
 
 Em Insights, mantenha os filtros acima dos gráficos. Coloque o total perto da série correspondente e reserve os valores pontuais para toque, mouse, teclado e tabela. O faturamento diário vem da soma dos serviços concluídos no dia. O acumulado soma esses valores em centavos. A média do período em curso considera os dias ou meses transcorridos, inclusive os sem movimento.
 

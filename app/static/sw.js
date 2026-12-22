@@ -1,8 +1,13 @@
-const CACHE_NAME = 'cortaflow-shell-20260801-brand-v2';
+const CACHE_NAME = 'cortaflow-shell-fluxo-1';
 const APP_SHELL = [
   '/painel',
   '/styles.css',
   '/app.js',
+  '/booking-themes.js?v=1',
+  '/fluxo.css?v=1',
+  '/assets/fluxo-logo.svg',
+  '/assets/fluxo-icon.svg',
+  '/assets/fluxo-blue.svg',
   '/manifest.webmanifest',
   '/icons/favicon-32.png',
   '/icons/apple-touch-icon.png',

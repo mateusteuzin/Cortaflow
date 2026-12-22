@@ -10,6 +10,11 @@ CREATE TABLE IF NOT EXISTS barbearias (
  nome VARCHAR(160) NOT NULL, slug VARCHAR(160) UNIQUE NOT NULL, telefone VARCHAR(30), endereco TEXT, cnpj VARCHAR(24), logo_url TEXT,
  email_notificacoes VARCHAR(254), notificar_novos_agendamentos BOOLEAN NOT NULL DEFAULT TRUE,
  public_booking_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ booking_theme text NOT NULL DEFAULT 'fluxo'
+    CHECK (booking_theme IN ('fluxo','jade','noite','ambar','iris','rosa','terra','lima')
+           OR booking_theme ~ '^#[0-9A-Fa-f]{6}$'),
+  booking_mode text NOT NULL DEFAULT 'light'
+    CHECK (booking_mode IN ('light','dark','auto')),
  plano_ativo BOOLEAN DEFAULT TRUE, data_assinatura DATE DEFAULT CURRENT_DATE,
  subscription_plan VARCHAR(24), subscription_status VARCHAR(24) NOT NULL DEFAULT 'active',
  stripe_customer_id VARCHAR(120), stripe_subscription_id VARCHAR(120),

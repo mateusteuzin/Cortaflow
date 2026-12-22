@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cliente.css?v=reserva-3">
+  <link rel="stylesheet" href="/fluxo.css?v=1">
 </head>
 <body data-product="booking">
   <header class="topbar">
@@ -28,6 +29,10 @@
           <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>
         </svg>
       </a>
+      <button id="booking-mode" type="button" hidden aria-label="Alternar modo de cor">
+        <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z"/></svg>
+        <svg viewBox="0 0 24 24" class="sun" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5"/></svg>
+      </button>
       <div class="topbar-actions">
         <span class="status-chip"><i></i> Agenda online</span>
         <button class="text-button" id="find" type="button">Minhas reservas <span aria-hidden="true">↗</span></button>
@@ -123,6 +128,7 @@
   </section>
 
   <dialog id="lookup" aria-labelledby="lookup-title"><form method="dialog"><div class="dialog-head"><h2 id="lookup-title">Minhas reservas</h2><button value="cancel" class="close" type="submit" aria-label="Fechar">×</button></div><p class="dialog-copy">Fale com a barbearia para consultar ou alterar seu atendimento.</p><a id="lookup-whatsapp" class="primary link-button" target="_blank" rel="noopener" hidden>Falar no WhatsApp</a><p id="lookup-unavailable" class="helper" hidden>Esta barbearia ainda não informou um número de contato nesta página.</p></form></dialog>
-  <script src="/cliente.js?v=reserva-3"></script>
+  <script src="/booking-themes.js?v=1"></script>
+  <script src="/cliente.js?v=fluxo-1"></script>
 </body>
 </html>
