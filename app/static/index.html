@@ -377,12 +377,12 @@
               <h3 id="subscription-plan-name">Sem assinatura</h3>
               <p id="subscription-description">Escolha um plano para liberar todos os recursos do painel.</p>
             </div>
-            <div class="subscription-renewal"><small>PRÓXIMA RENOVAÇÃO</small><strong id="subscription-renewal-date">—</strong><span id="subscription-renewal-note">Cobrança mensal segura pela Stripe</span></div>
+            <div class="subscription-renewal"><small id="subscription-renewal-label">PRÓXIMA RENOVAÇÃO</small><strong id="subscription-renewal-date">—</strong><span id="subscription-renewal-note">Cobrança mensal segura pela Stripe</span></div>
             <div class="subscription-actions"><button id="manage-subscription" class="button button-outline hidden" type="button">Gerenciar cobrança na Stripe</button><button id="cancel-subscription" class="button button-outline hidden" type="button">Cancelar assinatura</button></div>
           </section>
           <div class="subscription-plans">
             <article data-subscription-card="essencial"><span>ESSENCIAL</span><h3>R$ 29,90<small>/mês</small></h3><p>1 profissional</p><ul><li>Agenda e clientes</li><li>Confirmação por e-mail</li><li>Visão financeira básica</li></ul><button class="button button-outline" data-subscription-plan="essencial" type="button">Escolher Essencial</button></article>
-            <article class="recommended" data-subscription-card="profissional"><b>MAIS ESCOLHIDO</b><span>PROFISSIONAL</span><h3>R$ 44,90<small>/mês</small></h3><p>Até 2 profissionais</p><ul><li>WhatsApp + e-mail</li><li>Equipe e comissões</li><li>Relatórios completos</li></ul><button class="button button-primary" data-subscription-plan="profissional" type="button">Escolher Profissional</button></article>
+            <article class="recommended" data-subscription-card="profissional"><span>PROFISSIONAL</span><h3>R$ 44,90<small>/mês</small></h3><p>Até 2 profissionais</p><ul><li>WhatsApp + e-mail</li><li>Equipe e comissões</li><li>Relatórios completos</li></ul><button class="button button-primary" data-subscription-plan="profissional" type="button">Escolher Profissional</button></article>
             <article data-subscription-card="premium"><span>PREMIUM</span><h3>R$ 64,90<small>/mês</small></h3><p>Equipe ilimitada</p><ul><li>Relatórios mensais e anuais</li><li>Comparativos avançados</li><li>Indicadores por profissional</li></ul><button class="button button-outline" data-subscription-plan="premium" type="button">Escolher Premium</button></article>
           </div>
           <p class="subscription-security">Pagamento e dados de cobrança processados com segurança pela Stripe. O CortaFlow não armazena dados do cartão.</p>
@@ -503,6 +503,6 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221-acerto"></script>
+  <script src="/app.js?v=assinatura-20261222"></script>
 </body>
 </html>

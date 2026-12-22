@@ -87,7 +87,7 @@ async function api(path, options = {}) {
       const detail = Array.isArray(data?.detail)
         ? String(data.detail[0]?.msg || '').replace(/^Value error,\s*/i, '')
         : data?.detail;
-      throw new Error(detail || 'Não foi possível concluir a operação.');
+      throw Object.assign(new Error(detail || 'Não foi possível concluir a operação.'), { status: response.status });
     }
     return data;
   } catch (error) {
@@ -428,6 +428,11 @@ async function start() {
       return;
     }
     const confirmedCheckout = await confirmCheckout();
+    if (confirmedCheckout === 'pending') {
+      document.body.classList.add('subscription-locked');
+      show('assinatura');
+      return;
+    }
     subscription = confirmedCheckout ? await api('/billing/subscription') : sessionContext.assinatura;
     applyPlanAccess(subscription);
     if (!subscription.active) {
@@ -458,10 +463,15 @@ async function confirmCheckout() {
   const checkout = params.get('checkout');
   const sessionId = params.get('session_id');
   if (checkout === 'sucesso' && sessionId) {
-    await api('/billing/confirm', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: sessionId })
-    });
+    try {
+      await api('/billing/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ session_id: sessionId })
+      });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      return 'pending';
+    }
     localStorage.removeItem('selectedPlan');
     toast('Assinatura confirmada. Seu painel está liberado.');
   } else if (checkout === 'cancelado') {
@@ -471,9 +481,46 @@ async function confirmCheckout() {
   return checkout === 'sucesso' && Boolean(sessionId);
 }
 
+function subscriptionState(data) {
+  const ended = !data.active && ['canceled', 'incomplete_expired'].includes(data.status);
+  const trial = data.active && data.status === 'trialing';
+  const ending = data.active && data.cancel_at_period_end;
+  const pending = !data.active && data.managed_by_stripe && !ended;
+  let label = 'PRÓXIMA RENOVAÇÃO';
+  let badge = 'ASSINATURA ATIVA';
+  let note = data.current_period_end ? 'Renovação automática mensal' :
+    (data.managed_by_stripe ? 'Aguardando a data do próximo ciclo.' : 'Plano administrativo sem cobrança');
+  if (!data.active) {
+    badge = ended ? 'ASSINATURA ENCERRADA' : pending ? 'VERIFIQUE SUA COBRANÇA' : 'SEM ASSINATURA';
+    label = 'RENOVAÇÃO';
+    note = ended ? 'Escolha o plano mensal para voltar. A reativação não inclui outro teste grátis.' :
+      pending ? 'Confira o pagamento da assinatura existente na Stripe.' : 'Escolha um plano para começar.';
+  } else if (ending) {
+    badge = 'CANCELAMENTO AGENDADO';
+    label = 'ACESSO ATÉ';
+    note = 'A assinatura não será renovada depois desta data.';
+  } else if (trial) {
+    badge = 'TESTE GRÁTIS';
+    label = 'FIM DO TESTE';
+    note = 'Sem uma forma de pagamento, o teste termina nesta data e o acesso é encerrado.';
+  }
+  return { badge, label, note, ended, trial, ending, pending };
+}
+
 async function loadSubscription() {
-  $('#subscription-loading').classList.remove('hidden');
+  const loading = $('#subscription-loading');
+  loading.classList.remove('hidden');
   $('#subscription-content').classList.add('hidden');
+  const params = new URLSearchParams(location.search);
+  if (params.get('checkout') === 'sucesso' && params.has('session_id')) {
+    loading.textContent = 'Aguardando a confirmação da Stripe. Não faça outro pagamento. ';
+    const retry = document.createElement('button');
+    retry.className = 'button button-outline';
+    retry.textContent = 'Verificar novamente';
+    retry.onclick = () => location.reload();
+    loading.append(retry);
+    return;
+  }
   subscription = await api('/billing/subscription');
   applyPlanAccess(subscription);
   renderAccountSubscription(subscription);
@@ -488,14 +535,16 @@ async function loadSubscription() {
   $('#subscription-description').textContent = descriptions[subscription.plan] || (active
     ? 'Sua conta existente continua com acesso liberado.'
     : 'Escolha um plano abaixo para liberar todos os recursos do painel.');
+  const state = subscriptionState(subscription);
   const badge = $('#subscription-status-badge');
-  badge.textContent = active ? (subscription.cancel_at_period_end ? 'CANCELAMENTO AGENDADO' : 'ASSINATURA ATIVA') : 'AGUARDANDO ASSINATURA';
+  badge.textContent = state.badge;
   badge.classList.toggle('inactive', !active || subscription.cancel_at_period_end);
-  const renewal = subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString('pt-BR') : 'Sem renovação';
-  $('#subscription-renewal-date').textContent = renewal;
-  $('#subscription-renewal-note').textContent = subscription.cancel_at_period_end
-    ? 'O acesso permanece até esta data'
-    : (subscription.current_period_end ? 'Renovação automática mensal' : 'Plano administrativo sem cobrança');
+  $('#subscription-renewal-label').textContent = state.label;
+  $('#subscription-renewal-date').textContent = active && subscription.current_period_end
+    ? new Date(subscription.current_period_end).toLocaleDateString('pt-BR') : '—';
+  $('#subscription-renewal-note').textContent = state.note;
+  $('#manage-subscription').textContent = state.trial && !state.ending
+    ? 'Gerenciar forma de pagamento' : 'Gerenciar cobrança na Stripe';
   $('#manage-subscription').classList.toggle('hidden', !subscription.managed_by_stripe);
   const cancelButton = $('#cancel-subscription');
   cancelButton.classList.toggle('hidden', subscription.cancel_at_period_end || !active);
@@ -504,8 +553,9 @@ async function loadSubscription() {
     const current = active && card.dataset.subscriptionCard === subscription.plan;
     card.classList.toggle('current', current);
     const button = card.querySelector('[data-subscription-plan]');
-    button.disabled = current;
-    button.textContent = current ? 'Plano atual' : (subscription.managed_by_stripe ? 'Alterar plano' : 'Escolher plano');
+    button.disabled = current || state.pending;
+    button.textContent = current ? 'Plano atual' : state.ended ? 'Reativar na Stripe' :
+      state.pending ? 'Pagamento pendente' : subscription.managed_by_stripe ? 'Alterar plano' : 'Escolher plano';
   });
   $('#subscription-loading').classList.add('hidden');
   $('#subscription-content').classList.remove('hidden');
@@ -519,6 +569,7 @@ function subscriptionDate(value) {
 }
 
 function renderAccountSubscription(data) {
+  const state = subscriptionState(data || {});
   const names = { essencial: 'Plano Essencial', profissional: 'Plano Profissional', premium: 'Plano Premium' };
   const planName = names[data?.plan] || data?.plan_name || (data?.active ? 'Acesso ativo sem plano vinculado' : 'Sem assinatura ativa');
   const renewal = subscriptionDate(data?.current_period_end);
@@ -530,21 +581,17 @@ function renderAccountSubscription(data) {
     : (data?.active
       ? `Seu acesso está liberado${started ? ` desde ${started}` : ''}, mas o plano de cobrança ainda não foi vinculado.`
       : 'Escolha um plano para ativar todos os recursos do CortaFlow.');
-  badge.textContent = data?.active
-    ? (data.cancel_at_period_end ? 'CANCELAMENTO AGENDADO' : 'ASSINATURA ATIVA')
-    : 'ASSINATURA INATIVA';
+  badge.textContent = state.badge;
   badge.classList.toggle('inactive', !data?.active || Boolean(data?.cancel_at_period_end));
-  $('#account-subscription-date-label').textContent = data?.cancel_at_period_end ? 'ACESSO DISPONÍVEL ATÉ' : 'PRÓXIMA RENOVAÇÃO';
-  $('#account-subscription-date').textContent = renewal || 'Não cadastrada';
-  $('#account-subscription-note').textContent = renewal
-    ? (data.cancel_at_period_end ? 'A assinatura não será renovada depois desta data.' : 'Consulte cobranças e renovação em Minha assinatura.')
-    : (data?.managed_by_stripe
-      ? 'Aguardando a Stripe informar o próximo ciclo.'
-      : 'Renove ou vincule um plano em Minha assinatura.');
+  $('#account-subscription-date-label').textContent = state.label;
+  $('#account-subscription-date').textContent = data?.active && renewal ? renewal : '—';
+  $('#account-subscription-note').textContent = state.note;
 }
 
 async function chooseSubscription(plan, button) {
-  if (subscription?.managed_by_stripe) {
+  const state = subscriptionState(subscription);
+  if (state.pending) return;
+  if (subscription.managed_by_stripe && !state.ended) {
     const original = button.textContent;
     button.disabled = true;
     button.textContent = 'Alterando plano...';
@@ -566,7 +613,7 @@ async function chooseSubscription(plan, button) {
     localStorage.setItem('selectedPlan', plan);
     const result = await api('/billing/checkout', {
       method: 'POST',
-      body: JSON.stringify({ plan })
+      body: JSON.stringify(state.ended ? { plan, reactivate: true } : { plan })
     });
     location.href = result.url;
   } catch (error) {

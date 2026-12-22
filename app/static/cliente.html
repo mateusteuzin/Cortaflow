@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cliente.css?v=blackbarber-mobile-calendar-1">
+  <link rel="stylesheet" href="/cliente.css?v=reserva-3">
 </head>
 <body data-product="booking">
   <header class="topbar">
@@ -22,6 +22,11 @@
         <img class="identity-logo shop-logo" src="/assets/cortaflow-icon-default.png" alt="" width="52" height="52">
         <span id="shop-initials" class="visually-hidden">CF</span>
         <span class="identity-copy"><strong id="shop-name">CORTAFLOW</strong><small id="shop-address">Studio &amp; Grooming</small></span>
+      </a>
+      <a id="mobile-map" target="_blank" rel="noopener" aria-label="Abrir endereço no Google Maps" hidden>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>
+        </svg>
       </a>
       <div class="topbar-actions">
         <span class="status-chip"><i></i> Agenda online</span>
@@ -34,7 +39,8 @@
     <div id="booking" class="booking-section">
       <aside class="booking-intro" aria-label="Informações da barbearia">
         <img id="booking-cover" alt="" fetchpriority="high">
-        <div><p class="booking-intro-label">Agenda online</p><p class="booking-intro-name shop-brand-name">CortaFlow</p><a id="shop-map" target="_blank" rel="noopener" hidden>Ver localização <span aria-hidden="true">↗</span></a></div>
+        <div><p class="booking-intro-name shop-brand-name">CortaFlow</p><p id="intro-address"></p><a id="shop-map" target="_blank" rel="noopener" hidden>Ver no mapa <span aria-hidden="true">↗</span></a></div>
+        <dl id="booking-recap" hidden></dl>
       </aside>
       <section class="booking-shell" aria-label="Formulário de agendamento">
         <div class="progress">
@@ -67,11 +73,12 @@
                     <button type="button" id="next-month" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
                   </div>
                 </div>
+                <p class="calendar-prompt">Escolha um dia para consultar os horários.</p>
                 <div class="calendar-weekdays" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
                 <div id="calendar-days" class="calendar-days" role="group" aria-labelledby="calendar-month"></div>
               </div>
             </div>
-            <div id="time-block" class="field-block" hidden><div class="field-row"><h3>Horários disponíveis</h3><small id="slot-count"></small></div><p id="selected-slot-date" class="selected-slot-date"></p><div id="slot-periods" class="slot-periods" role="group" aria-label="Filtrar horários por turno" hidden></div><div id="slots" class="slot-grid" aria-live="polite"><p class="helper">Escolha um serviço e um profissional.</p></div></div>
+            <div id="time-block" class="field-block" hidden><div class="field-row"><h3 tabindex="-1">Horários disponíveis</h3><small id="slot-count"></small></div><p id="selected-slot-date" class="selected-slot-date"></p><div id="slot-periods" class="slot-periods" role="group" aria-label="Filtrar horários por turno" hidden></div><div id="slots" class="slot-grid" aria-live="polite"><p class="helper">Escolha um serviço e um profissional.</p></div></div>
             <div id="booking-actions" class="booking-actions" hidden>
               <p id="booking-selection" class="booking-selection" role="status" hidden></p>
               <p class="error" role="alert"></p>
@@ -80,7 +87,7 @@
           </section>
 
           <section class="step hidden" data-step="2">
-            <button class="back" type="button" data-back="1">← Voltar</button><h2>Como podemos falar com você?</h2><p class="description">Usaremos seus dados somente para identificar e confirmar esta reserva.</p>
+            <div class="details-recap"><p id="details-summary"></p><button class="back" type="button" data-back="1">Alterar horário</button></div>
             <label class="input-label" for="name">Nome completo<input id="name" autocomplete="name" required placeholder="Como devemos chamar você?"></label>
             <label class="input-label" for="phone">WhatsApp<input id="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="(00) 00000-0000"><small>Usado para contato sobre sua reserva.</small></label>
             <label class="input-label" for="client-email">E-mail<input id="client-email" type="email" inputmode="email" autocomplete="email" required placeholder="voce@email.com"><small>Enviaremos os detalhes da reserva para este e-mail.</small></label>
@@ -91,7 +98,7 @@
           </section>
 
           <section class="step hidden" data-step="3">
-            <button class="back" type="button" data-back="2">← Voltar</button><h2>Confira os dados da reserva</h2><div id="review" class="review"></div><p class="error" role="alert"></p><button id="confirm" class="primary" type="button"><span>Confirmar meu agendamento</span><b>✓</b></button>
+            <div class="review-actions"><button class="back" type="button" data-back="1">Alterar horário</button><button class="back" type="button" data-back="2">Editar meus dados</button></div><div id="review" class="review"></div><p class="error" role="alert"></p><button id="confirm" class="primary" type="button"><span>Confirmar meu agendamento</span><b>✓</b></button>
           </section>
         </div>
       </section>
@@ -116,6 +123,6 @@
   </section>
 
   <dialog id="lookup" aria-labelledby="lookup-title"><form method="dialog"><div class="dialog-head"><h2 id="lookup-title">Minhas reservas</h2><button value="cancel" class="close" type="submit" aria-label="Fechar">×</button></div><p class="dialog-copy">Fale com a barbearia para consultar ou alterar seu atendimento.</p><a id="lookup-whatsapp" class="primary link-button" target="_blank" rel="noopener" hidden>Falar no WhatsApp</a><p id="lookup-unavailable" class="helper" hidden>Esta barbearia ainda não informou um número de contato nesta página.</p></form></dialog>
-  <script src="/cliente.js?v=blackbarber-mobile-calendar-2"></script>
+  <script src="/cliente.js?v=reserva-3"></script>
 </body>
 </html>

@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0d0b">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=20260801-round">
   <link rel="icon" href="/icons/favicon.ico?v=20260801-round">
@@ -11,7 +10,6 @@
   <title>CortaFlow: Agenda Online e Gestão para Barbearias</title>
   <meta name="description" content="CortaFlow é o sistema brasileiro de agenda online e gestão para barbearias: agendamentos, profissionais, clientes, serviços, comissões e financeiro.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://cortaflow.com.br/">
   <meta property="og:title" content="CortaFlow: Agenda Online e Gestão para Barbearias">
   <meta property="og:description" content="Sistema brasileiro de agenda online e gestão para barbearias com agendamentos, profissionais, clientes, serviços, comissões e controle financeiro.">
   <meta property="og:url" content="https://cortaflow.com.br/">
@@ -94,308 +92,151 @@
   <link rel="stylesheet" href="/landing.css?v=20260731-auth-restore">
   <link rel="stylesheet" href="/landing-agency.css?v=20260801-phone-float">
   <link rel="stylesheet" href="/cortaflow-2026.css?v=20260801-phone-frame-v4">
+  <link rel="preload" href="/assets/anton.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/vitrine.css?v=studio-2">
 </head>
 <body>
-  <header class="site-header">
+  <header class="site-header" id="masthead">
     <a class="site-logo" href="#inicio" aria-label="CortaFlow — início">
       <img class="site-logo-official" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow — agendamento para barbearias">
     </a>
     <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
-      <a href="#produto">Produto</a><a href="#recursos">Funcionalidades</a><a href="#planos">Planos</a><a href="#seguranca">Segurança</a><a href="#duvidas">Dúvidas</a>
+      <a href="#produto">Simular reserva</a><a href="#demonstracao">Conhecer o painel</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a>
       <div class="mobile-nav-actions">
         <button class="mobile-login" data-auth="login" type="button">Entrar no painel</button>
         <button class="header-cta" data-auth="register" type="button">Criar conta <span>→</span></button>
       </div>
     </nav>
     <div class="header-actions">
-      <button class="login-link" data-auth="login" type="button">Entrar <span aria-hidden="true">↗</span></button>
-      <button class="header-cta" data-auth="register" type="button">Criar conta <span aria-hidden="true">→</span></button>
+      <button class="login-link" data-auth="login" type="button">Entrar</button>
+      <button class="header-cta" data-auth="register" type="button">Testar grátis</button>
     </div>
-    <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button>
+    <button id="menu-toggle" aria-controls="site-nav" class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button>
   </header>
 
-  <main>
-    <section id="inicio" class="hero">
-      <div class="hero-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="container hero-grid">
-        <div class="hero-copy" data-reveal>
-          <span class="kicker"><i></i> GESTÃO COMPLETA PARA BARBEARIAS</span>
-          <h1>Menos horários perdidos.<br><em>Mais clientes na cadeira.</em></h1>
-          <p>Centralize agenda, equipe, clientes, confirmações e caixa em uma plataforma feita para a rotina da sua barbearia.</p>
-          <div class="hero-actions">
-            <button class="btn btn-gold" data-auth="register" type="button">Testar grátis por 14 dias <span>→</span></button>
-            <a class="btn btn-ghost" href="#demonstracao"><span class="play-mark">▶</span> Ver demonstração</a>
-          </div>
-          <p class="hero-microcopy">14 dias grátis • sem cartão • R$ 0 hoje • cancele quando quiser</p>
+  <main class="vitrine">
+    <section id="inicio" class="shopfront">
+      <div class="wrap studio">
+        <div class="headline">
+          <div class="studio-label"><i aria-hidden="true"></i>Agenda online para barbearias</div>
+          <h1>Você corta.<br><em>A gente agenda.</em></h1>
         </div>
-
-        <div class="product-visual hero-product-preview" data-reveal aria-label="Painel real do CortaFlow">
-          <div class="browser-preview">
-            <div class="browser-preview-bar" aria-hidden="true"><span></span><span></span><span></span><b>app.cortaflow.com.br</b></div>
-            <img src="/assets/showcase/dashboard-preview-2026.png" width="1818" height="868" loading="eager" decoding="async" fetchpriority="high" alt="Resumo do dia no painel CortaFlow">
-          </div>
-          <div class="hero-phone-float" aria-label="CortaFlow no celular"><div class="bento-phone-shadow"></div><div class="bento-phone-device"><div class="bento-phone-speaker"></div><div class="bento-phone-screen"><img src="/assets/showcase/mobile-dashboard-preview-2026.png?v=20260801-mobile" loading="eager" alt="Painel CortaFlow no celular"></div></div></div>
+        <div class="machine" aria-hidden="true">
+          <svg viewBox="0 0 600 600" fill="none" class="machine-emblem">
+            <circle cx="300" cy="300" r="277" stroke="currentColor" opacity=".23" stroke-dasharray="1 6.25" stroke-width="8"/>
+            <circle cx="300" cy="300" r="259" stroke="currentColor" opacity=".18"/>
+            <path fill="currentColor" d="M525 219A239 239 0 1 0 99 430L226 344A92 92 0 1 1 387 266Z"/>
+            <path fill="currentColor" d="M108 449A239 239 0 0 0 527 377L375 360A92 92 0 0 1 255 381Z"/>
+          </svg>
+          <img class="clipper" src="/assets/cortaflow-clipper.webp" alt="" width="1400" height="1400" fetchpriority="high">
         </div>
-      </div>
-      <div class="trust-strip">
-        <div class="container">
-          <span><i>01</i><b>Agenda online<small>24 horas</small></b></span>
-          <span><i>02</i><b>Acesso individual<small>para profissionais</small></b></span>
-          <span><i>03</i><b>Confirmações<small>automáticas</small></b></span>
-          <span><i>04</i><b>Pagamento seguro<small>pela Stripe</small></b></span>
-          <span><i>05</i><b>Computador e celular<small>onde você trabalha</small></b></span>
+        <div class="pitch">
+          <p>O cliente marca pelo link. Você acompanha os horários, as comissões e o caixa pelo celular.</p>
+          <div class="pitch-actions">
+            <button type="button" class="start" data-auth="register">Testar grátis por 14 dias <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
+            <a href="#produto">Simular uma reserva <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M4 13l8 8 8-8"/></svg></a>
+          </div>
+          <small>Sem cartão. Planos a partir de R$ 29,90 por mês.</small>
         </div>
       </div>
     </section>
-
-    <section id="produto" class="section product-section" aria-labelledby="o-que-e-cortaflow">
-      <div class="container editorial-heading" data-reveal>
-        <span class="section-index">01 / PRODUTO</span>
-        <div><h2 id="o-que-e-cortaflow">O que é o CortaFlow?</h2><p>O CortaFlow é um sistema brasileiro de agenda online e gestão para barbearias. A plataforma reúne agendamentos, profissionais, clientes, serviços, comissões, confirmações e controle financeiro.</p></div>
-      </div>
-      <div class="container bento-grid">
-        <article class="bento-card bento-agenda" data-reveal>
-          <div class="bento-copy"><span>AGENDA INTELIGENTE</span><h3>Enxergue o dia inteiro sem procurar informação.</h3><p>Horários, serviços e responsáveis organizados em uma única visão.</p></div>
-          <div class="mini-week"><header><b>Julho</b><span>Hoje</span></header><div class="week-days"><i>S<small>27</small></i><i>T<small>28</small></i><i class="active">Q<small>29</small></i><i>Q<small>30</small></i><i>S<small>31</small></i></div><div class="week-booking"><time>09:30</time><span><b>Corte + barba</b><small>Mateus · 60 min</small></span><em>Confirmado</em></div><div class="week-booking"><time>10:40</time><span><b>Degradê</b><small>Otávio · 40 min</small></span><em>Agendado</em></div></div>
-        </article>
-        <article class="bento-card bento-metric" data-reveal><span>OCUPAÇÃO HOJE</span><strong>78<sup>%</sup></strong><div class="metric-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Seus horários mais procurados, visíveis de relance.</p></article>
-        <article class="bento-card bento-message" data-reveal><div class="message-icon">✓</div><span>CONFIRMAÇÃO ENVIADA</span><h3>“Seu horário está reservado para amanhã, às 09:30.”</h3><p>Menos faltas e menos mensagens repetidas.</p><small>WhatsApp Business · agora</small></article>
-        <article class="bento-card bento-revenue" data-reveal><div><span>FATURAMENTO</span><strong>R$ 18.420</strong><small>+12,4% no mês</small></div><svg viewBox="0 0 480 130" aria-label="Gráfico de faturamento"><path d="M0 112 C55 105 64 86 110 92 S170 53 218 66 S290 40 330 46 S412 12 480 20"/><path class="area" d="M0 112 C55 105 64 86 110 92 S170 53 218 66 S290 40 330 46 S412 12 480 20 V130 H0Z"/></svg></article>
-      </div>
-    </section>
-
-    <section id="recursos" class="section connected-section">
-      <div class="container connected-shell">
-        <header class="connected-heading" data-reveal>
-          <div>
-            <span class="connected-kicker">TUDO CONECTADO</span>
-            <h2>Do primeiro horário<br>ao fechamento. <em>Um único fluxo.</em></h2>
+    <section id="produto" class="try-booking" aria-labelledby="try-heading">
+      <div class="wrap try-layout">
+        <div>
+          <h2 id="try-heading">Do jeito que seu cliente vê.</h2>
+          <p>Compartilhe seu link no Instagram ou WhatsApp. Quem abre já vê os serviços, os preços e os horários disponíveis.</p>
+          <p class="try-help">Experimente com dados de exemplo. A simulação funciona sem cadastro e não ocupa horários.</p>
+        </div>
+        <div class="try-sheet">
+          <form id="sample-booking">
+            <fieldset><legend>Escolha o serviço</legend>
+              <label><input type="radio" name="service" value="Corte degradê" checked><img src="/assets/service-degrade.webp" alt="" width="64" height="56"><span>Corte degradê<small>40 min</small></span><b>R$ 30</b></label>
+              <label><input type="radio" name="service" value="Corte e barba"><img src="/assets/service-combo.webp" alt="" width="64" height="56"><span>Corte e barba<small>60 min</small></span><b>R$ 50</b></label>
+            </fieldset>
+            <fieldset class="sample-hours"><legend>Horários de amanhã</legend>
+              <div id="sample-slots"></div>
+            </fieldset>
+            <button class="start" type="submit">Simular reserva</button>
+          </form>
+          <div id="sample-result" hidden>
+            <h3 tabindex="-1">Reserva simulada</h3>
+            <p id="sample-summary"></p>
+            <p>Na sua barbearia, o horário aparece na agenda do profissional e o cliente recebe a confirmação por e-mail.</p>
+            <button class="start" type="button" data-auth="register">Criar minha agenda</button>
+            <button class="try-again" type="button">Simular outro horário</button>
           </div>
-          <p>O que acontece no balcão, na agenda e no caixa continua no mesmo lugar — claro para você e para toda a equipe.</p>
-        </header>
-
-        <div class="connected-layout">
-          <article class="flow-stage" data-reveal aria-label="Fluxo integrado do CortaFlow">
-            <div class="flow-stage-top">
-              <span class="flow-live"><i></i> Operação ao vivo</span>
-              <span>Hoje · 27 jul</span>
-            </div>
-
-            <div class="flow-canvas">
-              <div class="flow-track" aria-hidden="true"><i></i></div>
-
-              <div class="flow-node flow-node-client">
-                <span class="flow-step">01</span>
-                <div class="flow-avatar">MC</div>
-                <div><small>CLIENTE</small><b>Marcos confirmou</b><span>09:30 · Corte + barba</span></div>
-                <i class="flow-check">✓</i>
-              </div>
-
-              <div class="flow-node flow-node-agenda">
-                <span class="flow-step">02</span>
-                <div class="flow-date"><small>JUL</small><b>27</b></div>
-                <div><small>AGENDA</small><b>Horário reservado</b><span>Sem conflito na equipe</span></div>
-                <span class="flow-status">CONFIRMADO</span>
-              </div>
-
-              <div class="flow-node flow-node-pro">
-                <span class="flow-step">03</span>
-                <img src="/assets/professional-mateus.webp" alt="">
-                <div><small>RESPONSÁVEL</small><b>Mateus</b><span>Próximo atendimento</span></div>
-                <span class="flow-time">09:30</span>
-              </div>
-            </div>
-
-            <footer class="flow-stage-footer">
-              <span><i></i> Confirmação enviada</span>
-              <span><i></i> Agenda atualizada</span>
-              <span><i></i> Resultado registrado</span>
-            </footer>
-          </article>
-
-          <aside class="connected-insights">
-            <article class="insight-card insight-primary" data-reveal>
-              <span class="insight-label">VISÃO DO DIA</span>
-              <div class="insight-value"><strong>12</strong><span>horários<br>confirmados</span></div>
-              <div class="insight-progress"><i></i></div>
-              <p>Equipe e agenda olhando para a mesma operação.</p>
-            </article>
-
-            <article class="insight-card insight-result" data-reveal>
-              <div>
-                <span class="insight-label">FECHAMENTO DO MÊS</span>
-                <strong>R$ 18.420</strong>
-                <small>resultado consolidado</small>
-              </div>
-              <svg viewBox="0 0 220 72" role="img" aria-label="Evolução do resultado no mês">
-                <path class="insight-grid-line" d="M0 60H220M0 34H220"/>
-                <path class="insight-line" d="M0 59 C24 55 31 43 54 46 S87 31 110 36 S145 17 166 24 S198 9 220 11"/>
-              </svg>
-            </article>
-          </aside>
-        </div>
-
-        <div class="connected-note" data-reveal>
-          <span>01 — AGENDA</span><i></i><span>02 — EQUIPE</span><i></i><span>03 — RESULTADO</span>
         </div>
       </div>
     </section>
-
-    <template id="recursos-legado">
-      <div class="container">
-        <div class="section-heading"><div class="section-intro"><span class="kicker">TUDO CONECTADO</span><h2>Do primeiro horário ao fechamento do mês.</h2></div><p>Recursos pensados para reduzir tarefas repetitivas e dar clareza sobre o que acontece na barbearia.</p></div>
-        <div class="feature-grid">
-          <article class="feature-card product-card">
-            <div class="feature-copy"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></div><span>AGENDA INTELIGENTE</span><h3>Seu dia inteiro, sem conflito de horários.</h3><p>Visualize profissionais, serviços e horários em uma agenda centralizada e fácil de operar.</p></div>
-            <div class="product-shot agenda-shot">
-              <div class="shot-bar"><span>Agenda de hoje</span><b>23 de julho</b><i>+ Novo horário</i></div>
-              <div class="schedule-row"><time>09:30</time><img src="/assets/service-combo.webp" alt=""><div><b>Corte + Barba</b><small>Lucas • 60 min</small></div><em>Confirmado</em></div>
-              <div class="schedule-row"><time>10:40</time><img src="/assets/service-degrade.webp" alt=""><div><b>Corte degradê</b><small>Rafael • 40 min</small></div><em>Agendado</em></div>
-              <div class="schedule-row"><time>11:30</time><img src="/assets/service-social.webp" alt=""><div><b>Corte social</b><small>Lucas • 30 min</small></div><em>Confirmado</em></div>
-            </div>
-          </article>
-          <article class="feature-card product-card">
-            <div class="feature-copy"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="m8 11 2.2 2.2L16 8"/></svg></div><span>CONFIRMAÇÕES AUTOMÁTICAS</span><h3>Menos esquecimentos. Mais presença.</h3><p>Confirme o agendamento por e-mail e WhatsApp com uma comunicação consistente.</p></div>
-            <div class="product-shot messages-shot">
-              <div class="channel-head"><span class="channel-logo whatsapp-logo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/></svg></span><div><b>WhatsApp Business</b><small>Mensagem enviada</small></div><i>agora</i></div>
-              <div class="message-bubble"><b>Olá, Carlos! Seu horário está confirmado.</b><span>Quinta-feira, 14h • Corte + Barba</span><small>Equipe CortaFlow ✓✓</small></div>
-              <div class="email-status"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><div><b>Confirmação por e-mail</b><small>Entregue com sucesso</small></div><span>✓</span></div>
-            </div>
-          </article>
-          <article class="feature-card product-card">
-            <div class="feature-copy"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><span>EQUIPE E COMISSÕES</span><h3>Cada profissional com sua agenda e seus números.</h3><p>Acompanhe produtividade, atendimentos e comissão sem depender de planilhas paralelas.</p></div>
-            <div class="product-shot team-shot">
-              <div class="team-member"><img src="/assets/professional-mateus.webp" alt="Lucas, profissional da equipe"><div><b>Lucas</b><small>12 atendimentos hoje</small></div><span><strong>R$ 540</strong><small>produção</small></span></div>
-              <div class="team-member"><img src="/assets/barbeiro.png" alt="Rafael, profissional da equipe"><div><b>Rafael</b><small>9 atendimentos hoje</small></div><span><strong>R$ 405</strong><small>produção</small></span></div>
-              <div class="commission-summary"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><small>COMISSÕES DO MÊS</small><b>Controle calculado por profissional</b></div><em>Atualizado</em></div>
-            </div>
-          </article>
-          <article class="feature-card product-card">
-            <div class="feature-copy"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 16 4-5 3 3 5-7"/></svg></div><span>RELATÓRIOS E INSIGHTS</span><h3>Números claros para decidir melhor.</h3><p>Compare faturamento, ticket médio, atendimentos e desempenho por período.</p></div>
-            <div class="product-shot analytics-shot">
-              <div class="analytics-head"><div><small>FATURAMENTO MENSAL</small><b>R$ 18.420,00</b></div><span>+12,4%</span></div>
-              <svg class="analytics-chart" viewBox="0 0 520 145" role="img" aria-label="Gráfico de crescimento mensal"><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5a744" stop-opacity=".36"/><stop offset="1" stop-color="#d5a744" stop-opacity="0"/></linearGradient></defs><path class="grid-line" d="M0 28H520M0 72H520M0 116H520"/><path class="chart-area" d="M0 121C38 111 52 92 87 98S139 67 174 74s49-25 84-18 54-27 93-18 56-20 84-11 51-12 85-18V145H0Z"/><path class="chart-line" d="M0 121C38 111 52 92 87 98S139 67 174 74s49-25 84-18 54-27 93-18 56-20 84-11 51-12 85-18"/></svg>
-              <div class="analytics-stats"><span><small>ATENDIMENTOS</small><b>286</b></span><span><small>TICKET MÉDIO</small><b>R$ 64,40</b></span><span><small>MELHOR DIA</small><b>Quinta</b></span></div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </template>
-
-    <section class="section comparison-section" aria-labelledby="comparacao-title"><div class="container"><header class="section-intro centered"><span class="kicker dark">UMA OPERAÇÃO MAIS CLARA</span><h2 id="comparacao-title">Troque o improviso por uma rotina organizada.</h2></header><div class="comparison-grid"><article><span>SEM O CORTAFLOW</span><ul><li>Horários espalhados no WhatsApp</li><li>Conflitos entre profissionais</li><li>Cliente perguntando disponibilidade</li><li>Comissão calculada manualmente</li><li>Pouca clareza sobre faturamento</li></ul></article><article class="comparison-positive"><span>COM O CORTAFLOW</span><ul><li>Agenda centralizada</li><li>Link público de agendamento</li><li>Acesso individual para a equipe</li><li>Confirmações automáticas</li><li>Gestão financeira organizada</li></ul></article></div></div></section>
 
     <section id="demonstracao" class="section showcase-section" aria-labelledby="demo-title">
       <div class="container showcase-heading">
-        <span class="kicker">PRODUTO REAL. SEM MOCKUPS ARTIFICIAIS.</span>
         <h2 id="demo-title">Veja o CortaFlow por dentro.</h2>
-        <p>As telas essenciais da sua operação, organizadas para acompanhar você de qualquer lugar.</p>
+        <p>Explore as telas do painel com dados de exemplo.</p>
       </div>
+      <div id="recursos" class="wrap panel-switch" role="group" aria-label="Explorar o painel"></div>
       <div class="container showcase-list">
-        <article class="showcase-item" data-reveal>
-          <div class="showcase-copy"><span>01</span><h3>Agenda</h3><p>Semana, profissionais e horários em um só lugar.</p></div>
+        <article class="showcase-item">
+          <div class="showcase-copy"><span>01</span><h3>Agenda</h3><p>Marque horários e lance cortes já feitos, mesmo depois de encerrar o dia.</p></div>
           <figure class="product-browser"><img src="/assets/showcase/agenda-preview-2026.png" loading="lazy" alt="Agenda semanal real do CortaFlow"></figure>
         </article>
-        <article class="showcase-item reverse" data-reveal>
+        <article class="showcase-item">
           <div class="showcase-copy"><span>02</span><h3>Equipe</h3><p>Profissionais, acessos e comissões individuais.</p></div>
           <figure class="product-browser"><img src="/assets/showcase/admin-equipe.png?v=20260801-real-screens" loading="lazy" alt="Gestão de equipe no CortaFlow"></figure>
         </article>
-        <article class="showcase-item" data-reveal>
+        <article class="showcase-item">
           <div class="showcase-copy"><span>03</span><h3>Clientes</h3><p>Histórico, retorno e relacionamento organizado.</p></div>
           <figure class="product-browser"><img src="/assets/showcase/admin-clientes.png?v=20260801-real-screens" loading="lazy" alt="Gestão de clientes no CortaFlow"></figure>
         </article>
-        <article class="showcase-item reverse" data-reveal>
-          <div class="showcase-copy"><span>04</span><h3>Financeiro</h3><p>Entradas, saídas, lucro líquido e margem.</p></div>
+        <article class="showcase-item">
+          <div class="showcase-copy"><span>04</span><h3>Financeiro</h3><p>Confira Pix, dinheiro, cartão e pendências. Filtre as comissões por profissional e período.</p></div>
           <figure class="product-browser"><img src="/assets/showcase/admin-financeiro.png?v=20260801-real-screens" loading="lazy" alt="Financeiro no CortaFlow"></figure>
         </article>
-        <article class="showcase-item" data-reveal>
+        <article class="showcase-item">
           <div class="showcase-copy"><span>05</span><h3>Insights</h3><p>Indicadores e tendências para decidir com mais clareza.</p></div>
           <figure class="product-browser"><img src="/assets/showcase/admin-insights.png?v=20260801-real-screens" loading="lazy" alt="Insights no CortaFlow"></figure>
         </article>
       </div>
     </section>
 
-    <section class="section how-section"><div class="container how-grid"><div><span class="kicker dark">COMO FUNCIONA</span><h2>Você configura uma vez e já pode abrir a agenda.</h2><p>Sem treinamento longo. O painel acompanha o jeito que sua barbearia trabalha.</p><button class="btn btn-dark" data-auth="register" type="button">Criar minha conta <span>→</span></button></div><ol><li><span>01</span><div><h3>Crie sua conta</h3><p>Comece pelo tamanho da sua equipe.</p></div></li><li><span>02</span><div><h3>Cadastre serviços e horários</h3><p>Monte a rotina da sua barbearia.</p></div></li><li><span>03</span><div><h3>Convide sua equipe</h3><p>Cada profissional enxerga o que precisa.</p></div></li><li><span>04</span><div><h3>Compartilhe seu link</h3><p>O cliente agenda com autonomia.</p></div></li><li><span>05</span><div><h3>Acompanhe pelo painel</h3><p>Agenda, clientes e caixa no mesmo lugar.</p></div></li></ol></div></section>
-
-    <section class="section proof-section"><div class="container"><div class="section-intro centered"><span class="kicker">FEITO PARA A ROTINA REAL</span><h2>Menos coisa para lembrar.<br><em>Mais tempo para atender.</em></h2><p>O essencial para uma barbearia funcionar bem, apresentado sem promessa exagerada.</p></div><div class="proof-grid"><article><span>01</span><h3>Horário organizado</h3><p>Você e sua equipe consultam a mesma agenda, de qualquer lugar.</p></article><article><span>02</span><h3>Cliente avisado</h3><p>As confirmações saem no fluxo certo e reduzem esquecimentos.</p></article><article><span>03</span><h3>Dia acompanhado</h3><p>Atendimentos e faturamento ficam claros antes do fechamento.</p></article></div></div></section>
-
-    <section id="seguranca" class="section security-section"><div class="container security-grid"><div><span class="kicker">SEGURANÇA E TRANSPARÊNCIA</span><h2>O básico bem feito para você trabalhar tranquilo.</h2><p>Do login ao pagamento, cada etapa usa serviços confiáveis e práticas de proteção.</p></div><div class="security-list"><article><i>01</i><div><h3>Conexão protegida</h3><p>O painel funciona com HTTPS.</p></div></article><article><i>02</i><div><h3>Pagamento seguro</h3><p>A assinatura passa pelo Stripe Checkout.</p></div></article><article><i>03</i><div><h3>Acesso individual</h3><p>Cada profissional acessa apenas o que precisa.</p></div></article><article><i>04</i><div><h3>Canais oficiais</h3><p>WhatsApp e e-mail configurados com serviços próprios.</p></div></article></div></div></section>
-
-    <section id="planos" class="section pricing-section">
-      <div class="container">
-        <div class="section-intro centered"><span class="kicker dark">PLANOS PARA CADA MOMENTO</span><h2>Comece do seu tamanho.<br><em>Escale quando precisar.</em></h2><p>Todos os planos incluem acesso seguro, agenda online e cobrança mensal.</p></div>
-        <aside class="trial-experience" aria-label="Teste grátis por 14 dias">
-          <div class="trial-number" aria-hidden="true"><strong>14</strong><span>DIAS <b>GRÁTIS</b></span></div>
-          <div class="trial-copy">
-            <span class="trial-eyebrow">EXPERIMENTE O CORTAFLOW COMPLETO</span>
-            <h3>Comece agora. Pague só depois do teste.</h3>
-            <div class="trial-benefits"><span>14 dias grátis</span><span>Sem cartão</span><span>Sem cobrança hoje</span><span>Cancele quando quiser</span><span>Todos os recursos do plano</span></div>
-          </div>
-          <div class="trial-platforms">
-            <small>USE ONDE VOCÊ TRABALHA</small>
-            <div>
-              <span class="platform-mark" title="Compatível com iPhone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.1 12.5c0-2.8 2.3-4.2 2.4-4.3a5.1 5.1 0 0 0-4-2.2c-1.7-.2-3.3 1-4.2 1s-2.2-1-3.7-.9a5.5 5.5 0 0 0-4.6 2.8c-2 3.4-.5 8.4 1.4 11.1.9 1.4 2.1 2.9 3.6 2.8 1.4-.1 2-1 3.7-1s2.2 1 3.7 1c1.5 0 2.5-1.4 3.5-2.8a12 12 0 0 0 1.6-3.3 4.9 4.9 0 0 1-3.4-4.2ZM14.4 4.2A4.8 4.8 0 0 0 15.5.8a4.9 4.9 0 0 0-3.2 1.6 4.5 4.5 0 0 0-1.2 3.3 4 4 0 0 0 3.3-1.5Z"/></svg><b>iPhone</b></span>
-              <span class="platform-mark" title="Compatível com Android"><svg class="android-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.2 6.4-1.5-2.6.8-.5L8 5.9a9.7 9.7 0 0 1 8 0l1.5-2.6.8.5-1.5 2.6A7.2 7.2 0 0 1 20 12H4a7.2 7.2 0 0 1 3.2-5.6ZM8 9.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM4 13h16v7a2 2 0 0 1-2 2h-1v2h-2v-2H9v2H7v-2H6a2 2 0 0 1-2-2v-7Z"/></svg><b>Android™</b></span>
-            </div>
-          </div>
-        </aside>
-        <div class="pricing-grid">
-          <article class="price-card"><div class="plan-head"><span>ESSENCIAL</span><p>Para o profissional que trabalha sozinho.</p></div><div class="plan-price"><small>R$</small><strong>29<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>1</b> barbeiro</li><li>Agenda e serviços</li><li>Cadastro de clientes</li><li>Confirmação por e-mail</li><li>Visão financeira básica</li></ul><button data-plan="essencial" type="button">Testar grátis por 14 dias <span>→</span></button></article>
-          <article class="price-card featured"><div class="popular">MAIS ESCOLHIDO</div><div class="plan-head"><span>PROFISSIONAL</span><p>Para pequenas equipes com operação completa.</p></div><div class="plan-price"><small>R$</small><strong>44<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Até 2</b> profissionais</li><li>Tudo do Essencial</li><li>WhatsApp + e-mail</li><li>Equipe e comissões</li><li>Relatórios e insights completos</li><li>Recursos operacionais liberados</li></ul><button data-plan="profissional" type="button">Testar grátis por 14 dias <span>→</span></button></article>
-          <article class="price-card"><div class="plan-head"><span>PREMIUM</span><p>Para barbearias em expansão.</p></div><div class="plan-price"><small>R$</small><strong>64<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Equipe ilimitada</b></li><li>Tudo do Profissional</li><li>Relatórios mensais e anuais</li><li>Comparativos avançados</li><li>Indicadores por profissional</li><li>Exportação e resumos por e-mail <em>em lançamento</em></li></ul><button data-plan="premium" type="button">Testar grátis por 14 dias <span>→</span></button></article>
+    <section id="planos" class="offers">
+      <div class="wrap">
+        <h2>Um plano para cada equipe.</h2>
+        <p>Teste por 14 dias sem cartão. Depois, escolha se quer continuar com a assinatura mensal.</p>
+        <div class="offer-grid">
+          <article class="offer"><div class="offer-head"><span>ESSENCIAL</span><p>Para o profissional que trabalha sozinho.</p></div><div class="monthly"><small>R$</small><strong>29<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>1</b> barbeiro</li><li>Agenda e serviços</li><li>Cadastro de clientes</li><li>Confirmação por e-mail</li><li>Visão financeira básica</li></ul><button data-plan="essencial" type="button">Começar teste grátis</button></article>
+          <article class="offer"><div class="offer-head"><span>PROFISSIONAL</span><p>Para pequenas equipes com operação completa.</p></div><div class="monthly"><small>R$</small><strong>44<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Até 2</b> profissionais</li><li>Tudo do Essencial</li><li>Avisos por WhatsApp quando configurado</li><li>Equipe e comissões</li><li>Relatórios de atendimentos</li><li>Exportação de relatórios</li></ul><button data-plan="profissional" type="button">Começar teste grátis</button></article>
+          <article class="offer"><div class="offer-head"><span>PREMIUM</span><p>Para barbearias em expansão.</p></div><div class="monthly"><small>R$</small><strong>64<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Equipe ilimitada</b></li><li>Tudo do Profissional</li><li>Relatórios mensais e anuais</li><li>Comparativos avançados</li><li>Indicadores por profissional</li><li>Filtros de desempenho</li></ul><button data-plan="premium" type="button">Começar teste grátis</button></article>
         </div>
-        <div class="pricing-trust" aria-label="Condições dos planos"><span><i class="trust-icon trust-lock" aria-hidden="true"></i>Pagamento seguro pela Stripe</span><span><i class="trust-icon trust-refresh" aria-hidden="true"></i>Cobrança mensal</span><span><i class="trust-icon trust-check" aria-hidden="true"></i>Cancele quando quiser</span></div>
+        <p class="billing-line">Assinatura pela Stripe. Cancele quando quiser.</p>
       </div>
     </section>
 
-    <section class="section social-proof-section"><div class="container social-proof"><span class="kicker dark">DEPOIMENTOS REAIS</span><h2>Construído para a rotina de quem atende todos os dias.</h2><p>Estamos reunindo depoimentos confirmados de barbearias que usam o CortaFlow. Quando publicados, eles aparecerão aqui com autorização.</p></div></section>
-
-    <section id="aplicativo" class="section app-section"><div class="container app-section-grid"><div><span class="kicker">CORTAFLOW NO SEU CELULAR</span><h2>Seu painel também acompanha o ritmo da barbearia.</h2><p>Use pelo navegador no computador ou adicione o CortaFlow à tela inicial do seu celular.</p></div><button class="btn btn-gold btn-install-app" data-install-app type="button">Adicionar aplicativo <span>↓</span></button></div></section>
-
-    <section id="duvidas" class="section faq-section"><div class="container faq-grid"><div class="section-intro"><span class="kicker dark">DÚVIDAS FREQUENTES</span><h2>Antes de começar, tudo bem explicado.</h2><p>Não encontrou sua resposta? Fale com nosso suporte.</p></div><div class="faq-list"><details open><summary>Preciso instalar algum programa?<span>+</span></summary><p>Não. O CortaFlow funciona pelo navegador no computador e no celular.</p></details><details><summary>Como funcionam as confirmações?<span>+</span></summary><p>O sistema pode enviar confirmações por e-mail e, quando configurado, pela API oficial do WhatsApp.</p></details><details><summary>Posso trocar de plano depois?<span>+</span></summary><p>Sim. Você pode evoluir conforme sua equipe e sua necessidade de relatórios crescerem.</p></details><details><summary>Quantos profissionais cabem em cada plano?<span>+</span></summary><p>O Essencial atende 1 barbeiro, o Profissional até 2 e o Premium permite equipe ilimitada.</p></details><details><summary>Posso cancelar quando quiser?<span>+</span></summary><p>Sim. A cobrança é mensal e não exige fidelidade anual.</p></details></div></div></section>
-
-    <section class="final-cta">
-      <div class="container final-cta-grid">
-        <div class="final-cta-copy" data-reveal>
-          <span class="kicker"><i></i> PRÓXIMO PASSO</span>
-          <h2>Comece com uma agenda organizada.</h2>
-          <p>Configure sua barbearia, convide a equipe e abra seus horários.</p>
-          <div class="final-actions">
-            <button class="btn btn-gold" data-auth="register" type="button">Criar minha conta <span>→</span></button>
-            <a class="final-plans-link" href="#planos">Ver planos</a>
-          </div>
+    <section id="duvidas" class="answers">
+      <div class="wrap answer-grid">
+        <div><h2>Dúvidas frequentes</h2><a href="https://wa.me/5588999592580" target="_blank" rel="noopener">Falar com o suporte pelo WhatsApp ↗</a></div>
+        <div>
+          <details open><summary>O que é o CortaFlow?</summary><p>O CortaFlow é um sistema brasileiro de agenda online e gestão para barbearias. A plataforma reúne agendamentos, profissionais, clientes, serviços, comissões, confirmações e controle financeiro.</p></details>
+          <details><summary>Meu cliente precisa instalar um aplicativo?</summary><p>Ele agenda pelo navegador do celular ou computador e informa os dados de contato para receber a confirmação.</p></details>
+          <details><summary>Posso lançar um corte que já fiz?</summary><p>Sim. Na Agenda, abra Novo agendamento e selecione Lançar corte feito. Informe a hora do serviço e marque a forma de pagamento ou a opção Ainda não pagou.</p></details>
+          <details id="seguranca"><summary>Como funciona o teste grátis?</summary><p>Depois de confirmar o cadastro, ative o teste pela Stripe. Os primeiros 14 dias são gratuitos. Se o teste acabar sem uma forma de pagamento, a assinatura será cancelada.</p></details>
+          <details><summary>Posso mudar de plano?</summary><p>Sim. Entre no painel e abra Minha assinatura para consultar as opções disponíveis para a sua equipe.</p></details>
         </div>
       </div>
+    </section>
+    <section id="aplicativo" class="install-strip">
+      <div class="wrap"><h2>O painel na tela inicial do celular.</h2><button type="button" data-install-app>Adicionar aplicativo <span aria-hidden="true">↓</span></button></div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-trust" aria-label="Tecnologias e integrações">
-      <div class="footer-trust-copy">
-        <span>TECNOLOGIA CONFIÁVEL</span>
-        <p>Serviços reconhecidos, trabalhando nos bastidores.</p>
-      </div>
-      <div class="footer-trust-grid">
-        <button class="trust-badge trust-google" data-google-login type="button" aria-label="Continuar com Google">
-          <i class="google-provider-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.15c1.84-1.69 2.9-4.18 2.9-7.42Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.15-2.45c-.87.58-1.98.92-3.3.92-2.54 0-4.69-1.72-5.46-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"/><path fill="#FBBC05" d="M6.54 13.83A5.86 5.86 0 0 1 6.23 12c0-.64.11-1.26.31-1.83V7.64H3.28A9.74 9.74 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.36l3.26-2.53Z"/><path fill="#EA4335" d="M12 6.14c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.27 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.39l3.26 2.53c.77-2.31 2.92-4.03 5.46-4.03Z"/></svg></i>
-          <span><small>ACESSO</small><b>Continuar com Google</b></span>
-        </button>
-        <a class="trust-badge trust-stripe" href="https://stripe.com/" target="_blank" rel="noopener" aria-label="Pagamentos processados pela Stripe">
-          <span><small>PAGAMENTOS</small>
-          <img src="https://images.stripeassets.com/fzn2n1nzq965/4M6d6BSWzlgsrJx8rdZb0I/733f37ef69b5ca1d3d33e127184f4ce4/Powered_by_Stripe.svg?q=80&amp;w=1082" alt="Powered by Stripe">
-          </span>
-        </a>
-        <span class="trust-badge trust-whatsapp"><i><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#25D366" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Z"/><path fill="#fff" d="M22.8 18.9c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-2.2-1.1-3.7-2-5.2-4.5-.4-.7.4-.7 1.1-2.2.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.7-.3-.7-.6-.6-.8-.6h-.7c-.3 0-.7.1-1 .5-.3.4-1.3 1.3-1.3 3.2s1.4 3.7 1.6 4c.2.3 2.8 4.3 6.8 6 .9.4 1.7.6 2.3.7 1 .3 1.9.3 2.6.2.8-.1 2.2-.9 2.5-1.8.3-.9.3-1.7.2-1.8-.1-.3-.4-.5-.8-.7Z"/></svg></i><span><small>ATENDIMENTO</small><b>WhatsApp Business</b></span></span>
-        <span class="trust-badge trust-https"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></i><span><small>SEGURANÇA</small><b>Conexão HTTPS</b></span></span>
-      </div>
-    </div>
     <div class="container footer-main">
-      <div class="footer-brand"><img src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow — agendamento para barbearias"><p>Agenda, equipe e resultados no ritmo da sua barbearia.</p><span><i></i> Plataforma disponível</span></div>
+      <div class="footer-brand"><img src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow — agendamento para barbearias"><p>Agenda, equipe e resultados no ritmo da sua barbearia.</p></div>
       <nav aria-label="Produto"><strong>PRODUTO</strong><a href="#produto">Como funciona</a><a href="#recursos">Funcionalidades</a><a href="#planos">Planos</a></nav>
-      <nav aria-label="Suporte"><strong>SUPORTE</strong><a href="#seguranca">Segurança</a><a href="#duvidas">Dúvidas frequentes</a><a href="mailto:cortaflow178@gmail.com">Falar com a equipe</a><a href="https://www.instagram.com/codeflow404/" target="_blank" rel="noopener noreferrer">Instagram @Codeflow404</a></nav>
+      <nav aria-label="Suporte"><strong>SUPORTE</strong><a href="#aplicativo">Aplicativo</a><a href="#duvidas">Dúvidas frequentes</a><a href="mailto:cortaflow178@gmail.com">Falar com a equipe</a><a href="https://www.instagram.com/codeflow404/" target="_blank" rel="noopener noreferrer">Instagram @Codeflow404</a></nav>
       <div class="footer-access"><span>JÁ USA O CORTAFLOW?</span><b>Sua operação continua daqui.</b><button data-auth="login" type="button">Entrar no painel <span>↗</span></button></div>
     </div>
     <div class="container footer-bottom"><span>© 2026 CortaFlow</span><span class="footer-legal-links"><a href="/termos-de-uso">Termos de uso</a><b>·</b><a href="/politica-de-privacidade">Política de privacidade</a></span><a href="mailto:cortaflow178@gmail.com">cortaflow178@gmail.com</a><a href="https://wa.me/5588999592580" target="_blank" rel="noopener noreferrer">WhatsApp: (88) 99959-2580</a><span>Gestão premium para barbearias.</span></div>
-    <p class="container platform-attribution">O robô Android é reproduzido a partir de trabalho criado e compartilhado pelo Google e usado conforme a licença Creative Commons 3.0. Android é uma marca registrada da Google LLC.</p>
   </footer>
 
   <div id="auth-modal" class="auth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
@@ -476,7 +317,8 @@
           </fieldset>
           <input id="register-plan" type="hidden" name="plano" value="profissional">
           <div id="register-onboarding-details" class="register-onboarding-details hidden">
-          <section class="recommended-plan" aria-live="polite"><span>PLANO RECOMENDADO</span><div><b id="recommended-plan-name">Profissional</b><strong id="recommended-plan-price">R$ 44,90/mês</strong></div><p id="recommended-plan-capacity">Até 2 profissionais • 14 dias grátis • sem cartão • R$ 0 hoje</p><button id="change-recommended-plan" type="button">Ver e trocar plano</button></section>
+          <p id="plan-adjustment" role="status" hidden></p>
+          <section class="recommended-plan" aria-live="polite"><span>PLANO SELECIONADO</span><div><b id="recommended-plan-name">Profissional</b><strong id="recommended-plan-price">R$ 44,90/mês</strong></div><p id="recommended-plan-capacity">Até 2 profissionais • 14 dias grátis • sem cartão • R$ 0 hoje</p><button id="change-recommended-plan" type="button">Ver e trocar plano</button></section>
           <fieldset class="register-plan-picker hidden" id="register-plan-options">
             <legend>Escolha outro plano compatível <small>14 dias grátis</small></legend>
             <label><input type="radio" name="plan_choice" value="essencial"><span><b>Essencial</b><small>1 profissional</small></span><strong>R$ 29,90<small>/mês</small></strong></label>
@@ -590,11 +432,7 @@
       <button class="pwa-install-done" value="done" type="submit">Entendi</button>
     </form>
   </dialog>
-  <a class="floating-whatsapp" href="https://wa.me/5588999592580?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20CortaFlow" target="_blank" rel="noopener noreferrer" aria-label="Falar com o suporte pelo WhatsApp">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Z"/><path class="whatsapp-mark" d="M22.8 18.9c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.1-.8.2-.1.4-.9 1.2-1.1 1.4-.2.2-.4.2-.8.1-2.2-1.1-3.7-2-5.2-4.5-.4-.7.4-.7 1.1-2.2.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.7-.3-.7-.6-.6-.8-.6h-.7c-.3 0-.7.1-1 .5-.3.4-1.3 1.3-1.3 3.2s1.4 3.7 1.6 4c.2.3 2.8 4.3 6.8 6 .9.4 1.7.6 2.3.7 1 .3 1.9.3 2.6.2.8-.1 2.2-.9 2.5-1.8.3-.9.3-1.7.2-1.8-.1-.3-.4-.5-.8-.7Z"/></svg>
-    <span>Fale com o suporte</span>
-  </a>
   <div id="toast" class="site-toast" role="status" aria-live="polite"></div>
-  <script src="/landing.js?v=20260731-auth-restore"></script>
+  <script src="/landing.js?v=studio-2"></script>
 </body>
 </html>

@@ -863,16 +863,32 @@ def _public_site_url(request: Request) -> str:
     return site_url
 
 
+def billing_owner(user=Depends(authenticated_user)):
+    """Somente o titular pode regularizar uma assinatura, inclusive após o vencimento."""
+    if user.get("perfil") != "administrador":
+        raise HTTPException(403, "Apenas o administrador pode gerenciar a assinatura.")
+    return user
+
+
 @app.post("/api/billing/checkout")
-def create_checkout(data: CheckoutRequest, request: Request, user=Depends(current_user)):
-    """Cria um Checkout recorrente usando apenas preços cadastrados na Stripe."""
+def create_checkout(data: CheckoutRequest, request: Request, user=Depends(billing_owner)):
+    """Inicia o checkout com o preço mensal do catálogo do servidor."""
     plan = data.plan
     stripe = _stripe_client()
     site_url = _public_site_url(request)
-    shop = one("""SELECT id,nome,stripe_customer_id,stripe_subscription_id,plano_ativo
+    shop = one("""SELECT id,nome,stripe_customer_id,stripe_subscription_id,plano_ativo,subscription_status
         FROM barbearias WHERE id=%s""", (user["barbearia_id"],))
     if shop["plano_ativo"] and shop["stripe_subscription_id"]:
         raise HTTPException(409, "Sua assinatura já está ativa. Use Minha assinatura para alterar o plano.")
+    returning = bool(shop["stripe_subscription_id"])
+    if returning and (shop["subscription_status"] not in {"canceled", "incomplete_expired"} or not data.reactivate):
+        raise HTTPException(402, "Abra Minha assinatura para consultar ou regularizar seu plano.")
+    subscription_data = {"metadata": {"plan": plan, "barbearia_id": str(shop["id"])}}
+    if not returning:
+        subscription_data.update(
+            trial_period_days=STRIPE_TRIAL_DAYS,
+            trial_settings={"end_behavior": {"missing_payment_method": "cancel"}},
+        )
     try:
         customer_id = shop["stripe_customer_id"]
         if not customer_id:
@@ -895,11 +911,7 @@ def create_checkout(data: CheckoutRequest, request: Request, user=Depends(curren
             payment_method_collection="if_required",
             allow_promotion_codes=True,
             metadata={"plan": plan, "barbearia_id": str(shop["id"]), "usuario_id": str(user["id"])},
-            subscription_data={
-                "trial_period_days": STRIPE_TRIAL_DAYS,
-                "trial_settings": {"end_behavior": {"missing_payment_method": "cancel"}},
-                "metadata": {"plan": plan, "barbearia_id": str(shop["id"])},
-            },
+            subscription_data=subscription_data,
         )
     except stripe.error.StripeError as error:
         logging.exception("Stripe checkout error")
@@ -986,7 +998,12 @@ def _timestamp(value):
 
 
 def _subscription_period_end_value(subscription):
-    return subscription.get("trial_end") or subscription.get("current_period_end")
+    if subscription.get("status") == "trialing" and subscription.get("trial_end"):
+        return subscription["trial_end"]
+    # A partir de Basil, o período pertence ao item da assinatura.
+    items = (subscription.get("items") or {}).get("data") or []
+    item_end = items[0].get("current_period_end") if len(items) == 1 else None
+    return item_end or subscription.get("current_period_end")
 
 
 def _subscription_period_end(subscription):
@@ -1101,7 +1118,7 @@ def _link_stripe_metadata(stripe, session, subscription, created, plan: str):
     except stripe.error.StripeError:
         logging.exception("Stripe metadata link failed for shop %s", created["barbearia_id"])
 
-def _save_stripe_subscription(shop_id: int, subscription, plan: str | None = None):
+def _save_stripe_subscription(shop_id: int, subscription, plan: str | None = None, *, checkout=False):
     status = str(subscription.get("status") or "inactive")
     active = status in {"active", "trialing"}
     metadata = subscription.get("metadata") or {}
@@ -1109,11 +1126,16 @@ def _save_stripe_subscription(shop_id: int, subscription, plan: str | None = Non
     return one("""UPDATE barbearias SET plano_ativo=%s,subscription_plan=COALESCE(%s,subscription_plan),
         subscription_status=%s,stripe_subscription_id=%s,
         subscription_current_period_end=%s,subscription_cancel_at_period_end=%s,
-        data_assinatura=CASE WHEN %s THEN CURRENT_DATE ELSE data_assinatura END
-        WHERE id=%s RETURNING id""",
+        data_assinatura=CASE WHEN %s AND (data_assinatura IS NULL OR stripe_subscription_id IS DISTINCT FROM %s)
+                             THEN CURRENT_DATE ELSE data_assinatura END
+        WHERE id=%s AND (stripe_subscription_id=%s OR
+          (%s AND (stripe_subscription_id IS NULL OR stripe_subscription_id=''
+                   OR subscription_status IN ('canceled','incomplete_expired'))))
+        RETURNING id""",
         (active, selected_plan, status, subscription.get("id"),
          _subscription_period_end(subscription),
-         bool(subscription.get("cancel_at_period_end")), active, shop_id))
+         bool(subscription.get("cancel_at_period_end")), active, subscription.get("id"),
+         shop_id, subscription.get("id"), checkout and active))
 
 def _send_subscription_email_once(shop_id: int, plan: str | None, period_end=None):
     plan_data = STRIPE_PLANS.get(plan or "")
@@ -1132,7 +1154,7 @@ def _send_subscription_email_once(shop_id: int, plan: str | None, period_end=Non
             WHERE id=%s RETURNING id""", (shop_id,))
 
 @app.get("/api/billing/subscription")
-def subscription_details(user=Depends(current_user)):
+def subscription_details(user=Depends(billing_owner)):
     shop = one("""SELECT subscription_plan,subscription_status,plano_ativo,
         subscription_current_period_end,subscription_cancel_at_period_end,
         stripe_customer_id,stripe_subscription_id,data_assinatura
@@ -1158,7 +1180,7 @@ def _subscription_payload(shop: dict, managed_by_stripe: bool) -> dict:
     }
 
 @app.post("/api/billing/confirm")
-def confirm_checkout(data: CheckoutSessionRequest, user=Depends(current_user)):
+def confirm_checkout(data: CheckoutSessionRequest, user=Depends(billing_owner)):
     """Apenas consulta o estado persistido pelo webhook; o retorno do navegador não ativa planos."""
     shop = one("""SELECT plano_ativo,subscription_plan,subscription_status
         FROM barbearias WHERE id=%s""", (user["barbearia_id"],))
@@ -1171,7 +1193,7 @@ def confirm_checkout(data: CheckoutSessionRequest, user=Depends(current_user)):
     }
 
 @app.post("/api/billing/portal")
-def billing_portal(request: Request, user=Depends(current_user)):
+def billing_portal(request: Request, user=Depends(billing_owner)):
     stripe = _stripe_client()
     shop = one("SELECT stripe_customer_id FROM barbearias WHERE id=%s", (user["barbearia_id"],))
     if not shop["stripe_customer_id"]:
@@ -1288,10 +1310,10 @@ def _process_stripe_event(stripe, event_type: str, obj) -> None:
                 )
         elif shop_id and subscription_id:
             subscription = stripe.Subscription.retrieve(subscription_id)
-            _save_stripe_subscription(shop_id, subscription, metadata.get("plan"))
-            _send_subscription_email_once(
-                shop_id, metadata.get("plan"), _subscription_period_end_value(subscription)
-            )
+            if _save_stripe_subscription(shop_id, subscription, metadata.get("plan"), checkout=True):
+                _send_subscription_email_once(
+                    shop_id, metadata.get("plan"), _subscription_period_end_value(subscription)
+                )
     elif event_type in {
         "checkout.session.expired",
         "checkout.session.async_payment_failed",
@@ -1324,19 +1346,17 @@ def _process_stripe_event(stripe, event_type: str, obj) -> None:
             shop_id = shop["id"] if shop else 0
         if shop_id:
             _save_stripe_subscription(shop_id, obj)
-    elif event_type in {"invoice.payment_failed", "invoice.payment_succeeded"}:
-        subscription_id = obj.get("subscription")
-        if subscription_id:
+    elif event_type in {"invoice.payment_failed", "invoice.payment_succeeded", "invoice.paid"}:
+        details = (obj.get("parent") or {}).get("subscription_details") or {}
+        subscription_id = details.get("subscription") or obj.get("subscription")
+        if isinstance(subscription_id, dict):
+            subscription_id = subscription_id.get("id")
+        if not subscription_id:
+            return  # Uma fatura avulsa não determina o acesso à barbearia.
+        shop = one("SELECT id FROM barbearias WHERE stripe_subscription_id=%s", (subscription_id,))
+        if shop:
             subscription = stripe.Subscription.retrieve(subscription_id)
-            shop = one(
-                "SELECT id FROM barbearias WHERE stripe_subscription_id=%s",
-                (subscription_id,),
-            )
-            if shop:
-                _save_stripe_subscription(shop["id"], subscription)
-        elif event_type == "invoice.payment_failed":
-            one("""UPDATE barbearias SET plano_ativo=FALSE,subscription_status='past_due'
-                WHERE stripe_customer_id=%s RETURNING id""", (obj.get("customer"),))
+            _save_stripe_subscription(shop["id"], subscription)
 
 
 @app.post("/api/billing/webhook")

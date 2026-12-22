@@ -14,6 +14,104 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "artifacts" / "product-redesign"
 
 
+def verify_storefront(browser, base, width, height):
+    page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block",
+                            reduced_motion="reduce")
+    page.set_default_timeout(6000)
+    errors, checkouts = [], []
+    checkout_status = 200
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def storefront_route(route):
+        path = urlparse(route.request.url).path
+        if not route.request.url.startswith(base + "/"):
+            route.abort()
+        elif path == "/api/config/status":
+            route.fulfill(json={"google_oauth": {"configured": False}})
+        elif path == "/api/billing/checkout":
+            checkouts.append(route.request.post_data_json)
+            if checkout_status == 200:
+                route.fulfill(json={"url": base + "/checkout-test"})
+            else:
+                route.fulfill(status=checkout_status, json={"detail": "Resposta de teste"})
+        elif path == "/checkout-test":
+            route.fulfill(content_type="text/html", body="Checkout de teste")
+        else:
+            file = ROOT / "app/static" / (path.lstrip("/") or "landing.html")
+            if file.is_file():
+                route.fulfill(path=str(file))
+            else:
+                route.abort()
+
+    page.route("**/*", storefront_route)
+    page.goto(base + "/")
+    page.evaluate("document.fonts.ready")
+    assert page.locator(".clipper").evaluate("el => el.complete && el.naturalWidth >= 1000")
+    assert page.locator(".machine").evaluate("el => getComputedStyle(el).animationName === 'none'")
+    assert page.locator(".headline h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), width
+    assert page.locator(".pitch .start").evaluate("el => el.getBoundingClientRect().bottom <= innerHeight"), width
+    assert page.locator("#sample-booking img").evaluate_all("els => els.every(el => el.naturalWidth > 0)")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+    page.screenshot(path=str(ARTIFACTS / f"home-{width}.png"), animations="disabled")
+    if page.is_visible("#menu-toggle"):
+        page.click("#menu-toggle")
+        page.click('#site-nav a[href="#produto"]')
+        assert page.get_attribute("#menu-toggle", "aria-expanded") == "false"
+    page.locator("#sample-booking label").nth(1).click()
+    page.locator("#sample-slots label").last.click()
+    page.click("#sample-booking button")
+    assert page.inner_text("#sample-summary") == "Corte e barba · Amanhã às 17:00 · R$ 50"
+    page.click(".try-again")
+    assert page.is_visible("#sample-booking")
+    for index in range(5):
+        page.locator("#recursos button").nth(index).click()
+        assert page.locator(".showcase-item:visible").count() == 1
+        assert page.is_visible(f"#screen-{index}")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+    page.evaluate("localStorage.setItem('selectedTeamSize','solo')")
+    page.click('[data-plan="premium"]')
+    assert page.input_value("#register-plan") == "premium"
+    assert "64,90" in page.inner_text("#recommended-plan-price")
+    page.click("#modal-close")
+    page.click('[data-plan="essencial"]')
+    page.locator("#team-size-picker label").last.click()
+    assert page.is_visible("#plan-adjustment")
+    assert page.input_value("#register-plan") == "premium"
+    page.locator("#team-size-picker label").first.click()
+    assert page.input_value("#register-plan") == "essencial"
+    assert page.is_hidden("#plan-adjustment")
+    page.click("#modal-close")
+    assert not checkouts
+    page.evaluate("localStorage.setItem('token','fixture')")
+    for plan in ("essencial", "profissional", "premium"):
+        page.click(f'[data-plan="{plan}"]')
+        page.wait_for_url(base + "/checkout-test")
+        assert checkouts.pop() == {"plan": plan}
+        page.goto(base + "/")
+    checkout_status = 409
+    page.click('[data-plan="profissional"]')
+    page.locator("#checkout-primary").wait_for()
+    assert page.inner_text("#checkout-title") == "Você já tem uma assinatura."
+    assert page.is_hidden("#checkout-plan-summary")
+    assert checkouts.pop() == {"plan": "profissional"}
+    page.click("#modal-close")
+    checkout_status = 401
+    page.click('[data-plan="essencial"]')
+    page.locator("#login-form").wait_for()
+    assert page.evaluate("localStorage.getItem('token')") is None
+    assert checkouts.pop() == {"plan": "essencial"}
+    page.goto(base + "/?checkout=cancelado")
+    page.locator("#checkout-primary").wait_for()
+    assert "Retomar ativação" in page.inner_text("#checkout-primary")
+    page.goto(base + "/?checkout=sucesso")
+    page.locator("#checkout-primary").wait_for()
+    assert "link de retorno está incompleto" in page.inner_text("#checkout-description")
+    page.click("#checkout-primary")
+    page.locator("#login-form").wait_for()
+    assert not errors and not checkouts, (errors, checkouts)
+    page.close()
+
+
 def run():
     from app.services.email import _email_html
 
@@ -34,6 +132,9 @@ def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
+            for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
+                verify_storefront(browser, base, width, height)
+            print("PASS: storefront, simulation, screen gallery and simulated checkout for every plan at six widths")
             for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
@@ -92,6 +193,8 @@ def run():
                 assert urlparse(page.locator("#lookup-whatsapp").get_attribute("href")).path == "/5511999999999"
                 page.locator("#lookup .close").click()
                 if mobile_blackbarber:
+                    assert page.is_visible("#mobile-map")
+                    assert page.get_attribute("#mobile-map", "href") == page.get_attribute("#shop-map", "href")
                     assert page.locator(lookup_trigger).evaluate("(button) => document.activeElement === button")
                 page.locator(".service-option").first.click()
                 page.locator(".professional").first.click()
@@ -133,6 +236,12 @@ def run():
                 page.locator(f'{date_list} [data-date="{selected_day}"][aria-pressed="true"]').wait_for()
                 assert len(pending) == request_count + 1
                 assert parse_qs(urlparse(pending[-1].request.url).query)["data"] == [selected_day]
+                pending[-1].fulfill(json={"horarios": []})
+                with page.expect_request(lambda request: "/horarios?" in request.url):
+                    page.locator("#slots button").click()
+                next_day = (date.fromisoformat(selected_day) + timedelta(days=1)).isoformat()
+                assert page.input_value("#date") == next_day
+                assert parse_qs(urlparse(pending[-1].request.url).query)["data"] == [next_day]
                 pending[-1].fulfill(json={"horarios": ["11:30", "12:00", "17:30", "18:00"] if mobile_blackbarber else ["14:00"]})
                 visible_slots.first.wait_for()
                 if mobile_blackbarber:
@@ -171,6 +280,14 @@ def run():
                     fallback = page.locator("#review .review-logo")
                     assert fallback.inner_text() == "BC"
                     assert fallback.locator("img").count() == 0
+                page.click('.review-actions [data-back="2"]')
+                assert page.input_value("#client-email") == "teste@example.com"
+                page.click("#to-review")
+                page.click('.review-actions [data-back="1"]')
+                assert page.is_enabled("#to-details")
+                page.click("#to-details")
+                assert page.input_value("#name") == "Cliente de teste"
+                page.click("#to-review")
                 page.click("#confirm")
                 page.locator('[data-step="1"] .error').get_by_text("Horário indisponível").wait_for()
                 pending[-1].fulfill(json={"horarios": ["15:00"]})
@@ -212,6 +329,8 @@ def run():
                 finance_queries = []
                 delayed_weeks = []
                 delay_week_requests = False
+                billing_status = "trialing"
+                checkout_attempts = []
                 shop_slug = "blackbarber" if width in (390, 1440) else "central"
                 panel_logo = "/assets/cortaflow-logo-transparent.png" if width == 768 else "/uploads/panel-logo-missing.png"
                 expected_logo = (
@@ -229,7 +348,17 @@ def run():
                             data = {"total": 270, "cortes": 6, "agendamentos": [agenda_record] if agenda_record else [],
                                     "estoque": [], "fidelidade": []}
                         elif path == "/api/billing/subscription":
-                            data = {"active": True, "plan": "premium", "features": ["relatorios", "financeiro", "exportacoes"]}
+                            data = {"active": billing_status in ("active", "trialing"), "plan": "premium",
+                                    "managed_by_stripe": True, "status": billing_status,
+                                    "current_period_end": "2027-01-05T15:00:00Z",
+                                    "features": ["relatorios", "financeiro", "exportacoes"]}
+                        elif path == "/api/billing/checkout":
+                            checkout_attempts.append(route.request.post_data_json)
+                            route.fulfill(status=503, json={"detail": "Checkout simulado"})
+                            return
+                        elif path == "/api/billing/confirm":
+                            route.fulfill(status=409, json={"detail": "Aguardando o webhook"})
+                            return
                         elif path == "/api/barbearia/perfil":
                             data = {"nome": "BlackBarber" if shop_slug == "blackbarber" else "Barbearia Central",
                                     "slug": shop_slug, "logo_url": panel_logo, "telefone": "11999999999",
@@ -547,6 +676,31 @@ def run():
                 page.select_option("#finance-period", "anual")
                 page.locator("#finance-status").wait_for(state="hidden")
                 assert not page.is_visible("#finance-start") and page.is_visible("#finance-year")
+                if width < 821:
+                    page.click("#menu")
+                page.click('[data-view="assinatura"]')
+                page.locator("#subscription-content").wait_for()
+                assert page.text_content("#subscription-status-badge") == "TESTE GRÁTIS"
+                assert page.text_content("#subscription-renewal-label") == "FIM DO TESTE"
+                assert page.is_visible("#manage-subscription")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+                page.screenshot(path=str(ARTIFACTS / f"assinatura-{width}.png"), animations="disabled",
+                                style="#toast { visibility: hidden }")
+                billing_status = "past_due"
+                page.evaluate("loadSubscription()")
+                plan_button = page.locator('[data-subscription-plan="essencial"]')
+                assert plan_button.is_disabled()
+                billing_status = "canceled"
+                page.evaluate("loadSubscription()")
+                assert "reativação" in page.text_content("#subscription-renewal-note")
+                assert not checkout_attempts
+                with page.expect_response(lambda response: "/api/billing/checkout" in response.url):
+                    plan_button.click()
+                assert checkout_attempts == [{"plan": "essencial", "reactivate": True}]
+                page.goto(base + "/app/static/index.html?checkout=sucesso&session_id=cs_test_pending")
+                page.get_by_role("button", name="Verificar novamente").wait_for(timeout=5000)
+                assert page.is_hidden("#subscription-content")
+                assert len(checkout_attempts) == 1
                 assert not errors, errors
                 page.close()
             print("PASS: agenda, past appointments, customer registration, payments, cash, corrections and commission filters at 360, 390, 768, 1024, 1440, 1920px")

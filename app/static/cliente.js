@@ -76,6 +76,11 @@ function setStep(step) {
   $$('.step .error').forEach((element) => { element.textContent = ''; });
   $('#step-title').focus({ preventScroll: true });
   $('.booking-shell').scrollIntoView({ block: 'start' });
+  if (step === 1 && barber) {
+    const target = useMobileBooking() ? selectedDateButton : '.quick-date[aria-pressed="true"]';
+    $('#date-block').scrollIntoView({ block: 'start' });
+    ($(target) || $('#date')).focus({ preventScroll: true });
+  }
 }
 
 function shopWhatsApp(message) {
@@ -113,20 +118,22 @@ function showShopMark(container) {
 async function init() {
   try {
     if (!bookingSlug) throw new Error('Barbearia não encontrada. Verifique se o link está correto.');
-    shop = await api(publicBase());
-    await Promise.all([loadServices(), loadBarbers()]);
+    [shop] = await Promise.all([api(publicBase()), loadServices(), loadBarbers()]);
     $('#shop-name').textContent = shop.nome;
     $('#shop-initials').textContent = initials(shop.nome);
-    $('#shop-address').textContent = shop.endereco || 'Agendamento online';
+    $('#shop-address').textContent = shop.endereco?.replace(/,?\s*\d{5}-?\d{3}$/, '') || 'Agendamento online';
     $$('.shop-brand-name').forEach((element) => { element.textContent = shop.nome; });
     $$('.shop-logo').forEach((image) => setShopImage(image));
     $('.booking-nav').hidden = !blackBarberBrand;
     if (shop.endereco) {
-      const map = $('#shop-map');
-      map.href = mapsLink(shop.endereco);
-      map.hidden = false;
+      $('#intro-address').textContent = shop.endereco;
+      for (const map of $$('#shop-map, #mobile-map')) {
+        map.href = mapsLink(shop.endereco);
+        map.hidden = false;
+      }
     }
     document.title = `Agende seu horário · ${shop.nome}`;
+    updateStepTitle();
     $('#loading').classList.add('hidden');
     $('#flow').classList.remove('hidden');
   } catch (error) {
@@ -164,6 +171,7 @@ async function loadServices() {
         $('#barber-block').hidden = false;
         if (event.detail) showSection('#barber-block', '.professional');
       }
+      if (barber && blackBarberBrand) updateSelectionDetails();
       loadSlots();
     };
   });
@@ -201,8 +209,29 @@ function updateStepTitle() {
 
 function openMobileSchedule() {
   document.body.dataset.mobileStage = 'schedule';
-  $('#mobile-selection-details').textContent = `${service.nome} · ${barber.name}`;
+  updateSelectionDetails();
   updateStepTitle();
+}
+
+function updateSelectionDetails() {
+  $('#mobile-selection-details').textContent = `${service.nome} com ${barber.name} · ${service.duracao_minutos} min · ${money(service.preco)}`;
+}
+
+function updateRecap() {
+  const recap = $('#booking-recap');
+  recap.hidden = !service;
+  if (!service) return;
+  const rows = [['Serviço', service.nome], ['Duração', `${service.duracao_minutos} min`]];
+  if (barber) rows.push(['Profissional', barber.name]);
+  if (slot) {
+    const when = `${formatDate(dateInput.value)} às ${slot}`;
+    rows.push(['Horário', when]);
+    $('#details-summary').textContent = `${service.nome} com ${barber.name} · ${when} · ${money(service.preco)}`;
+  }
+  rows.push(['Total', money(service.preco)]);
+  recap.innerHTML = rows.map(([label, value]) =>
+    `<div><dt>${label}</dt><dd>${escapeHTML(value)}</dd></div>`
+  ).join('');
 }
 
 $('#change-booking-selection').onclick = () => {
@@ -220,7 +249,12 @@ const turns = [
 
 function renderSlots(hours) {
   if (!hours.length) {
-    $('#slots').innerHTML = '<p class="helper">Nenhum horário livre neste dia. Escolha outra data ou profissional.</p>';
+    $('#slots').innerHTML = '<p class="helper">Nenhum horário livre neste dia.</p><button class="back" type="button">Consultar o dia seguinte →</button>';
+    $('#slots button').onclick = () => {
+      dateInput.stepUp();
+      dateInput.dispatchEvent(new Event('change'));
+      $('#time-block h3').focus({ preventScroll: true });
+    };
     return;
   }
   const hourButton = (hour) => `<button class="slot" type="button" aria-pressed="false" data-hour="${escapeHTML(hour)}">${escapeHTML(hour)}</button>`;
@@ -249,6 +283,7 @@ $('#slot-periods').onclick = (event) => {
 async function loadSlots() {
   const requestId = ++availabilityRequest;
   slot = null;
+  updateRecap();
   $('#to-details').disabled = true;
   $('#booking-selection').hidden = true;
   $('#booking-actions').classList.remove('has-selection');
@@ -271,6 +306,7 @@ async function loadSlots() {
     $$('.slot').forEach((button) => {
       button.onclick = () => {
         slot = button.dataset.hour;
+        updateRecap();
         $$('.slot').forEach((element) => {
           element.classList.toggle('active', element === button);
           element.setAttribute('aria-pressed', String(element === button));
@@ -283,6 +319,8 @@ async function loadSlots() {
         if (useMobileBooking()) {
           const overlap = button.getBoundingClientRect().bottom - actions.getBoundingClientRect().top;
           if (overlap >= 0) window.scrollBy({ top: overlap + 8, behavior: 'instant' });
+        } else if (actions.getBoundingClientRect().bottom > window.innerHeight) {
+          actions.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
       };
     });
@@ -302,8 +340,9 @@ function showError(message, field) {
 function formatDate(value) { return new Date(value + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); }
 
 function showSection(section, target) {
-  if (!mobileLayout.matches) return;
-  $(section).scrollIntoView({ block: 'start', behavior: 'instant' });
+  const element = $(section);
+  if (!mobileLayout.matches && element.getBoundingClientRect().bottom <= window.innerHeight) return;
+  element.scrollIntoView({ block: mobileLayout.matches ? 'start' : 'nearest', behavior: 'instant' });
   $(target)?.focus({ preventScroll: true });
 }
 
@@ -317,7 +356,9 @@ const shortDate = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDa
   .map((part) => String(part).padStart(2, '0')).join('-');
 
 function renderQuickDates() {
-  const first = new Date(dateInput.min + 'T12:00:00');
+  const todayDate = new Date(dateInput.min + 'T12:00:00');
+  const selectedDate = new Date(dateInput.value + 'T12:00:00');
+  const first = selectedDate - todayDate >= 7 * 86400000 ? selectedDate : todayDate;
   const selected = dateInput.value;
   const range = Array.from({ length: 7 }, (_, offset) => {
     const day = new Date(first);
@@ -326,7 +367,8 @@ function renderQuickDates() {
   });
   $('#quick-dates').innerHTML = range.map((day, index) => {
     const value = shortDate(day);
-    return `<button class="quick-date" type="button" data-date="${value}" aria-label="${index === 0 ? 'Hoje, ' : ''}${formatDate(value)}" aria-pressed="${value === selected}"><span>${index === 0 ? 'Hoje' : weekday.format(day).replace('.', '')}</span><b>${day.getDate()}</b><small>${month.format(day).replace('.', '')}</small></button>`;
+    const isToday = value === dateInput.min;
+    return `<button class="quick-date" type="button" data-date="${value}" aria-label="${isToday ? 'Hoje, ' : ''}${formatDate(value)}" aria-pressed="${value === selected}"><span>${isToday ? 'Hoje' : weekday.format(day).replace('.', '')}</span><b>${day.getDate()}</b><small>${month.format(day).replace('.', '')}</small></button>`;
   }).join('');
 }
 
@@ -344,6 +386,7 @@ function renderCalendar() {
   const days = new Date(year, number + 1, 0, 12).getDate();
   const blanks = '<span class="calendar-spacer" aria-hidden="true"></span>';
   $('#calendar-month').textContent = monthTitle.format(shownMonth);
+  document.body.classList.toggle('browsing-month', !dateInput.value.startsWith(shortDate(shownMonth).slice(0, 7)));
   $('#previous-month').disabled = shownMonth <= currentMonth;
   $('#calendar-days').innerHTML = blanks.repeat(offset) + Array.from({ length: days }, (_, index) => {
     const day = new Date(year, number, index + 1, 12);
@@ -413,7 +456,7 @@ $('#to-review').onclick = () => {
       <div class="review-item review-date"><span class="review-icon">${icons.calendar}</span><span><small>Data e horário</small><b>${formatDate(dateInput.value)}</b><strong>${escapeHTML(slot)}</strong></span></div>
       <div class="review-item review-professional">${barberVisual}<span><small>Profissional</small><b>${escapeHTML(barber.name)}</b></span></div>
       <div class="review-item"><span class="review-icon">${icons.scissors}</span><span><small>Serviço escolhido</small><b>${escapeHTML(service.nome)}</b><em>${service.duracao_minutos} min · ${money(service.preco)}</em></span></div>
-      <div class="review-item review-email"><span class="review-icon">${icons.mail}</span><span><small>E-mail de contato</small><b>${escapeHTML($('#client-email').value.trim())}</b></span></div>
+      <div class="review-item review-email"><span class="review-icon">${icons.mail}</span><span><small>Seus dados</small><b>${escapeHTML($('#name').value.trim())}</b><em>${escapeHTML($('#phone').value)}<br>${escapeHTML($('#client-email').value.trim())}</em></span></div>
     </div>`;
   showShopMark($('#review .review-logo'));
   setStep(3);
@@ -423,8 +466,8 @@ $('#confirm').onclick = async () => {
   const button = $('#confirm');
   if (button.disabled || !service || !barber || !slot) return;
   button.disabled = true;
-  const back = $('[data-back="2"]');
-  back.disabled = true;
+  const backButtons = $$('.review-actions button');
+  backButtons.forEach((back) => { back.disabled = true; });
   showError('');
   button.textContent = 'Confirmando...';
   try {
@@ -459,7 +502,7 @@ $('#confirm').onclick = async () => {
     showError(error.message);
   } finally {
     button.disabled = false;
-    back.disabled = false;
+    backButtons.forEach((back) => { back.disabled = false; });
     button.innerHTML = '<span>Confirmar meu agendamento</span><b>✓</b>';
   }
 };

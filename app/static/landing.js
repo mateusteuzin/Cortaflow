@@ -84,6 +84,7 @@ let resetToken = '';
 let lastFocusedElement = null;
 let activeAuthMode = 'login';
 let checkoutRetry = null;
+let requestedPlan = null;
 let googleOAuthConfigured = false;
 let deferredInstallPrompt = null;
 
@@ -163,7 +164,9 @@ async function api(path, options = {}) {
     const detail = Array.isArray(data?.detail)
       ? String(data.detail[0]?.msg || '').replace(/^Value error,\s*/i, '')
       : data?.detail;
-    throw new Error(detail || 'Não foi possível concluir agora. Tente novamente.');
+    throw Object.assign(new Error(detail || 'Não foi possível concluir agora. Tente novamente.'), {
+      status: response.status
+    });
   }
   return data;
 }
@@ -219,8 +222,13 @@ function selectTeamSize(teamSize) {
   $('#register-onboarding-details')?.classList.remove('hidden');
   $('#register-form .auth-form-header .form-kicker').textContent = 'ETAPA 2 DE 5';
   $('#register-title').textContent = 'Agora, conte sobre sua barbearia.';
-  updateSelectedPlan(recommendedPlanForTeam(teamSize));
-  announce(`Plano ${plans[recommendedPlanForTeam(teamSize)].name} recomendado para sua equipe.`);
+  const compatible = requestedPlan && planIsCompatible(requestedPlan, teamSize);
+  const chosen = compatible ? requestedPlan : recommendedPlanForTeam(teamSize);
+  updateSelectedPlan(chosen);
+  const note = $('#plan-adjustment');
+  note.hidden = !requestedPlan || compatible;
+  note.textContent = note.hidden ? '' : `O plano ${plans[requestedPlan].name} não comporta essa equipe. Confira o valor do ${plans[chosen].name} antes de continuar.`;
+  announce(`Plano ${plans[chosen].name} selecionado.`);
 }
 
 function updateGoogleRegisterButton(plan = selectedPlan()) {
@@ -283,7 +291,7 @@ function showVerification(email, sent = true) {
   $('span', status).textContent = sent ? '✓' : '!';
   $('b', status).textContent = sent ? 'E-mail de confirmação enviado' : 'Não conseguimos enviar agora';
   $('small', status).textContent = sent
-    ? 'Abra a mensagem para liberar o pagamento'
+    ? 'Abra a mensagem para ativar seu teste grátis'
     : 'Use o botão abaixo para tentar novamente';
   setButtonLabel($('#verification-resend'), sent ? 'Reenviar e-mail' : 'Tentar enviar novamente');
   showAuth('verification');
@@ -313,13 +321,13 @@ function showCheckoutState(state, options = {}) {
     },
     cancelled: {
       kicker: 'NÃO FOI POSSÍVEL CONFIRMAR',
-      title: 'Você não foi cobrado.',
-      description: 'O cadastro não foi confirmado. Tente novamente; nenhum cartão foi cobrado.'
+      title: 'Você saiu do checkout.',
+      description: 'Retome a ativação quando estiver pronto.'
     },
     error: {
       kicker: 'NÃO FOI POSSÍVEL CONCLUIR',
       title: 'Vamos tentar novamente.',
-      description: 'Seu teste ainda não foi confirmado. Tente novamente; não houve cobrança.'
+      description: 'Ainda não conseguimos confirmar a ativação do seu teste.'
     }
   };
   const content = { ...defaults[state], ...options };
@@ -331,7 +339,7 @@ function showCheckoutState(state, options = {}) {
   $('#checkout-error').textContent = content.error || '';
 
   const plan = content.plan || selectedPlan();
-  const summary = planSummary(plan);
+  const summary = content.hidePlan ? '' : planSummary(plan);
   $('#checkout-plan-summary').classList.toggle('hidden', !summary);
   $('#checkout-plan-summary strong').textContent = summary;
 
@@ -375,6 +383,7 @@ function bindSiteNavigation() {
   $$('[data-auth]').forEach((button) => {
     button.addEventListener('click', () => {
       closeMenu();
+      if (button.dataset.auth === 'register') requestedPlan = null;
       showAuth(button.dataset.auth);
     });
   });
@@ -502,9 +511,21 @@ async function startCheckout(plan, sourceButton = null) {
       method: 'POST',
       body: JSON.stringify({ plan })
     });
+    if (!result?.url) throw new Error('A Stripe não retornou o link de pagamento. Tente novamente.');
     location.assign(result.url);
   } catch (error) {
-    if (/Autenticação necessária|Token inválido|expirado/i.test(error.message)) {
+    if (error.status === 402) {
+      location.assign('/painel');
+    } else if (error.status === 409) {
+      showCheckoutState('success', {
+        kicker: 'ASSINATURA ATIVA',
+        title: 'Você já tem uma assinatura.',
+        description: 'Para trocar de plano, abra Minha assinatura no painel.',
+        hidePlan: true,
+        primaryLabel: 'Abrir painel',
+        onPrimary: () => location.assign('/painel')
+      });
+    } else if (error.status === 401 || /Autenticação necessária|Token inválido|expirado/i.test(error.message)) {
       localStorage.removeItem('token');
       showAuth('login');
       showMessage('#verification-notice', 'Entre novamente para continuar com o plano escolhido.');
@@ -526,7 +547,7 @@ async function startCheckout(plan, sourceButton = null) {
 async function completeCheckout(sessionId) {
   showCheckoutState('loading', {
     title: 'Confirmando sua assinatura.',
-    description: 'A Stripe aprovou o retorno. Estamos liberando seu painel.'
+    description: 'Estamos verificando sua assinatura com a Stripe.'
   });
   try {
     const result = await api('/auth/concluir-pagamento', {
@@ -536,14 +557,14 @@ async function completeCheckout(sessionId) {
     localStorage.setItem('token', result.access_token);
     localStorage.setItem('name', result.nome || 'gestor');
     showCheckoutState('success', {
-      title: 'Pagamento confirmado.',
+      title: 'Assinatura confirmada.',
       description: 'Sua conta está pronta. Abrindo o painel agora.'
     });
     window.setTimeout(() => location.assign('/painel?checkout=sucesso'), 900);
   } catch (error) {
     showCheckoutState('error', {
       error: error.message,
-      primaryLabel: 'Confirmar pagamento novamente',
+      primaryLabel: 'Verificar assinatura novamente',
       onPrimary: () => completeCheckout(sessionId),
       showLogin: true
     });
@@ -594,7 +615,10 @@ async function handleReturnRoute() {
   const google = params.get('google');
   resetToken = params.get('reset_password') || '';
 
-  if (confirmedPlan && plans[confirmedPlan]) updateSelectedPlan(confirmedPlan);
+  if (confirmedPlan && plans[confirmedPlan]) {
+    requestedPlan = confirmedPlan;
+    updateSelectedPlan(confirmedPlan);
+  }
 
   if (access === 'login' || access === 'register') {
     cleanReturnUrl();
@@ -607,7 +631,7 @@ async function handleReturnRoute() {
     showAuth('login');
     showMessage(
       '#verification-notice',
-      'Este Google ainda não possui uma assinatura CortaFlow. Crie sua conta e conclua o pagamento primeiro.'
+      'Esta conta Google ainda não tem uma assinatura CortaFlow. Crie sua conta para ativar o teste grátis.'
     );
     return;
   }
@@ -617,9 +641,9 @@ async function handleReturnRoute() {
     showAuth('register');
     showMessage(
       '#register-error',
-      'O cadastro com Google foi interrompido antes do pagamento. Seu plano continua selecionado e nenhuma cobranca foi feita.'
+      'O cadastro com Google foi interrompido. Seu plano continua selecionado.'
     );
-    announce('Cadastro interrompido. Nenhuma cobranca foi feita.');
+    announce('Cadastro interrompido.');
     return;
   }
 
@@ -676,11 +700,12 @@ async function handleReturnRoute() {
 
   if (checkout === 'sucesso') {
     cleanReturnUrl();
-    showCheckoutState('success', {
-      title: 'Assinatura confirmada.',
-      description: 'Seu acesso está pronto.',
-      primaryLabel: 'Abrir meu painel',
-      onPrimary: () => location.assign('/painel')
+    showCheckoutState('error', {
+      title: 'Não foi possível verificar a assinatura.',
+      description: 'O link de retorno está incompleto. Entre na sua conta para consultar o status da assinatura.',
+      hidePlan: true,
+      primaryLabel: 'Entrar na minha conta',
+      onPrimary: () => showAuth('login')
     });
     return;
   }
@@ -690,7 +715,7 @@ async function handleReturnRoute() {
     const plan = selectedPlan();
     showCheckoutState('cancelled', {
       plan,
-      primaryLabel: 'Retomar pagamento',
+      primaryLabel: 'Retomar ativação',
       onPrimary: () => {
         if (localStorage.getItem('token')) startCheckout(plan);
         else {
@@ -716,7 +741,7 @@ async function handleReturnRoute() {
   if (confirmation === 'sucesso') {
     showMessage('#verification-notice', 'E-mail confirmado. Entre para concluir sua assinatura.');
     $('#auth-title').textContent = 'E-mail confirmado.';
-    $('#login-description').textContent = 'Falta apenas concluir o pagamento do plano escolhido.';
+    $('#login-description').textContent = 'Falta apenas ativar o plano escolhido.';
     if (confirmedPlan) showPaymentNext(confirmedPlan, true);
   } else {
     showMessage('#verification-notice', 'Este link é inválido ou expirou. Solicite uma nova confirmação.');
@@ -738,7 +763,7 @@ function bindAuthActions() {
   $('#verification-login').addEventListener('click', () => {
     $('#email').value = pendingVerificationEmail;
     showAuth('login');
-    showMessage('#verification-notice', 'Depois de confirmar pelo e-mail, entre para continuar ao pagamento.');
+    showMessage('#verification-notice', 'Depois de confirmar pelo e-mail, entre para ativar seu teste grátis.');
   });
 
   $$('[data-google-login]').forEach((button) => {
@@ -852,7 +877,10 @@ function bindAuthActions() {
       });
       localStorage.setItem('token', result.access_token);
       localStorage.setItem('name', result.nome || 'gestor');
-      if (result.subscription_required) {
+      if (result.subscription_required && result.perfil === 'barbeiro') {
+        localStorage.removeItem('token');
+        showMessage('#login-error', 'Peça ao responsável pela barbearia para regularizar a assinatura.');
+      } else if (result.subscription_required && !result.subscription_status) {
         const plan = localStorage.getItem('selectedPlan') || result.subscription_plan;
         if (plan) await startCheckout(plan);
         else {
@@ -932,6 +960,7 @@ function bindPricing() {
   $$('[data-plan]').forEach((button) => {
     button.addEventListener('click', () => {
       const plan = button.dataset.plan;
+      requestedPlan = plan;
       updateSelectedPlan(plan);
       if (localStorage.getItem('token')) startCheckout(plan, button);
       else showAuth('register');
@@ -951,32 +980,65 @@ function bindPricing() {
         toast('Este plano não comporta o tamanho informado da sua equipe.');
         return;
       }
+      requestedPlan = input.value;
+      $('#plan-adjustment').hidden = true;
       updateSelectedPlan(input.value);
     });
   });
 }
 
 function bindProductDemo() {
-  const tabs = $$('[data-demo-tab]');
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => activateDemoTab(tab.dataset.demoTab));
-    tab.addEventListener('keydown', (event) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-        : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-      tabs[next].focus();
-      activateDemoTab(tabs[next].dataset.demoTab);
-    });
+  const panels = $$('.showcase-item');
+  const buttons = panels.map((panel, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = $('h3', panel).textContent;
+    panel.id = `screen-${index}`;
+    const image = $('figure img', panel);
+    const expand = document.createElement('a');
+    expand.href = image.src;
+    expand.target = '_blank';
+    expand.rel = 'noopener';
+    expand.setAttribute('aria-label', `Ampliar tela de ${button.textContent} em nova aba`);
+    image.replaceWith(expand);
+    expand.append(image);
+    button.setAttribute('aria-controls', panel.id);
+    button.addEventListener('click', () => showScreen(index));
+    $('#recursos').append(button);
+    return button;
   });
-}
+  function showScreen(selected) {
+    panels.forEach((panel, index) => {
+      panel.hidden = index !== selected;
+      buttons[index].setAttribute('aria-pressed', String(index === selected));
+    });
+  }
+  showScreen(0);
 
-function activateDemoTab(name) {
-  $$('[data-demo-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.demoTab === name)));
-  $$('.demo-panel').forEach((panel) => {
-    const active = panel.id === `demo-${name}`;
-    panel.hidden = !active;
-    panel.classList.toggle('active', active);
+  const form = $('#sample-booking');
+  const result = $('#sample-result');
+  const showHours = () => {
+    const hours = form.elements.service.value === 'Corte degradê'
+      ? ['09:00', '10:40', '14:00', '16:20']
+      : ['09:00', '11:00', '14:00', '17:00'];
+    $('#sample-slots').innerHTML = hours.map((hour, index) =>
+      `<label><input type="radio" name="hour" value="${hour}" ${index === 0 ? 'checked' : ''}>${hour}</label>`
+    ).join('');
+  };
+  showHours();
+  form.querySelectorAll('[name="service"]').forEach((radio) => radio.addEventListener('change', showHours));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const price = form.querySelector('[name="service"]:checked').closest('label').querySelector('b').textContent;
+    $('#sample-summary').textContent = `${form.elements.service.value} · Amanhã às ${form.elements.hour.value} · ${price}`;
+    form.hidden = true;
+    result.hidden = false;
+    $('h3', result).focus();
+  });
+  $('.try-again').addEventListener('click', () => {
+    result.hidden = true;
+    form.hidden = false;
+    form.querySelector('[name="service"]:checked').focus();
   });
 }
 
@@ -1031,42 +1093,30 @@ function bindPwaInstall() {
   });
 }
 
-function initializeMotion() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const targets = $$('[data-reveal], .transform-grid article, .feature-card, .price-card, .proof-grid article, .security-list article');
-  if (!targets.length) return;
-  if (!('IntersectionObserver' in window)) return;
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add('is-visible');
-      observer.unobserve(entry.target);
-    });
-  }, { threshold: .08, rootMargin: '0px 0px 4% 0px' });
-  targets.forEach((target) => target.classList.add('reveal-pending'));
-  requestAnimationFrame(() => targets.forEach((target) => observer.observe(target)));
-  window.setTimeout(() => targets.forEach((target) => target.classList.add('is-visible')), 1200);
-}
-
-function initializeProductTilt() {
-  const frame = $('[data-tilt]');
-  if (!frame || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(pointer: fine)').matches) return;
-  const visual = frame.closest('.product-visual');
+function bindStudioMotion() {
+  const stage = $('.machine');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
+  let frame;
   const reset = () => {
-    frame.style.transform = 'rotateY(-7deg) rotateX(3deg)';
+    cancelAnimationFrame(frame);
+    stage.style.removeProperty('--tilt');
+    stage.style.removeProperty('--lift');
   };
-  visual.addEventListener('pointermove', (event) => {
-    const bounds = visual.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width - .5;
-    const y = (event.clientY - bounds.top) / bounds.height - .5;
-    frame.style.transform = `rotateY(${(-7 + x * 7).toFixed(2)}deg) rotateX(${(3 - y * 5).toFixed(2)}deg) translateY(${(y * 3).toFixed(2)}px)`;
+  stage.addEventListener('pointermove', (event) => {
+    if (!motion.matches || event.pointerType === 'touch') return;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const rect = stage.getBoundingClientRect();
+      stage.style.setProperty('--tilt', ((event.clientX - rect.left) / rect.width - 0.5) * 13 + 'deg');
+      stage.style.setProperty('--lift', (0.5 - (event.clientY - rect.top) / rect.height) * 24 + 'px');
+    });
   });
-  visual.addEventListener('pointerleave', reset);
+  stage.addEventListener('pointerleave', reset);
+  motion.addEventListener('change', reset);
 }
 
 async function initialize() {
-  initializeMotion();
-  initializeProductTilt();
+  bindStudioMotion();
   bindSiteNavigation();
   bindPasswordFields();
   bindPhoneFormatting();

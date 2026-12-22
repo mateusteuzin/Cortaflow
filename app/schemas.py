@@ -117,6 +117,7 @@ class CheckoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     plan: Literal["essencial", "profissional", "premium"]
+    reactivate: bool = Field(default=False, strict=True)
 
 
 class CheckoutSessionRequest(BaseModel):

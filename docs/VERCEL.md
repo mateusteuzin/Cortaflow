@@ -69,6 +69,22 @@ eventos `checkout.session.completed`, `customer.subscription.updated`,
 `customer.subscription.deleted` e `invoice.payment_failed`. Copie o segredo `whsec_`
 para `STRIPE_WEBHOOK_SECRET`.
 
+Para conciliar renovações, inclua também `invoice.paid`. Caso aceite meios de pagamento
+com confirmação posterior, inclua `checkout.session.async_payment_succeeded` e
+`checkout.session.async_payment_failed`. Para acompanhar o abandono de cadastros,
+inclua `checkout.session.expired`. O código também trata os eventos de criação,
+pausa e retomada de assinaturas.
+
+Salve uma configuração padrão no [portal do cliente da Stripe](https://dashboard.stripe.com/settings/billing/portal)
+com atualização da forma de pagamento e consulta de faturas. Confira o modo da conta.
+O botão em **Minha assinatura** abre uma sessão com essa configuração. A troca de plano e
+o cancelamento continuam disponíveis no próprio CortaFlow.
+
+Valide em sandbox o primeiro cadastro com teste de 14 dias, a inclusão do cartão no portal,
+a renovação, uma falha de pagamento e a reativação de assinatura encerrada.
+Confira a entrega dos eventos no painel da Stripe. A presença das variáveis
+na Vercel, sozinha, não confirma essa entrega.
+
 ## 4. Primeiro deploy e domínio
 
 1. Clique em **Deploy** e teste primeiro a URL `*.vercel.app`.
