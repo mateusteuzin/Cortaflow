@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cortaflow-shell-fluxo-2';
+const CACHE_NAME = 'cortaflow-shell-fluxo-3';
 const APP_SHELL = [
   '/painel',
   '/styles.css',
@@ -26,12 +26,34 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(
-    keys.filter((key) => key.startsWith('cortaflow-shell-') && key !== CACHE_NAME)
-      .map((key) => caches.delete(key))
-  )));
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('cortaflow-shell-') && key !== CACHE_NAME)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
+
+function publicResource(request, url) {
+  if (request.headers.has('authorization') || request.cache === 'no-store') return false;
+  if (url.pathname === '/' || url.pathname === '/painel') return !url.search;
+  if (url.search && !/^\?v=[a-z0-9._-]{1,64}$/i.test(url.search)) return false;
+  return /^\/[\w.-]+\.(?:css|js|webmanifest)$/.test(url.pathname)
+    || /^\/(?:assets|icons)\/[\w./-]+\.(?:webp|png|jpg|jpeg|svg|ico|woff2?)$/i.test(url.pathname);
+}
+
+async function storePublic(request, response) {
+  if (response.status === 200 && !response.redirected &&
+      !/\b(?:no-store|private|no-cache)\b/i.test(response.headers.get('cache-control') || '')) {
+    const copy = response.clone();
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(request, copy);
+    } catch {
+      // Storage may be full or disabled. Keep the successful network response.
+    }
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
@@ -39,13 +61,14 @@ self.addEventListener('fetch', (event) => {
   if (event.request.destination === 'video' || event.request.headers.has('range')) return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  event.respondWith(fetch(event.request).then((response) => {
-    if (response.status === 200) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-    }
-    return response;
-  }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('/painel'))));
+  if (!publicResource(event.request, url)) return;
+  const network = fetch(event.request);
+  event.waitUntil(network.then(response => storePublic(event.request, response), () => {}));
+  event.respondWith(network.catch(async error => {
+    const cached = await caches.match(event.request, {cacheName: CACHE_NAME});
+    if (cached) return cached;
+    throw error;
+  }));
 });
 
 self.addEventListener('push', (event) => {
@@ -60,14 +83,14 @@ self.addEventListener('push', (event) => {
     icon: '/icons/icon-192.png',
     badge: '/icons/notification-badge.png',
     tag: data.tag || 'cortaflow-agenda',
-    data: { url: data.url || '/painel#agenda' },
+    data: { url: '/painel#agenda' },
     vibrate: [120, 60, 120]
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || '/painel#agenda', self.location.origin).href;
+  const target = new URL('/painel#agenda', self.location.origin).href;
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
     const existing = windows.find((client) => client.url.startsWith(self.location.origin));
     if (existing) {

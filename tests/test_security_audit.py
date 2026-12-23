@@ -206,6 +206,40 @@ class SecurityAuditTests(unittest.TestCase):
         with patch.dict("os.environ", {"ALLOWED_ORIGINS": "*,https://cortaflow.com.br"}):
             self.assertEqual(main._cors_origins(), ["https://cortaflow.com.br"])
 
+    def test_hosted_cors_uses_public_origins_only(self):
+        with patch.dict("os.environ", {"VERCEL": "1", "ALLOWED_ORIGINS":
+                "http://localhost:8000,http://127.0.0.1:8000,https://localhost,https://cortaflow.com.br"}):
+            self.assertEqual(main._cors_origins(), ["https://cortaflow.com.br"])
+
+    def test_private_link_responses(self):
+        for key in ("session_id", "email", "appointment", "state", "reset_password"):
+            request = request_for("/painel", method="GET")
+            request.scope["query_string"] = f"{key}=example".encode()
+            result = main._with_security_headers(request, Response())
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+            self.assertEqual(result.headers["Referrer-Policy"], "no-referrer")
+
+    def test_validation_response_minimizes_personal_data(self):
+        error = main.RequestValidationError([{
+            "type": "missing", "loc": ("body", "email"), "msg": "Field required",
+            "input": {"senha": "synthetic-value"}, "ctx": {"value": "synthetic-context"},
+        }])
+        response = asyncio.run(main.validation_error_response(request_for("/api/auth/login"), error))
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn(b"synthetic", response.body)
+        self.assertIn(b"Field required", response.body)
+
+    def test_rate_limit_responses_keep_headers(self):
+        request = request_for("/api/auth/login")
+        main.hits[request.client.host].extend([time.time()] * 100)
+        callback = AsyncMock()
+        result = asyncio.run(main.security_and_rate_limit(request, callback))
+        self.assertEqual(result.status_code, 429)
+        self.assertEqual(result.headers["Retry-After"], "60")
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        self.assertEqual(result.headers["X-Frame-Options"], "DENY")
+        callback.assert_not_awaited()
+
     def test_security_headers_include_clickjacking_and_hsts_on_https(self):
         async def call_next(_request):
             return Response(status_code=200)

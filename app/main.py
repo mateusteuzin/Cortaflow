@@ -10,6 +10,7 @@ from urllib.request import Request as UrlRequest, urlopen
 from uuid import uuid4
 from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -63,7 +64,15 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error_response(_request: Request, exc: RequestValidationError):
+    # The clients use msg. Never echo submitted input or validator contexts.
+    details = [{"type": e["type"], "msg": e["msg"]} for e in exc.errors()[:10]]
+    return JSONResponse({"detail": details}, status_code=422)
+
+
 def _cors_origins() -> list[str]:
+    production = is_vercel() or os.getenv("ENVIRONMENT", "").strip().lower() in {"prod", "production"}
     configured = os.getenv(
         "ALLOWED_ORIGINS",
         "https://cortaflow.com.br,https://www.cortaflow.com.br,http://localhost:8000,http://127.0.0.1:8000",
@@ -77,6 +86,9 @@ def _cors_origins() -> list[str]:
             origin
             and origin != "*"
             and parsed.netloc
+            and parsed.hostname
+            and parsed.username is None
+            and not (production and parsed.hostname in {"localhost", "127.0.0.1", "::1"})
             and not parsed.path.rstrip("/")
             and not parsed.query
             and not parsed.fragment
@@ -372,6 +384,11 @@ def dispatch_whatsapp(background_tasks: BackgroundTasks | None = None):
 
 @app.middleware("http")
 async def security_and_rate_limit(request: Request, call_next):
+    response = await _rate_limited_response(request, call_next)
+    return _with_security_headers(request, response)
+
+
+async def _rate_limited_response(request: Request, call_next):
     if is_vercel():
         ip = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip() or "unknown"
     else:
@@ -422,14 +439,19 @@ async def security_and_rate_limit(request: Request, call_next):
                 headers={"Retry-After": str(retry_after)},
             )
         public_bucket.append(now)
-    response = await call_next(request)
+    return await call_next(request)
+
+
+def _with_security_headers(request: Request, response: Response):
     sensitive_auth_response = (
         request.url.path in {
             "/api/auth/redefinir-senha",
             "/api/auth/verificar-email",
             "/api/auth/google/callback",
         }
-        or any(key in request.query_params for key in ("reset_password", "code", "token", "checkout_token"))
+        or any(key in request.query_params for key in (
+            "reset_password", "code", "token", "checkout_token", "session_id", "email", "appointment", "state"
+        ))
     )
     csp = (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
@@ -450,7 +472,7 @@ async def security_and_rate_limit(request: Request, call_next):
         "Permissions-Policy": "camera=(), microphone=" + ("(self)" if request.url.path == "/painel" else "()") + ", geolocation=()",
         "Content-Security-Policy": csp,
     })
-    if sensitive_auth_response or request.url.path.startswith("/api/"):
+    if sensitive_auth_response or request.url.path.startswith("/api/") or response.status_code >= 400:
         response.headers["Cache-Control"] = "no-store"
     if is_vercel() or request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
