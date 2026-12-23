@@ -980,19 +980,32 @@ function bindPricing() {
 }
 
 function bindProductDemo() {
-  const film = $('#tour-film');
-  const chapters = $$('[data-seek]');
-  chapters.forEach(button => button.addEventListener('click', async () => {
-    film.currentTime = Number(button.dataset.seek);
-    try { await film.play(); }
-    catch { film.focus(); }
+  const selectors = $$('.tour-switch button');
+  const tutorials = $$('.tutorial');
+  const pauseTours = () => tutorials.forEach(tour => $('video', tour).pause());
+  selectors.forEach(button => button.addEventListener('click', () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    pauseTours();
+    selectors.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    tutorials.forEach(tour => { tour.hidden = tour.id !== button.getAttribute('aria-controls'); });
+    $('#demo-title').textContent = button.dataset.title;
   }));
-  film.addEventListener('timeupdate', () => {
-    const active = chapters.filter(button => Number(button.dataset.seek) <= film.currentTime).pop();
-    chapters.forEach(button => button.toggleAttribute('data-current', active === button));
+  tutorials.forEach(tour => {
+    const film = $('video', tour);
+    const chapters = $$('[data-seek]', tour);
+    chapters.forEach(button => button.addEventListener('click', async () => {
+      film.currentTime = Number(button.dataset.seek);
+      try { await film.play(); }
+      catch { film.focus(); }
+    }));
+    film.addEventListener('play', () => { if (tour.hidden) film.pause(); });
+    film.addEventListener('timeupdate', () => {
+      const active = chapters.filter(button => Number(button.dataset.seek) <= film.currentTime).pop();
+      chapters.forEach(button => button.toggleAttribute('data-current', active === button));
+    });
+    film.addEventListener('ended', () => chapters.forEach(button => button.removeAttribute('data-current')));
   });
-  film.addEventListener('ended', () => chapters.forEach(button => button.removeAttribute('data-current')));
-  $('#auth-modal').addEventListener('focusin', () => { if (!film.paused) film.pause(); });
+  $('#auth-modal').addEventListener('focusin', pauseTours);
   const form = $('#sample-booking');
   const result = $('#sample-result');
   const showHours = () => {

@@ -31,7 +31,10 @@ class LandingOnboardingTests(unittest.TestCase):
         self.assertIn('id="tour-film"', self.html)
         self.assertIn('preload="none"', self.html)
         self.assertNotIn('assets/showcase/', self.html)
-        for ext in ('tour.mp4', 'tour.vtt', 'poster.webp', 'social.png'):
+        self.assertIn('id="tour-panel"', self.html)
+        self.assertEqual(self.html.count('kind="captions"'), 2)
+        for ext in ('tour.mp4', 'tour.vtt', 'poster.webp', 'social.png',
+                    'painel.mp4', 'painel.vtt', 'painel.webp'):
             path = f'assets/fluxo-{ext}'
             self.assertIn(path, self.html)
             self.assertTrue((STATIC / path).is_file())

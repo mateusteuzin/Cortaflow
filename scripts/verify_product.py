@@ -28,6 +28,10 @@ def verify_storefront(browser, base, width, height):
         path = urlparse(route.request.url).path
         if not route.request.url.startswith(base + "/"):
             route.abort()
+        elif path in ("/assets/fluxo-tour.mp4", "/assets/fluxo-painel.mp4"):
+            # Stream media from the local fixture server instead of copying each
+            # video through Playwright on every seek.
+            route.continue_(url=base + "/app/static" + path)
         elif path == "/api/config/status":
             route.fulfill(json={"google_oauth": {"configured": google_enabled}})
         elif path == "/api/auth/login":
@@ -121,11 +125,18 @@ def verify_storefront(browser, base, width, height):
     page.click(".try-again")
     assert page.is_visible("#sample-booking")
     assert page.locator("#recursos article").count() == 5
-    assert page.locator(".chapters button").count() == 4
-    page.click('[data-seek="6"]')
-    page.wait_for_function("document.querySelector('video').currentTime >= 6 && !document.querySelector('video').paused")
-    page.evaluate("document.querySelector('video').pause()")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+    assert page.locator(".chapters button:visible").count() == 4
+    for role in ("cliente", "dono"):
+        page.click(f'.tour-switch button[aria-controls="tour-{role}"]')
+        active = page.locator(".tutorial:visible")
+        assert active.get_attribute("id") == f"tour-{role}"
+        assert page.locator(".tutorial[hidden] video").evaluate("v => v.paused")
+        active.locator(".chapters button").nth(2).click()
+        page.wait_for_function("() => {const v = document.querySelector('.tutorial:not([hidden]) video');"
+                               "return v.currentTime > 4 && !v.paused && v.videoWidth === 1920;}")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+    page.click('[aria-controls="tour-cliente"]')
+    assert page.locator("#tour-panel").evaluate("v => v.paused")
     page.evaluate("localStorage.setItem('selectedTeamSize','solo')")
     page.click('[data-plan="premium"]')
     assert page.input_value("#register-plan") == "premium"

@@ -228,3 +228,21 @@ details p{font-size:16px}
  .feature-list p{margin-top:6px}
  .footer-main{padding-block:46px}
 }
+
+.tour-switch{display:flex;gap:4px;background:var(--pale);padding:5px;border-radius:16px}
+.tour-switch button{min-height:48px;padding:10px 18px;font-weight:700;border-radius:12px}
+.tour-switch span{margin-left:6px;font-size:13px;font-weight:550;font-variant-numeric:tabular-nums}
+.tour-switch button[aria-pressed=true]{background:var(--blue);color:white}
+.tour-switch button[aria-pressed=true] span{color:var(--mint)}
+.tour-switch button:focus-visible{outline-color:var(--blue)}
+.tour .text-link{width:fit-content;margin-top:10px}
+@media(max-width:1100px){
+  .tour-head{display:grid}
+  .tour-switch{width:fit-content}
+}
+@media(max-width:760px){
+  .tour-switch{width:100%;margin-top:8px}
+  .tour-switch button{flex:1;padding:9px 2px;font-size:clamp(13px,3.65vw,16px);white-space:nowrap}
+  .tour-switch span{margin-left:2px;font-size:12px}
+  .tour-head h2{font-size:clamp(28px,8.6vw,40px)}
+}
