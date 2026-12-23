@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/panel-workspace.css?v=insights-1">
   <link rel="stylesheet" href="/operations.css?v=operacao-2">
   <link rel="stylesheet" href="/fluxo.css?v=trial-1">
-  <link rel="stylesheet" href="/clip.css?v=2">
+  <link rel="stylesheet" href="/clip.css?v=brief-1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen hidden">
@@ -188,6 +188,11 @@
             </div>
           </div>
         </div>
+        <aside class="clip-brief" aria-label="Resumo do Clip">
+          <div><strong>Clip · Hoje</strong><p id="clip-forecast" aria-live="polite"></p></div>
+          <button type="button" id="clip-return">Ver clientes sem retorno</button>
+          <button type="button" data-install-app><span>Instalar aplicativo</span></button>
+        </aside>
         <div class="metrics">
           <article class="metric-card metric-revenue"><div class="metric-head"><span id="metric-revenue-label">FATURAMENTO HOJE</span><i class="metric-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 3 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/></svg></i></div><strong id="revenue">R$ 0,00</strong><small id="metric-revenue-note">serviços realizados</small></article>
           <article class="metric-card metric-cuts"><div class="metric-head"><span>ATENDIMENTOS</span><i class="metric-icon"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></i></div><strong id="cuts">0</strong><small>concluídos hoje</small></article>
@@ -268,6 +273,16 @@
         </div>
         <div class="panel client-panel">
           <div class="client-panel-head"><div><span class="eyebrow">BASE DE CLIENTES</span><h2>Relacionamento</h2></div><label class="client-search">Buscar cliente<input id="client-search" type="search" placeholder="Nome ou telefone" autocomplete="off"></label></div>
+          <div class="return-tools">
+            <strong>Tempo sem voltar</strong>
+            <div role="group" aria-label="Dias sem nova reserva">
+              <button type="button" data-away="0" aria-pressed="true">Todos</button>
+              <button type="button" data-away="15" aria-pressed="false">15+ dias</button>
+              <button type="button" data-away="30" aria-pressed="false">30+ dias</button>
+              <button type="button" data-away="60" aria-pressed="false">60+ dias</button>
+            </div>
+            <small id="return-count" role="status"></small>
+          </div>
           <div id="client-grid" class="client-grid"></div>
         </div>
       </section>
@@ -652,6 +667,6 @@
   </dialog>
   <script src="/booking-themes.js?v=1"></script>
   <script src="/clip.js?v=3"></script>
-  <script src="/app.js?v=clip-1"></script>
+  <script src="/app.js?v=brief-1"></script>
 </body>
 </html>

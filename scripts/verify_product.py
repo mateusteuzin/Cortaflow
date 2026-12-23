@@ -583,6 +583,27 @@ def run():
                     page.screenshot(path=str(ARTIFACTS / "panel-debug.png"), full_page=True, animations="disabled")
                     print("Panel errors:", errors, "Toast:", page.locator("#toast").text_content())
                     raise
+                page.locator(".clip-brief [data-install-app]").click()
+                page.locator("#pwa-install-dialog").wait_for(timeout=3000)
+                page.keyboard.press("Escape")
+                page.locator("#clip-return").click()
+                page.wait_for_function("document.querySelector('#return-count').textContent.length > 0")
+                page.evaluate("""() => {
+                    customerClients = [16,31,61,90].map((days,i) => ({
+                        id:i, nome:'Teste '+i, telefone:'55999999999', whatsapp_autorizado:i===1,
+                        ultima_visita:new Date(Date.now()-days*86400000).toISOString(),
+                        proximo_agendamento:i===3 ? '2099-01-01' : null
+                    }));
+                    renderClients();
+                }""")
+                assert page.locator("#client-grid article").count() == 2
+                assert page.locator("#client-grid a").count() == 1
+                assert "wa.me/5555999999999" in page.locator("#client-grid a").get_attribute("href")
+                for days, count in [(60,1),(15,3),(0,4)]:
+                    page.locator(f'[data-away="{days}"]').click()
+                    assert page.locator("#client-grid article").count() == count
+                page.evaluate("customerClients=[]; show('dashboard'); window.scrollTo({top:0,behavior:'instant'})")
+                page.locator("#clip-forecast").wait_for()
                 for theme in ["light", "dark"]:
                     if theme == "dark":
                         page.click("#theme-toggle")

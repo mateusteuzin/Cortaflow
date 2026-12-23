@@ -81,3 +81,20 @@ html[data-theme=dark] #clip-window {
 @media(prefers-reduced-motion:reduce) {
   #clip-launch, #clip-window[open], #clip-window .clip-face, .clip-face::after { animation:none !important; transition:none }
 }
+
+.clip-brief,.return-tools,.return-tools [role=group] {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.clip-brief,.return-tools {margin:16px 0;padding:16px;border-radius:16px;background:#edf3ff;color:#102552}
+.clip-brief div {flex:1 1 260px}
+.clip-brief p {margin:5px 0 0;font-size:14px;line-height:1.5}
+.clip-brief strong {color:#1539db}
+.clip-brief button,.return-tools button {font:inherit;font-size:13px;font-weight:700;color:inherit;background:transparent;border:1px solid #8297bc;border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
+.clip-brief button:hover,.return-tools button[aria-pressed=true] {background:#1539db;color:white;border-color:#1539db}
+.clip-brief .is-installed,.clip-brief button[hidden] {display:none!important}
+.return-tools small {flex:1 1 180px}
+html[data-theme=dark] :is(.clip-brief,.return-tools) {background:#172540;color:#eef4ff}
+html[data-theme=dark] .clip-brief strong {color:#a2f6df}
+html[data-theme=dark] .return-tools button[aria-pressed=true] {background:#a2f6df;color:#102552}
+@media(max-width:600px){
+ .return-tools [role=group] {display:grid;grid-template-columns:repeat(2,1fr);width:100%}
+ .clip-brief button {flex:1 1 auto}
+}

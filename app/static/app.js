@@ -1380,6 +1380,17 @@ async function loadDashboard() {
     $('#shift-summary').textContent = 'Nenhum horário marcado para o restante do dia.';
   }
 
+  const forecast = upcoming.reduce((sum, item) => sum + Math.round(Number(item.preco || 0) * 100), 0);
+  $('#clip-forecast').textContent = upcoming.length
+    ? `${upcoming.length} ${upcoming.length === 1 ? 'horário pela frente' : 'horários pela frente'} · ${money(forecast / 100)} em serviços previstos, ainda não realizados.`
+    : 'Sem novos horários hoje. Aproveite para conferir quem ainda não voltou.';
+  $('#clip-return').hidden = barberMode;
+  $('#clip-return').onclick = () => {
+    $('#client-search').value = '';
+    setReturnFilter(30);
+    show('clientes');
+    window.scrollTo({top: 0, behavior: 'instant'});
+  };
   const pending = upcoming.filter((appointment) => appointment.status === 'agendado');
   const lowStock = dashboardProducts.filter((product) => Number(product.quantidade_estoque) <= 3);
   const nearReward = dashboardClients.filter((client) => Number(client.cortes_para_premio) <= 2);
@@ -1642,12 +1653,28 @@ function renderAgendaCalendar() {
   highlightNextAppointment();
 }
 
+let returnFilter = 0;
+function setReturnFilter(days) {
+  returnFilter = days;
+  $$('[data-away]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.away) === days)));
+}
+const visitDate = new Intl.DateTimeFormat('sv-SE', { timeZone: shopTimeZone });
+function daysAway(client, today) {
+  if (!client.ultima_visita || client.proximo_agendamento) return null;
+  const last = new Date(client.ultima_visita);
+  if (!Number.isFinite(last.getTime())) return null;
+  return (today - Date.parse(visitDate.format(last))) / 86400000;
+}
 function renderClients(query = '') {
+  const today = Date.parse(shopDateTime().slice(0, 10));
   const normalized = query.trim().toLocaleLowerCase('pt-BR');
   const filtered = customerClients.filter((client) => {
     const searchable = `${client.nome || ''} ${client.telefone || ''} ${client.email || ''}`.toLocaleLowerCase('pt-BR');
-    return searchable.includes(normalized);
+    return searchable.includes(normalized) && (!returnFilter || daysAway(client, today) >= returnFilter);
   });
+  if (returnFilter) filtered.sort((a,b) => Date.parse(a.ultima_visita) - Date.parse(b.ultima_visita));
+  $('#return-count').textContent = filtered.length + (filtered.length === 1 ? ' cliente' : ' clientes') +
+    (returnFilter ? ' sem próxima reserva · mais antigos primeiro' : '');
   $('#client-grid').innerHTML = filtered.map((client) => {
     const name = client.nome || client.telefone || 'Cliente';
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
@@ -1655,17 +1682,17 @@ function renderClients(query = '') {
     const spent = Number(client.total_gasto || 0);
     const next = client.proximo_agendamento ? new Date(client.proximo_agendamento) : null;
     const last = client.ultima_visita ? new Date(client.ultima_visita) : null;
-    const daysSince = last ? Math.floor((Date.now() - last.getTime()) / 86400000) : null;
-    const needsReturn = !next && daysSince !== null && daysSince >= 30;
+    const daysSince = daysAway(client, today);
+    const needsReturn = !next && daysSince !== null && daysSince >= (returnFilter || 30);
     const digits = String(client.telefone || '').replace(/\D/g, '');
-    const destination = digits.startsWith('55') ? digits : `55${digits}`;
-    const message = encodeURIComponent(`Olá, ${name.split(' ')[0]}! Tudo bem? Aqui é da barbearia. Gostaria de agendar seu próximo horário?`);
+    const destination = /^55\d{10,11}$/.test(digits) ? digits : `55${digits}`;
+    const message = encodeURIComponent(`Olá, ${name.split(' ')[0]}! Tudo bem? Aqui é da ${shopProfile?.nome || 'barbearia'}. Quer que eu confira um horário para você esta semana?`);
     const whatsappStatus = {
       ENVIADO: 'Mensagem enviada', ENTREGUE: 'Mensagem entregue', LIDO: 'Mensagem lida',
       PENDENTE: 'Envio pendente', ENVIANDO: 'Enviando confirmação', FALHOU: 'Falha no WhatsApp'
     }[client.whatsapp_status] || '';
     const tag = next ? '<span class="client-tag scheduled">Agendado</span>'
-      : needsReturn ? '<span class="client-tag return">Hora de retornar</span>'
+      : needsReturn ? `<span class="client-tag return">${daysSince} dias sem voltar</span>`
       : visits === 0 ? '<span class="client-tag new">Novo cliente</span>' : '<span class="client-tag">Ativo</span>';
     return `<article class="client-card">
       <div class="client-card-head">
@@ -1680,16 +1707,22 @@ function renderClients(query = '') {
         <span><small>Serviço habitual</small><b>${escapeHTML(client.ultimo_servico || client.proximo_servico || 'A descobrir')}</b></span>
       </div>
       ${next ? `<div class="client-next"><small>PRÓXIMO HORÁRIO</small><b>${next.toLocaleDateString('pt-BR')} às ${next.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><span>${escapeHTML(client.proximo_servico || '')} · ${escapeHTML(client.barbeiro_nome || 'Equipe')}</span>${whatsappStatus ? `<em class="whatsapp-status status-${escapeHTML(String(client.whatsapp_status || '').toLowerCase())}">${escapeHTML(whatsappStatus)}</em>` : ''}</div>` : ''}
-      <footer><a class="client-whatsapp" href="https://wa.me/${destination}?text=${message}" target="_blank" rel="noopener">Chamar no WhatsApp <span>↗</span></a><button type="button" data-action="add-appointment" data-client-id="${client.id}">Novo horário</button><button class="client-delete" type="button" data-action="remove-client" data-id="${client.id}">Apagar</button></footer>
+      <footer>${/^55\d{10,11}$/.test(destination) && (!returnFilter || client.whatsapp_autorizado === true) ? `<a class="client-whatsapp" href="https://wa.me/${destination}?text=${message}" target="_blank" rel="noopener">Chamar no WhatsApp <span>↗</span></a>` : '<small>WhatsApp indisponível ou sem autorização</small>'}<button type="button" data-action="add-appointment" data-client-id="${client.id}">Novo horário</button><button class="client-delete" type="button" data-action="remove-client" data-id="${client.id}">Apagar</button></footer>
     </article>`;
-  }).join('') || `<div class="client-empty"><b>${normalized ? 'Nenhum cliente encontrado' : 'Sua base de clientes aparecerá aqui'}</b><span>${normalized ? 'Tente buscar por outro nome ou telefone.' : 'Os clientes entram automaticamente depois do primeiro agendamento.'}</span></div>`;
+  }).join('') || `<div class="client-empty"><b>${returnFilter ? 'Nenhum cliente neste filtro' : normalized ? 'Nenhum cliente encontrado' : 'Sua base de clientes aparecerá aqui'}</b><span>${returnFilter ? 'Altere o período ou a busca.' : normalized ? 'Tente buscar por outro nome ou telefone.' : 'Os clientes entram automaticamente depois do primeiro agendamento.'}</span></div>`;
 }
 
 async function loadClients() {
   customerClients = await api('/clientes');
-  const now = Date.now();
-  const scheduled = customerClients.filter((client) => client.proximo_agendamento).length;
-  const returnDue = customerClients.filter((client) => !client.proximo_agendamento && client.ultima_visita && (now - new Date(client.ultima_visita).getTime()) >= 30 * 86400000).length;
+  const today = Date.parse(shopDateTime().slice(0, 10));
+  const scheduled = customerClients.filter(client => client.proximo_agendamento).length;
+  const returnDue = customerClients.filter(client => daysAway(client, today) >= 30).length;
+  $$('[data-away]').forEach(button => {
+    button.onclick = () => {
+      setReturnFilter(Number(button.dataset.away));
+      renderClients($('#client-search').value);
+    };
+  });
   const sent = customerClients.filter((client) => ['ENVIADO', 'ENTREGUE', 'LIDO'].includes(client.whatsapp_status)).length;
   $('#client-total').textContent = customerClients.length;
   $('#client-scheduled').textContent = scheduled;
