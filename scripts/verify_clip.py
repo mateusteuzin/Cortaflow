@@ -62,6 +62,8 @@ def verify(browser, width, staff=False):
             assert message.cloud
             message.cloud = False  # No provider call in browser fixtures.
             response = interpret(message, TODAY)
+            if message.text == "Agenda do Rafael hoje":
+                response.update(fallback=True, fallback_reason="limit")
             return route.fulfill(body=json.dumps(response,default=str),content_type="application/json")
         if path == "/api/clip/transcrever":
             return route.fulfill(json={"text":"Minha agenda de hoje"})
@@ -88,6 +90,8 @@ def verify(browser, width, staff=False):
 
     ask("Quantos cortes fiz hoje?", "concluídos: 4" if staff else "concluídos: 6")
     ask("Minha agenda de hoje", "Lucas")
+    ask("Agenda do Rafael hoje", "Lucas")
+    expect(page.locator("#clip-log")).to_contain_text("limite de uso")
     ask("Quanto entrou no Pix hoje?", "35,00")
     ask("Tem horários livres amanhã para degradê?", "14:00")
     if staff:

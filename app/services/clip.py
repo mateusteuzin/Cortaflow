@@ -1,5 +1,6 @@
 """Clip interprets one utterance. No database, credentials in prompts, or write tools."""
 import json
+import logging
 import os
 import re
 import unicodedata
@@ -60,6 +61,42 @@ def _groq(path, payload, content_type):
         return json.loads(response.read(128 * 1024))
 
 
+def provider_failure(error):
+    """Map upstream failures without exposing prompts, credentials or response bodies."""
+    if isinstance(error, HTTPError):
+        if error.code == 429:
+            return "limit"
+        if error.code in (401, 403):
+            return "access"
+        if error.code in (408, 504):
+            return "timeout"
+        return "provider" if error.code >= 500 else "request"
+    if isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError):
+        return "timeout"
+    return "connection" if isinstance(error, OSError) else "format"
+
+
+def _completion(body):
+    try:
+        response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
+    except HTTPError as error:
+        if error.code != 400:
+            raise
+        try:
+            details = json.loads(error.read(16000))
+        except ValueError:
+            raise error from None
+        reason = details.get("error") if isinstance(details, dict) else None
+        if isinstance(reason, dict) and reason.get("code") == "json_validate_failed":
+            raise ValueError("Invalid response format") from None
+        raise
+    intent = Intent.model_validate_json(response["choices"][0]["message"]["content"])
+    day = date.fromisoformat(intent.day)
+    if not 2020 <= day.year <= 2099 or intent.day != day.isoformat():
+        raise ValueError("Invalid date")
+    return intent
+
+
 def cloud_intent(text: str, today: date) -> Intent:
     instruction = (
         f"Hoje é {today.isoformat()}. Classifique um pedido em português de uma barbearia. "
@@ -68,9 +105,12 @@ def cloud_intent(text: str, today: date) -> Intent:
         "livres para vagas, proximo para próximo cliente, financeiro para faturamento/despesas/lucro, "
         "caixa para dinheiro recebido, pix e pendências, comissao para repasses. "
         "Use ajuda para outros pedidos, exclusões, cancelamentos ou ordens negadas. "
-        "day é AAAA-MM-DD, hoje por padrão; semana começa segunda, mês dia 1. "
+        "period deve ser dia, semana ou mes. Por padrão use dia. "
+        "day é obrigatório, AAAA-MM-DD, hoje por padrão; semana começa segunda, mês dia 1. "
+        "payment deve ser pix, dinheiro, cartao, pendente ou string vazia. "
         "hour HH:MM. client é nome do cliente, professional é nome do barbeiro, service é serviço. "
-        "Sem dados explícitos, use string vazia, inclusive em payment. Não invente informações. "
+        "Use string vazia apenas para hour, client, professional, service e payment quando ausentes. "
+        "Não invente informações. "
         "Devolva todos os campos como strings. Nunca use null. "
         "Exemplo para 'Quanto entrou hoje?': "
         + json.dumps({"action": "caixa", "period": "dia", "day": today.isoformat(), "hour": "",
@@ -81,19 +121,12 @@ def cloud_intent(text: str, today: date) -> Intent:
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "clip", "strict": True, "schema": Intent.model_json_schema()}}}
     try:
-        response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
-    except HTTPError as error:
-        if error.code != 400:
-            raise
-        details = json.loads(error.read(16000))
-        reason = details.get("error") if isinstance(details, dict) else None
-        if not isinstance(reason, dict) or reason.get("code") != "json_validate_failed":
-            raise
-        # Retry only this provider formatting error. Never run the provider's failed output.
+        intent = _completion(body)
+    except (ValueError, TypeError, KeyError, IndexError):
+        # Retry once only for formatting problems, never for quota or transport errors.
         body["response_format"] = {"type": "json_object"}
         body["messages"][0]["content"] += " Siga este esquema JSON: " + json.dumps(Intent.model_json_schema())
-        response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
-    intent = Intent.model_validate_json(response["choices"][0]["message"]["content"])
+        intent = _completion(body)
     if intent.action == "registrar" and not intent.service:
         match = re.search(r"\b(?:corte de cabelo|(?:corte )?degrad[eê]|barba|sobrancelha)\b", text, re.I)
         if match:
@@ -203,13 +236,14 @@ def interpret(message: ClipMessage, today: date):
     except ValueError as error:
         raise HTTPException(422, "Confira a data e a hora. Exemplo: 15/04 às 14:30.") from error
     intent = None
+    failure = None
     attempted = message.cloud and configured() and needs_cloud(message.text, local)
     if attempted:
         try:
             intent = cloud_intent(message.text, today)
-            date.fromisoformat(intent.day)
-        except (OSError, ValueError, TypeError, KeyError, IndexError):
-            intent = None
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+            failure = provider_failure(error)
+            logging.warning("Clip text fallback: %s", failure)
     used_cloud = intent is not None
     try:
         intent = intent or local
@@ -226,7 +260,7 @@ def interpret(message: ClipMessage, today: date):
         start = start.replace(day=1)
         end = (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     return {**intent.model_dump(), "day": date.fromisoformat(intent.day), "start": start, "end": end,
-            "cloud": used_cloud, "fallback": attempted and not used_cloud}
+            "cloud": used_cloud, "fallback": attempted and not used_cloud, "fallback_reason": failure}
 
 
 AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav"}
@@ -249,4 +283,11 @@ def transcribe(audio: bytes, mime: str):
             raise ValueError
         return {"text": text}
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
-        raise HTTPException(502, "Não consegui transcrever. Tente uma frase curta ou digite o pedido.") from error
+        failure = provider_failure(error)
+        logging.warning("Clip transcription failed: %s", failure)
+        detail = {
+            "limit": "Limite de transcrição atingido. Digite o pedido ou tente mais tarde.",
+            "access": "A Groq não autorizou a transcrição. Digite o pedido.",
+            "timeout": "A transcrição demorou demais. Tente um áudio mais curto ou digite o pedido.",
+        }.get(failure, "Não consegui transcrever. Tente uma frase curta ou digite o pedido.")
+        raise HTTPException(502, detail) from error

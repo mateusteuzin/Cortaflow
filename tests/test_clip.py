@@ -97,6 +97,44 @@ def test_transcribe_pt_and_limits(provider):
     provider.assert_called_once()
 
 
+@pytest.mark.parametrize("status,reason", [(429,"limit"),(401,"access"),(403,"access"),
+                                         (400,"request"),(503,"provider"),(504,"timeout")])
+def test_failure_category_without_leaking_details(provider, status, reason, caplog):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    provider.side_effect = HTTPError("https://api.groq.com", status, "sensitive", {}, BytesIO(b"sensitive"))
+    result = clip.interpret(clip.ClipMessage(text="Agenda do Rafael", cloud=True), TODAY)
+    assert result["fallback"] and result["fallback_reason"] == reason
+    assert result["action"] == "agenda" and "sensitive" not in str(result)
+    assert reason in caplog.text and "sensitive" not in caplog.text and "Rafael" not in caplog.text
+    provider.assert_called_once()
+
+
+def test_audio_rate_limit(provider):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    provider.side_effect = HTTPError("https://api.groq.com", 429, "Limit", {}, BytesIO())
+    with pytest.raises(HTTPException) as exc:
+        clip.transcribe(b"fake", "audio/webm")
+    assert "Limite de transcrição" in exc.value.detail
+    provider.assert_called_once()
+
+
+def test_retry_invalid_date_without_replaying_model_output(provider):
+    intent = clip.local_intent("Agenda", TODAY)
+    def reply(day):
+        content = intent.model_copy(update={"day": day}).model_dump_json()
+        return json.dumps({"choices":[{"message":{"content":content}}]}).encode()
+    provider.return_value.__enter__.return_value.read.side_effect = [
+        reply("2026-02-31"), reply(TODAY.isoformat()), reply(""), reply("")]
+    message = clip.ClipMessage(text="Agenda do Rafael", cloud=True)
+    assert clip.interpret(message, TODAY)["cloud"]
+    assert b"2026-02-31" not in provider.call_args.args[0].data
+    result = clip.interpret(message, TODAY)
+    assert result["fallback_reason"] == "format" and not result["cloud"]
+    assert provider.call_count == 4
+
+
 def test_auth_and_mic_scope(provider):
     client = TestClient(main.app)
     assert client.post("/api/clip/interpretar",json={"text":"Agenda","cloud":True}).status_code in (401,403)

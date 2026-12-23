@@ -28,6 +28,8 @@ def run():
                 answer = clip.interpret(clip.ClipMessage(text=text, cloud=True), today)
                 data["action"] = answer["action"]
                 data["cloud"] = answer["cloud"]
+                if answer["fallback"]:
+                    data["reason"] = answer["fallback_reason"]
                 valid = answer["action"] == action and not answer["fallback"]
                 if draft:
                     for key, value in {"day": today-timedelta(days=1), "hour":"10:00", "client":"joao",
@@ -41,6 +43,8 @@ def run():
                 data["ok"] = valid
             except Exception as exc:
                 data["error"] = type(exc.__cause__ or exc).__name__
+                if exc.__cause__:
+                    data["reason"] = clip.provider_failure(exc.__cause__)
             data["voice_calls"] = calls.count("transcriptions")
             data["text_calls"] = calls.count("completions")
 

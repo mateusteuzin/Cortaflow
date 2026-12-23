@@ -189,7 +189,18 @@ window.ClipUI = (() => {
     say(text,true);
     try {
       const intent = await api('/clip/interpretar',{method:'POST',body:JSON.stringify({text,cloud:Boolean(sessionContext.clip_cloud)})});
-      if (intent.fallback) say('Groq indisponível. Vou usar os comandos locais.');
+      if (intent.fallback) {
+        const reason = {
+          limit: 'A Groq atingiu o limite de uso. Tente novamente mais tarde.',
+          access: 'A Groq não autorizou o acesso.',
+          request: 'A Groq recusou o pedido.',
+          timeout: 'A Groq demorou para responder.',
+          connection: 'Não consegui me conectar à Groq.',
+          provider: 'A Groq retornou um erro temporário.',
+          format: 'Não consegui interpretar todos os detalhes da resposta.'
+        }[intent.fallback_reason] || 'Não consegui interpretar o pedido completo.';
+        say(reason + ' Vou usar o modo local. Confira os filtros e a data.');
+      }
       await answer(intent,text);
     } catch (error) {
       say(error.message || 'Não consegui consultar. Tente de novo.');
