@@ -103,6 +103,30 @@ Use `python -m pytest -q tests/test_trial_emails.py` para testar com serviços s
 O comando `python -m scripts.verify_trial_reminder --production` testa a interface publicada
 com as requisições de autenticação e de cobrança interceptadas no navegador.
 
+### Clip no painel
+
+Sem chave, os comandos em português são interpretados pelo CortaFlow. O ditado
+exige um navegador compatível com reconhecimento de voz e permissão de microfone.
+O navegador pode usar seu próprio serviço de voz. A captura só começa por ação
+do usuário em `/painel` e termina ao fechar a conversa ou após 30 segundos.
+
+Para habilitar **Usar Groq**, crie uma chave no [console da Groq](https://console.groq.com/keys),
+configure `GROQ_API_KEY` apenas no servidor do ambiente escolhido e publique novamente.
+Confira os [limites da conta](https://console.groq.com/docs/rate-limits). A opção começa
+desmarcada. Se ativada, a mensagem enviada é interpretada pelo modelo
+`openai/gpt-oss-20b`. O áudio é transcrito pelo `whisper-large-v3-turbo` e volta
+para o campo de texto para revisão. O limite do servidor é de 3 MB.
+Não informe senhas, cartões ou dados pessoais desnecessários.
+
+A Groq não recebe o histórico, as respostas do painel ou a lista de clientes.
+O Clip usa as consultas do painel com o acesso da sessão atual. Para lançar um
+corte, o usuário revisa o formulário e confirma o serviço pelo preço cadastrado.
+O histórico de conversa fica em memória na página. Uma falha na interpretação
+externa aciona os comandos locais. Em caso de falha de áudio, digite a mensagem.
+
+Teste com `python -m pytest -q tests/test_clip.py` e `python -m scripts.verify_clip`.
+Os testes simulam gravação, transcrição e gravações no banco.
+
 ## 4. Primeiro deploy e domínio
 
 1. Clique em **Deploy** e teste primeiro a URL `*.vercel.app`.

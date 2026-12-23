@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/panel-workspace.css?v=insights-1">
   <link rel="stylesheet" href="/operations.css?v=operacao-2">
   <link rel="stylesheet" href="/fluxo.css?v=trial-1">
+  <link rel="stylesheet" href="/clip.css?v=1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen hidden">
@@ -620,7 +621,38 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
+  <button id="clip-launch" class="clip-face" type="button" aria-label="Conversar com o Clip" aria-haspopup="dialog" aria-controls="clip-window" hidden></button>
+  <dialog id="clip-window" aria-labelledby="clip-heading">
+    <div class="clip-layout">
+      <div class="clip-head">
+        <span class="clip-face" aria-hidden="true"></span>
+        <div><strong id="clip-heading">Clip</strong><small id="clip-state">Assistente do CortaFlow</small></div>
+        <button type="button" id="clip-close" aria-label="Fechar conversa"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="clip-context"><select id="clip-team" aria-label="Profissional da consulta"></select>
+        <label id="clip-cloud-label" hidden><input type="checkbox" id="clip-cloud"> Usar Groq</label>
+      </div>
+      <div id="clip-log" role="log" aria-live="polite" aria-label="Conversa com o Clip"></div>
+      <div id="clip-prompts" aria-label="Atalhos">
+        <button type="button" data-ask="Quantos cortes fiz hoje?">Cortes de hoje</button>
+        <button type="button" data-ask="Qual é o próximo cliente?">Próximo cliente</button>
+        <button type="button" data-ask="Quanto entrou no caixa hoje?">Caixa de hoje</button>
+        <button type="button" data-ask="Lançar corte">Lançar corte</button>
+      </div>
+      <form id="clip-form">
+        <div class="clip-write">
+          <button type="button" id="clip-mic" aria-label="Ditar mensagem" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>
+          </button>
+          <input id="clip-text" autocomplete="off" placeholder="Pergunte ao Clip" maxlength="600" aria-label="Mensagem para o Clip">
+          <button type="submit" id="clip-send" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </div>
+        <small id="clip-privacy"></small>
+      </form>
+    </div>
+  </dialog>
   <script src="/booking-themes.js?v=1"></script>
-  <script src="/app.js?v=trial-2"></script>
+  <script src="/clip.js?v=1"></script>
+  <script src="/app.js?v=clip-1"></script>
 </body>
 </html>

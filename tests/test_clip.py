@@ -1,0 +1,95 @@
+"""Synthetic requests only. No microphone, external account or production writes."""
+from datetime import date
+import json
+from unittest.mock import MagicMock
+from urllib.error import URLError
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from app import main
+from app.services import clip
+
+TODAY = date(2026, 12, 22)
+
+
+@pytest.mark.parametrize("text,action,start,end", [
+    ("Quantos cortes fiz hoje?", "cortes", TODAY, TODAY),
+    ("Como está a agenda amanhã?", "agenda", date(2026,12,23), date(2026,12,23)),
+    ("Qual o próximo cliente?", "proximo", TODAY, TODAY),
+    ("Tem vaga quinta para degradê?", "livres", date(2026,12,24), date(2026,12,24)),
+    ("Quanto entrou no caixa ontem?", "caixa", date(2026,12,21), date(2026,12,21)),
+    ("Quanto faturei essa semana?", "financeiro", date(2026,12,21), date(2026,12,27)),
+    ("Qual a comissão do Léo no mês passado?", "comissao", date(2026,11,1), date(2026,11,30)),
+    ("Agenda em 02/01/2027", "agenda", date(2027,1,2), date(2027,1,2)),
+    ("Apagar a agenda", "ajuda", TODAY, TODAY),
+])
+def test_local_commands(text, action, start, end):
+    result = clip.interpret(clip.ClipMessage(text=text), TODAY)
+    assert (result["action"],result["start"],result["end"]) == (action,start,end)
+
+
+@pytest.mark.parametrize("text,client,hour,payment", [
+    ("Fiz um degradê no João às 10h, ele pagou 30 no Pix", "João", "10:00", "pix"),
+    ("Cortei o cabelo do Carlos às duas e meia da tarde, não pagou", "Carlos", "14:30", "pendente"),
+    ("Atendi a Ana Luiza às 9:30 no cartão", "Ana Luiza", "09:30", "cartao"),
+    ("Lançar corte", "", "", ""),
+])
+def test_only_drafts(text, client, hour, payment):
+    i = clip.local_intent(text, TODAY)
+    assert (i.action,i.client,i.hour,i.payment) == ("registrar",client,hour,payment)
+
+
+@pytest.fixture
+def provider(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY","synthetic-test-only")
+    mock = MagicMock()
+    monkeypatch.setattr(clip,"urlopen",mock)
+    return mock
+
+
+def test_opt_in_and_structured_intent(provider):
+    text = "Me dá o movimento do dia"
+    clip.interpret(clip.ClipMessage(text=text), TODAY)
+    provider.assert_not_called()
+    intent = clip.local_intent("Agenda de hoje", TODAY)
+    provider.return_value.__enter__.return_value.read.return_value = json.dumps(
+        {"choices":[{"message":{"content":intent.model_dump_json()}}]}).encode()
+    assert clip.interpret(clip.ClipMessage(text=text,cloud=True), TODAY)["cloud"]
+    req = provider.call_args.args[0]
+    payload = json.loads(req.data)
+    assert len(payload["messages"]) == 2 and payload["messages"][1]["content"] == text
+    assert payload["response_format"]["json_schema"]["strict"]
+    assert "tools" not in payload and "synthetic-test-only" not in str(payload)
+
+
+def test_fallback_on_quota_or_unrecognized_action(provider):
+    message = clip.ClipMessage(text="Quanto faturei hoje?",cloud=True)
+    provider.side_effect = URLError("offline")
+    assert not clip.interpret(message,TODAY)["cloud"]
+    provider.side_effect = None
+    provider.return_value.__enter__.return_value.read.return_value = json.dumps(
+        {"choices":[{"message":{"content":'{"action":"delete_all"}'}}]}).encode()
+    assert clip.interpret(message,TODAY)["action"] == "financeiro"
+
+
+def test_transcribe_pt_and_limits(provider):
+    provider.return_value.__enter__.return_value.read.return_value = b'{"text":"Cortes de hoje"}'
+    assert clip.transcribe(b"fake recording","audio/webm") == {"text":"Cortes de hoje"}
+    req = provider.call_args.args[0]
+    assert req.full_url.endswith("/audio/transcriptions")
+    assert b"whisper-large-v3-turbo" in req.data and b"\r\n\r\npt\r\n" in req.data
+    for body, mime in [(b"", "audio/wav"), (b"x", "text/plain"), (bytes(clip.MAX_AUDIO+1),"audio/mp4")]:
+        with pytest.raises(HTTPException):
+            clip.transcribe(body,mime)
+    provider.assert_called_once()
+
+
+def test_auth_and_mic_scope(provider):
+    client = TestClient(main.app)
+    assert client.post("/api/clip/interpretar",json={"text":"Agenda","cloud":True}).status_code in (401,403)
+    assert client.post("/api/clip/transcrever",content=b"fake").status_code in (401,403)
+    assert "microphone=(self)" in client.get("/painel").headers["permissions-policy"]
+    assert "microphone=()" in client.get("/").headers["permissions-policy"]
+    provider.assert_not_called()

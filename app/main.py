@@ -12,6 +12,8 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Quer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+from .services import clip
 from jwt import InvalidTokenError as JWTError
 from psycopg2 import IntegrityError, errors
 from .database import all_rows, db, one
@@ -132,6 +134,8 @@ AUTH_RATE_LIMITS = {
     "/api/auth/google/callback": (30, 600),
 }
 PUBLIC_RATE_LIMITS = {
+    ("POST", "/api/clip/interpretar"): (20, 60),
+    ("POST", "/api/clip/transcrever"): (6, 60),
     ("POST", "/api/agendamentos"): (30, 60),
     ("POST", "/api/agendamentos/realizados"): (30, 60),
     ("POST", "/api/public/barbearias/*/agendamentos"): (12, 600),
@@ -443,7 +447,7 @@ async def security_and_rate_limit(request: Request, call_next):
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer" if sensitive_auth_response else "strict-origin-when-cross-origin",
-        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Permissions-Policy": "camera=(), microphone=" + ("(self)" if request.url.path == "/painel" else "()") + ", geolocation=()",
         "Content-Security-Policy": csp,
     })
     if sensitive_auth_response or request.url.path.startswith("/api/"):
@@ -1564,12 +1568,31 @@ def access_context(user=Depends(panel_user)):
 @app.get("/api/painel/contexto")
 def panel_context(user=Depends(authenticated_user)):
     context = access_context(user)
+    context["clip_cloud"] = clip.configured()
     if user["perfil"] == "barbeiro":
         if not user["plano_ativo"]:
             raise HTTPException(402, "Escolha uma assinatura para liberar o painel")
     else:
         context["assinatura"] = _subscription_payload(user, user["managed_by_stripe"])
     return context
+
+
+@app.post("/api/clip/interpretar")
+def clip_interpret(message: clip.ClipMessage, user=Depends(panel_user)):
+    return clip.interpret(message, local_now().date())
+
+
+@app.post("/api/clip/transcrever")
+async def clip_transcribe(request: Request, user=Depends(panel_user)):
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if mime not in clip.AUDIO_TYPES:
+        raise HTTPException(415, "Formato de áudio não aceito.")
+    audio = bytearray()
+    async for chunk in request.stream():
+        if len(audio) + len(chunk) > clip.MAX_AUDIO:
+            raise HTTPException(413, "O áudio ultrapassou 3 MB.")
+        audio.extend(chunk)
+    return await run_in_threadpool(clip.transcribe, bytes(audio), mime)
 
 
 @app.get("/api/painel/resumo")
@@ -2625,7 +2648,7 @@ def daily_cash(user=Depends(panel_user), data: date | None = None):
     if barber_id is not None:
         barber_filter = " AND a.barbeiro_id=%s"
         params += (barber_id,)
-    rows = all_rows("""SELECT a.id,a.cliente_nome,a.servico,COALESCE(a.valor_recebido,a.preco) preco,
+    rows = all_rows("""SELECT a.id,a.barbeiro_id,a.cliente_nome,a.servico,COALESCE(a.valor_recebido,a.preco) preco,
         b.nome barbeiro_nome,a.data_hora,
         a.forma_pagamento,a.pagamento_pendente,COALESCE(a.pago_em,a.concluido_em) pago_em
         FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id AND b.barbearia_id=a.barbearia_id

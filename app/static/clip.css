@@ -1,0 +1,85 @@
+/* Clip is outside the navigation and never overlays a native dialog. */
+.clip-face {
+  display:block; flex:none; position:relative; width:52px; height:52px;
+  border-radius:50%; background:#b9fbe5; padding:0;
+}
+.clip-face::before,.clip-face::after {
+  content:""; position:absolute; inset:6%; pointer-events:none;
+}
+.clip-face::before { background:url("/assets/clip.png") center/contain no-repeat }
+.clip-face::after {
+  background:radial-gradient(ellipse 12% 3% at 44% 54%,#b9fbe5 0 67%,transparent 80%),#0b193e;
+  clip-path:ellipse(9% 12% at 44% 54%); opacity:0; animation:clip-wink 6.5s infinite;
+}
+#clip-launch {
+  position:fixed; z-index:38; right:max(18px,env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom));
+  width:64px; height:64px; border:2px solid white; box-shadow:0 6px 24px #06194e30;
+  cursor:pointer; animation:clip-arrive .4s cubic-bezier(.2,.8,.25,1.24); transition:transform .2s ease;
+}
+#clip-launch[hidden], .subscription-locked #clip-launch, #clip-window [hidden] { display:none }
+body:has(#clip-launch:not([hidden])) #app .main-content { padding-bottom:calc(110px + env(safe-area-inset-bottom)) }
+#clip-launch:hover { transform:translateY(-4px) rotate(-7deg) }
+#clip-launch:active { transform:scale(.94) }
+#clip-window {
+  --ink:#0b193e; --paper:#fff; --soft:#f1f5fc; --muted:#52617b; --line:#d9e2f4;
+  position:fixed; inset:auto max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) auto;
+  width:min(408px,calc(100vw - 32px)); max-width:none; max-height:none; margin:0; padding:0;
+  overflow:hidden; border:0; border-radius:24px; background:var(--paper); color:var(--ink);
+  box-shadow:0 24px 72px #05184738; font:500 15px/1.43 var(--sans); color-scheme:light;
+}
+html[data-theme=dark] #clip-window {
+  --ink:#f4f6ff; --paper:#0e1b31; --soft:#1b2c47; --muted:#b6c6df; --line:#344761; color-scheme:dark;
+}
+#clip-window::backdrop { background:#07163c33; backdrop-filter:none }
+#clip-window[open] { animation:clip-arrive .24s ease-out; transform-origin:bottom right }
+#clip-window .clip-layout {
+  display:flex; flex-direction:column; height:min(610px,calc(100dvh - 44px - env(safe-area-inset-bottom)));
+}
+#clip-window svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.9 }
+#clip-window button { display:grid; place-items:center; cursor:pointer; font:inherit; color:inherit; background:none; border:0; padding:0; min-width:44px; min-height:44px; border-radius:12px }
+#clip-window :focus-visible, #clip-launch:focus-visible { outline:3px solid #6385ff; outline-offset:2px }
+#clip-window button:disabled { opacity:.5; cursor:default }
+#clip-window .clip-head { display:flex; gap:14px; align-items:center; padding:18px; color:white; background:#1539db }
+#clip-window .clip-head strong { display:block; font:700 23px/1.2 var(--display); letter-spacing:-.7px }
+#clip-window .clip-head small { color:#d7fff2; font:500 13px var(--sans) }
+#clip-window #clip-close { margin-left:auto; background:#ffffff17 }
+#clip-window #clip-context { display:flex; gap:10px; align-items:center; padding:6px 16px; border-bottom:1px solid var(--line) }
+#clip-window #clip-team { flex:1; min-width:0; height:40px; min-height:0; width:auto; border:0; padding:0 4px; font:650 14px var(--sans); color:var(--ink); background:var(--paper) }
+#clip-window #clip-cloud-label:not([hidden]) { display:flex; align-items:center; font:600 13px var(--sans); gap:6px; margin:0; cursor:pointer }
+#clip-window #clip-cloud { appearance:auto; width:17px; height:17px; min-height:0; margin:0; accent-color:#1539db }
+#clip-log { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px; scrollbar-width:thin }
+#clip-log p { width:fit-content; max-width:94%; margin:0 0 12px; padding:12px 15px; white-space:pre-line; overflow-wrap:anywhere; font:inherit; color:inherit; background:var(--soft); border-radius:4px 17px 17px }
+#clip-log p.clip-user { background:#b9fbe5; color:#0b193e; margin-left:auto; border-radius:17px 4px 17px 17px }
+#clip-window #clip-log button { width:100%; margin-top:12px; background:#1539db; color:#fff; font-weight:700 }
+#clip-prompts { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px }
+#clip-window #clip-prompts button { border:1px solid var(--line); min-height:36px; padding:6px 11px; border-radius:10px; font:600 13px var(--sans) }
+#clip-window #clip-prompts button:hover { background:var(--soft) }
+#clip-window #clip-form { padding:6px 16px 14px; display:block; background:none; border:none; margin:0 }
+#clip-window .clip-write { display:flex; align-items:center; padding:4px; border-radius:18px; border:1px solid var(--line); background:var(--soft) }
+#clip-window .clip-write:focus-within { border-color:#6385ff }
+#clip-window #clip-text { min-width:0; width:100%; border:0; padding:6px; height:42px; min-height:0; outline:none; color:var(--ink); background:none; font:500 16px var(--sans); box-shadow:none }
+#clip-window #clip-text::placeholder { color:var(--muted) }
+#clip-window #clip-send { background:#1539db; color:white; border-radius:14px }
+#clip-privacy { display:block; margin:8px 2px 0; color:var(--muted); font:500 12px/1.35 var(--sans) }
+#clip-window.listening #clip-mic { background:#b9fbe5; color:#0b193e }
+#clip-window.listening .clip-face { animation:clip-listen .85s ease-in-out infinite alternate }
+#clip-window.thinking .clip-face { animation:clip-think .6s ease-in-out infinite alternate }
+@keyframes clip-arrive { from { opacity:0; transform:translateY(16px) scale(.92) } }
+@keyframes clip-wink { 0%,91%,96%,100% { opacity:0 } 93%,94% { opacity:1 } }
+@keyframes clip-listen { to { box-shadow:0 0 0 6px #b9fbe54a,0 0 0 11px #b9fbe523; transform:rotate(-6deg) } }
+@keyframes clip-think { 0% { transform:rotate(-8deg) } 100% { transform:rotate(7deg) translateY(-3px) } }
+@media(max-width:560px) {
+  #clip-window { inset:auto 0 0; width:100%; border-radius:22px 22px 0 0; padding-bottom:env(safe-area-inset-bottom) }
+  #clip-window .clip-layout { height:min(660px,calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) }
+  #clip-window .clip-head { padding:14px 16px }
+  #clip-launch { width:58px; height:58px; right:14px; bottom:calc(18px + env(safe-area-inset-bottom)) }
+}
+@media(max-height:550px) {
+  #clip-window .clip-head { padding:6px 12px }
+  #clip-window .clip-face { width:38px; height:38px }
+  #clip-prompts { display:none }
+  #clip-window #clip-form { padding-bottom:6px }
+}
+@media(prefers-reduced-motion:reduce) {
+  #clip-launch, #clip-window[open], #clip-window .clip-face, .clip-face::after { animation:none !important; transition:none }
+}

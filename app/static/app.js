@@ -556,6 +556,7 @@ async function start() {
       $('#agenda-barber').innerHTML = `<option value="${profile.id}">${escapeHTML(profile.nome)}</option>`;
       $('#agenda-barber').value = String(profile.id);
       await loadDashboard();
+      window.ClipUI?.enable();
       return;
     }
     const confirmedCheckout = await confirmCheckout();
@@ -578,6 +579,7 @@ async function start() {
     }
     document.body.classList.remove('subscription-locked');
     await Promise.all([loadDashboard(), loadBarbers(), loadServices(), loadProfile()]);
+    window.ClipUI?.enable();
     if (location.hash === '#agenda') show('agenda');
   } catch (error) {
     if (/Sessão expirada|Autenticação|Token inválido/i.test(error.message)) {
@@ -1965,6 +1967,11 @@ function openAppointment(id = null, preset = {}) {
     }
     if (completed && data.data_hora > shopDateTime()) throw new Error('Informe a data e a hora em que o corte já aconteceu.');
     await api(completed ? '/agendamentos/realizados' : '/agendamentos', { method: 'POST', body: JSON.stringify(data) });
+    if (preset.clip && completed) {
+      window.ClipUI?.saved(data.cliente_nome);
+      if (!$('#financeiro').classList.contains('hidden')) void loadFinance().catch(() => toast('Atualize o Financeiro.'));
+      if (!$('#caixa').classList.contains('hidden')) void loadCash().catch(() => toast('Atualize o Caixa.'));
+    }
     const agendaVisible = !$('#agenda').classList.contains('hidden');
     if (agendaVisible) $('#agenda-date').value = data.data_hora.slice(0, 10);
     return refreshAfterAppointment(completed ? 'Corte lançado como concluído' : 'Agendamento salvo');
@@ -1973,6 +1980,19 @@ function openAppointment(id = null, preset = {}) {
   if (preset.completed) completed.checked = true;
   bindAppointmentMode(bindAppointmentSuggestions({ barberMode, searchClients }), date);
   if (preset.completed) completed.dispatchEvent(new Event('change'));
+  if (preset.clip) {
+    const form = $('#modal-form');
+    $('#modal-title').textContent = 'Revisar corte com o Clip';
+    for (const [key, value] of [['servico_id', preset.service], ['barbeiro_id', preset.barber]]) {
+      if (barberMode && key === 'barbeiro_id') continue;
+      const select = form.querySelector('select[name="' + key + '"]');
+      select.add(new Option('Selecione', ''), 0);
+      select.value = value ? String(value) : '';
+    }
+    form.elements.appointment_time.value = preset.hour || '';
+    form.elements.forma_pagamento.value = preset.payment || '';
+    $('#appointment-past-time-hint').textContent = 'Confira serviço, preço, profissional e pagamento. Só será salvo ao tocar em Lançar corte.';
+  }
 }
 
 async function updateAppointmentStatus(id, status, successMessage) {
