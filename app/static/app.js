@@ -22,6 +22,8 @@ let services = [];
 let shopProfile = null;
 let businessHours = [];
 let subscription = null;
+let trialTimer;
+let trialCheck = 0;
 let customerClients = [];
 let financeExpenses = [];
 let sessionContext = null;
@@ -446,6 +448,13 @@ function bindNavigation() {
   };
   $('#copy-booking-link').onclick = copyBookingLink;
   $('#manage-subscription').onclick = openBillingPortal;
+  $('#trial-add-card').onclick = openBillingPortal;
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      $('#manage-subscription').disabled = $('#trial-add-card').disabled = false;
+      refreshTrialReminder(subscription);
+    }
+  });
   $('#cancel-subscription').onclick = cancelSubscription;
   $('#finance-export-xlsx').onclick = () => downloadFinancial('xlsx').catch((error) => toast(error.message));
   $('#finance-export-pdf').onclick = () => downloadFinancial('pdf').catch((error) => toast(error.message));
@@ -736,7 +745,56 @@ async function chooseSubscription(plan, button) {
   }
 }
 
+async function refreshTrialReminder(data) {
+  const notice = $('#trial-reminder');
+  const check = ++trialCheck;
+  clearTimeout(trialTimer);
+  notice.classList.add('hidden');
+  if (!token || sessionContext?.perfil !== 'administrador' || !data?.active ||
+      data.status !== 'trialing' || !data.managed_by_stripe || data.cancel_at_period_end) return;
+  const day = 86400000;
+  const end = Date.parse(data.current_period_end);
+  const remaining = end - Date.now();
+  if (!(remaining > 0)) return;
+  if (remaining > 3 * day) {
+    trialTimer = setTimeout(() => refreshTrialReminder(data), Math.min(remaining - 3 * day, day));
+    return;
+  }
+  let confirmed = false;
+  try {
+    const result = await api('/billing/trial-reminder', { cache: 'no-store' });
+    if (!result.show) return;
+    confirmed = true;
+  } catch (error) {
+    // A slow or unavailable Stripe lookup must not block the dashboard.
+    if (error.status && error.status < 500) return;
+  }
+  if (check !== trialCheck || !token) return;
+  const deadline = new Date(end).toLocaleString('pt-BR', {
+    timeZone: shopTimeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+  });
+  function updateCountdown() {
+    const left = end - Date.now();
+    if (left <= 0) {
+      notice.classList.add('hidden');
+      return;
+    }
+    const unit = left <= day ? 3600000 : day;
+    const count = Math.ceil(left / unit);
+    const label = unit === day ? 'dias' : count === 1 ? 'hora' : 'horas';
+    const duration = left < 3600000 ? 'menos de 1 hora' : `${count} ${label}`;
+    $('#trial-title').textContent = `Teste grátis termina em ${duration}`;
+    $('#trial-detail').textContent = confirmed
+      ? `Cadastre o cartão na Stripe até ${deadline} para continuar. A cobrança mensal começa após o teste.`
+      : `O teste termina em ${deadline}. Se ainda não cadastrou um cartão, adicione um na Stripe para continuar.`;
+    notice.classList.remove('hidden');
+    trialTimer = setTimeout(updateCountdown, left - (count - 1) * unit + 1);
+  }
+  updateCountdown();
+}
+
 function applyPlanAccess(data) {
+  void refreshTrialReminder(data);
   const features = new Set(data?.features || []);
   const reportsNav = document.querySelector('[data-view="relatorios"]');
   if (reportsNav) reportsNav.classList.toggle('hidden', !features.has('relatorios'));
@@ -773,15 +831,19 @@ async function cancelSubscription() {
   }
 }
 
-async function openBillingPortal() {
-  const button = $('#manage-subscription');
+async function openBillingPortal(event) {
+  const button = event.currentTarget;
+  const updateCard = button.id === 'trial-add-card';
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   try {
-    const result = await api('/billing/portal', { method: 'POST' });
+    const result = await api(updateCard ? '/billing/portal?update_card=true' : '/billing/portal', { method: 'POST' });
     location.href = result.url;
   } catch (error) {
     button.disabled = false;
     toast(error.message);
+  } finally {
+    button.removeAttribute('aria-busy');
   }
 }
 

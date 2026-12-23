@@ -5,6 +5,7 @@ import hmac
 import json
 import time
 from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -177,3 +178,39 @@ def test_portal_is_bound_to_owners_customer_and_returns_to_panel(billing, monkey
         main.billing_portal(SimpleNamespace(), {"barbearia_id": 3})
     assert missing.value.status_code == 422
     session.assert_called_once()
+
+
+def test_card_flow_returns_to_panel_without_checkout(billing, monkeypatch):
+    session = Mock(return_value=SimpleNamespace(url="https://example.test/card"))
+    monkeypatch.setattr(stripe.billing_portal.Session, "create", session)
+    main.billing_portal(SimpleNamespace(), {"barbearia_id": 3}, update_card=True)
+    session.assert_called_once_with(customer="cus_simulado", return_url="https://example.test/painel",
+        flow_data={"type": "payment_method_update", "after_completion": {
+            "type": "redirect", "redirect": {"return_url": "https://example.test/painel"}}})
+    billing.assert_not_called()
+
+
+@pytest.mark.parametrize("hours,scenario,expected", [
+    (73, "missing", False), (72, "missing", True), (1, "missing", True), (-1, "missing", False),
+    (24, "customer_card", False), (24, "subscription_card", False), (24, "cancel", False),
+    (24, "other_customer", False), (24, "active", False), (24, "expired", False),
+])
+def test_trial_notice_only_for_unfunded_owner_trial(billing, monkeypatch, hours, scenario, expected):
+    end = datetime.now(timezone.utc) + timedelta(hours=hours)
+    main.one.return_value.update(stripe_subscription_id="sub_test", subscription_current_period_end=end)
+    sub = stripe.Subscription.construct_from({
+        "status": "active" if scenario == "active" else "trialing",
+        "trial_end": 1 if scenario == "expired" else int(end.timestamp()),
+        "cancel_at_period_end": scenario == "cancel",
+        "default_payment_method": "pm_test" if scenario == "subscription_card" else None,
+        "customer": {"object": "customer", "id": "cus_other" if scenario == "other_customer" else "cus_simulado",
+                     "invoice_settings": {"default_payment_method": "pm_test" if scenario == "customer_card" else None}}
+    }, None)
+    retrieve = Mock(return_value=sub)
+    monkeypatch.setattr(stripe.Subscription, "retrieve", retrieve)
+    assert main.trial_reminder({"barbearia_id": 3}) == {"show": expected}
+    if 0 < hours <= 72:
+        retrieve.assert_called_once_with("sub_test", expand=["customer"])
+    else:
+        retrieve.assert_not_called()
+    billing.assert_not_called()

@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/product-system.css?v=20261201-agenda-acoes">
   <link rel="stylesheet" href="/panel-workspace.css?v=insights-1">
   <link rel="stylesheet" href="/operations.css?v=operacao-2">
-  <link rel="stylesheet" href="/fluxo.css?v=1">
+  <link rel="stylesheet" href="/fluxo.css?v=trial-1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen">
@@ -159,6 +159,17 @@
           <button class="topbar-profile" type="button" data-go="conta" aria-label="Minha conta"><span class="topbar-profile-avatar" id="topbar-avatar">G</span></button>
         </div>
       </header>
+
+      <aside id="trial-reminder" class="hidden" aria-labelledby="trial-title">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>
+        </svg>
+        <div aria-live="polite">
+          <strong id="trial-title"></strong>
+          <p id="trial-detail"></p>
+        </div>
+        <button type="button" class="button button-primary" id="trial-add-card">Cadastrar cartão</button>
+      </aside>
 
       <section id="dashboard" class="view">
         <div class="hero-card">
@@ -610,6 +621,6 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="/booking-themes.js?v=1"></script>
-  <script src="/app.js?v=fluxo-1"></script>
+  <script src="/app.js?v=trial-1"></script>
 </body>
 </html>

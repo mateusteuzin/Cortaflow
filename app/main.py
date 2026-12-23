@@ -1194,17 +1194,50 @@ def confirm_checkout(data: CheckoutSessionRequest, user=Depends(billing_owner)):
         "status": shop["subscription_status"],
     }
 
+@app.get("/api/billing/trial-reminder")
+def trial_reminder(user=Depends(billing_owner)):
+    """Check the owner's trial without returning any Stripe customer or card data."""
+    shop = one("""SELECT stripe_customer_id, stripe_subscription_id, subscription_current_period_end
+        FROM barbearias WHERE id=%s AND plano_ativo AND subscription_status='trialing'
+        AND NOT subscription_cancel_at_period_end""", (user["barbearia_id"],))
+    now = datetime.now(timezone.utc)
+    if not shop or not shop["stripe_customer_id"] or not shop["stripe_subscription_id"]:
+        return {"show": False}
+    end = shop["subscription_current_period_end"]
+    if not end or not now < end <= now + timedelta(days=3):
+        return {"show": False}
+    stripe = _stripe_client()
+    try:
+        sub = stripe.Subscription.retrieve(shop["stripe_subscription_id"], expand=["customer"])
+    except stripe.error.StripeError as error:
+        raise HTTPException(502, "Não foi possível consultar a forma de pagamento.") from error
+    customer = sub.get("customer") or {}
+    if not isinstance(customer, dict) or customer.get("id") != shop["stripe_customer_id"]:
+        return {"show": False}
+    has_payment = (sub.get("default_payment_method") or sub.get("default_source")
+                   or (customer.get("invoice_settings") or {}).get("default_payment_method")
+                   or customer.get("default_source"))
+    trial_end = _timestamp(sub.get("trial_end"))
+    return {"show": bool(sub.get("status") == "trialing" and not has_payment
+                         and not sub.get("cancel_at_period_end") and not sub.get("cancel_at")
+                         and trial_end and now < trial_end <= now + timedelta(days=3))}
+
+
 @app.post("/api/billing/portal")
-def billing_portal(request: Request, user=Depends(billing_owner)):
+def billing_portal(request: Request, user=Depends(billing_owner), update_card: bool = False):
     stripe = _stripe_client()
     shop = one("SELECT stripe_customer_id FROM barbearias WHERE id=%s", (user["barbearia_id"],))
     if not shop["stripe_customer_id"]:
         raise HTTPException(422, "Conclua sua primeira assinatura antes de gerenciá-la.")
+    return_url = f"{_public_site_url(request)}/painel"
+    options = {"customer": shop["stripe_customer_id"], "return_url": return_url}
+    if update_card:
+        options["flow_data"] = {
+            "type": "payment_method_update",
+            "after_completion": {"type": "redirect", "redirect": {"return_url": return_url}},
+        }
     try:
-        session = stripe.billing_portal.Session.create(
-            customer=shop["stripe_customer_id"],
-            return_url=f"{_public_site_url(request)}/painel",
-        )
+        session = stripe.billing_portal.Session.create(**options)
     except stripe.error.StripeError as error:
         raise HTTPException(502, "Não foi possível abrir o portal da assinatura.") from error
     return {"url": session.url}
