@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then python -m scripts.verify_clip_provider; fi",
   "crons": [
     { "path": "/api/internal/billing/trial-emails", "schedule": "0 12 * * *" }
   ],
