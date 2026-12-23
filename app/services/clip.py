@@ -5,6 +5,7 @@ import re
 import unicodedata
 from datetime import date, timedelta
 from typing import Literal
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -69,13 +70,29 @@ def cloud_intent(text: str, today: date) -> Intent:
         "Use ajuda para outros pedidos, exclusões, cancelamentos ou ordens negadas. "
         "day é AAAA-MM-DD, hoje por padrão; semana começa segunda, mês dia 1. "
         "hour HH:MM. client é nome do cliente, professional é nome do barbeiro, service é serviço. "
-        "Sem dados explícitos, use string vazia, inclusive em payment. Não invente informações."
+        "Sem dados explícitos, use string vazia, inclusive em payment. Não invente informações. "
+        "Devolva todos os campos como strings. Nunca use null. "
+        "Exemplo para 'Quanto entrou hoje?': "
+        + json.dumps({"action": "caixa", "period": "dia", "day": today.isoformat(), "hour": "",
+                      "client": "", "service": "", "professional": "", "payment": ""})
     )
-    body = {"model": "openai/gpt-oss-20b", "reasoning_effort": "low", "max_completion_tokens": 1200,
+    body = {"model": "openai/gpt-oss-20b", "reasoning_effort": "low", "temperature": 0, "max_completion_tokens": 1200,
             "messages": [{"role": "system", "content": instruction}, {"role": "user", "content": text}],
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "clip", "strict": True, "schema": Intent.model_json_schema()}}}
-    response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
+    try:
+        response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
+    except HTTPError as error:
+        if error.code != 400:
+            raise
+        details = json.loads(error.read(16000))
+        reason = details.get("error") if isinstance(details, dict) else None
+        if not isinstance(reason, dict) or reason.get("code") != "json_validate_failed":
+            raise
+        # Retry only this provider formatting error. Never run the provider's failed output.
+        body["response_format"] = {"type": "json_object"}
+        body["messages"][0]["content"] += " Siga este esquema JSON: " + json.dumps(Intent.model_json_schema())
+        response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
     return Intent.model_validate_json(response["choices"][0]["message"]["content"])
 
 

@@ -93,3 +93,22 @@ def test_auth_and_mic_scope(provider):
     assert "microphone=(self)" in client.get("/painel").headers["permissions-policy"]
     assert "microphone=()" in client.get("/").headers["permissions-policy"]
     provider.assert_not_called()
+
+
+def test_provider_format_error_retries_once_and_validates(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    error = HTTPError("https://api.groq.com", 400, "Bad Request", {},
+                      BytesIO(b'{"error":{"code":"json_validate_failed"}}'))
+    expected = clip.local_intent("Quanto entrou no caixa hoje?", TODAY)
+    second = {"choices": [{"message": {"content": expected.model_dump_json()}}]}
+    mock = MagicMock(side_effect=[error, second])
+    monkeypatch.setattr(clip, "_groq", mock)
+    assert clip.cloud_intent("Quanto entrou no caixa hoje?", TODAY) == expected
+    assert [json.loads(call.args[1])["response_format"]["type"] for call in mock.call_args_list] == [
+        "json_schema", "json_object"]
+    mock.reset_mock()
+    mock.side_effect = HTTPError("https://api.groq.com", 429, "Rate limit", {}, BytesIO())
+    with pytest.raises(HTTPError):
+        clip.cloud_intent("Agenda", TODAY)
+    mock.assert_called_once()

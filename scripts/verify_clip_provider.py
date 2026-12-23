@@ -39,6 +39,8 @@ if __name__ == "__main__":
     if not clip.configured():
         raise SystemExit("CLIP-CHECK no provider configured")
     ok = verify("text", lambda: clip.cloud_intent("Quanto entrou no caixa hoje?", date.today()).action == "caixa")
+    ok = verify("agenda", lambda: clip.cloud_intent("Qual é meu próximo cliente?", date.today()).action == "proximo") and ok
+    ok = verify("draft", lambda: clip.cloud_intent("Fiz um degradê no João às 9:30 no Pix", date.today()).hour == "09:30") and ok
     for width in (390,1440):
         ok = verify("voice-" + str(width), lambda: check_audio(width)) and ok
     raise SystemExit(0 if ok else 1)
