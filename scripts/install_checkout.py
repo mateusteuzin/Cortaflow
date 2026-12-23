@@ -40,9 +40,9 @@ def verify_checkout(cur):
     tz = timezone(timedelta(hours=-3))
     day = (datetime.now(tz) - timedelta(days=1)).replace(hour=10, minute=20, second=0, microsecond=0)
     cur.execute("""INSERT INTO pg_temp.agendamentos
-        (id,barbearia_id,barbeiro_id,cliente_nome,data_hora,preco,status,observacoes,
+        (id,barbearia_id,barbeiro_id,servico_id,servico,duracao_minutos,cliente_nome,data_hora,preco,status,observacoes,
          whatsapp_autorizado,whatsapp_enviado,whatsapp_status,pagamento_pendente)
-        VALUES(-1,-1,-1,'Teste',%s,35,'agendado','',false,false,'PENDENTE',false) RETURNING *""",
+        VALUES(-1,-1,-1,-1,'Corte',40,'Teste',%s,35,'agendado','',false,false,'PENDENTE',false) RETURNING *""",
         (day.replace(tzinfo=None),))
     row = complete_saved_appointment(cur, cur.fetchone(), "pix", actor={"id":-1,"nome":"Teste"},
                                      final_price=Decimal("30.00"), visit_at=day)
@@ -67,7 +67,11 @@ def install():
             cur.execute("SELECT pago_em,valor_recebido,pagamento_pendente FROM public.agendamentos LIMIT 0")
             cur.execute("SELECT forma_anterior,forma_nova,motivo FROM public.agendamento_pagamento_historico LIMIT 0")
             cur.execute("SELECT id FROM public.clientes LIMIT 0")
-            cur.execute((ROOT / "sql/023_appointment_final_price.sql").read_text("utf8"))
+            cur.execute("""SELECT 1 FROM pg_catalog.pg_constraint
+                WHERE conrelid='public.agendamento_pagamento_historico'::regclass
+                AND conname='historico_pagamento_alteracao_check'""")
+            if not cur.fetchone():
+                cur.execute((ROOT / "sql/023_appointment_final_price.sql").read_text("utf8"))
             verify_schema(cur)
         print("CF023 schema committed")
         with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
