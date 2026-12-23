@@ -980,33 +980,19 @@ function bindPricing() {
 }
 
 function bindProductDemo() {
-  const panels = $$('.showcase-item');
-  const buttons = panels.map((panel, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = $('h3', panel).textContent;
-    panel.id = `screen-${index}`;
-    const image = $('figure img', panel);
-    const expand = document.createElement('a');
-    expand.href = image.src;
-    expand.target = '_blank';
-    expand.rel = 'noopener';
-    expand.setAttribute('aria-label', `Ampliar tela de ${button.textContent} em nova aba`);
-    image.replaceWith(expand);
-    expand.append(image);
-    button.setAttribute('aria-controls', panel.id);
-    button.addEventListener('click', () => showScreen(index));
-    $('#recursos').append(button);
-    return button;
+  const film = $('#tour-film');
+  const chapters = $$('[data-seek]');
+  chapters.forEach(button => button.addEventListener('click', async () => {
+    film.currentTime = Number(button.dataset.seek);
+    try { await film.play(); }
+    catch { film.focus(); }
+  }));
+  film.addEventListener('timeupdate', () => {
+    const active = chapters.filter(button => Number(button.dataset.seek) <= film.currentTime).pop();
+    chapters.forEach(button => button.toggleAttribute('data-current', active === button));
   });
-  function showScreen(selected) {
-    panels.forEach((panel, index) => {
-      panel.hidden = index !== selected;
-      buttons[index].setAttribute('aria-pressed', String(index === selected));
-    });
-  }
-  showScreen(0);
-
+  film.addEventListener('ended', () => chapters.forEach(button => button.removeAttribute('data-current')));
+  $('#auth-modal').addEventListener('focusin', () => { if (!film.paused) film.pause(); });
   const form = $('#sample-booking');
   const result = $('#sample-result');
   const showHours = () => {
@@ -1086,6 +1072,25 @@ function bindPwaInstall() {
 }
 
 function bindStudioMotion() {
+  const appointments = [
+    ['Caio Torres', 'Corte degradê'], ['João Silva', 'Corte + barba'],
+    ['Pedro Oliveira', 'Barba'], ['Lucas Lima', 'Corte social'],
+    ['André Dias', 'Corte + barba'], ['Felipe Dias', 'Corte social'], ['Rui Alves', 'Degradê']
+  ];
+  const days = $$('.days button');
+  function showDay(day) {
+    days.forEach((button, index) => button.setAttribute('aria-pressed', String(day === index)));
+    const schedule = ['09', '10', '11', '12', '13'].map((hour, index) => {
+      const [name, service] = hour === '12' ? ['Almoço', 'Pausa']
+        : appointments[(day + index + appointments.length - 1) % appointments.length];
+      if (hour === '10') $('#person').textContent = name + ' · 10:00';
+      return `<div class="event"><strong>${hour}:00</strong><div><b>${name}</b>${service}</div><i></i></div>`;
+    });
+    $('#events').innerHTML = schedule.join('');
+  }
+  days.forEach((button, index) => button.addEventListener('click', () => showDay(index)));
+  showDay(1);
+
   const stage = $('.machine');
   const motion = matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
   let frame;

@@ -3,10 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=fluxo">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=fluxo">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=20260801-round">
-  <link rel="icon" href="/icons/favicon.ico?v=20260801-round">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <title>CortaFlow: Agenda Online e Gestão para Barbearias</title>
   <meta name="description" content="CortaFlow é o sistema brasileiro de agenda online e gestão para barbearias: agendamentos, profissionais, clientes, serviços, comissões e financeiro.">
   <meta name="robots" content="index, follow">
@@ -17,17 +16,16 @@
   <meta property="og:site_name" content="CortaFlow">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image" content="https://cortaflow.com.br/assets/cortaflow-panel-real.png">
-  <meta property="og:image:width" content="1365">
-  <meta property="og:image:height" content="768">
-  <meta property="og:image:alt" content="Painel de gestão CortaFlow com agenda e indicadores da barbearia">
+  <meta property="og:image" content="https://cortaflow.com.br/assets/fluxo-social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="CortaFlow para barbearias. Uma agenda que flui.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CortaFlow: Agenda Online e Gestão para Barbearias">
   <meta name="twitter:description" content="Sistema brasileiro de agenda online e gestão para barbearias com agendamentos, profissionais, clientes, serviços, comissões e controle financeiro.">
-  <meta name="twitter:image" content="https://cortaflow.com.br/assets/cortaflow-panel-real.png">
+  <meta name="twitter:image" content="https://cortaflow.com.br/assets/fluxo-social.png">
   <link rel="canonical" href="https://cortaflow.com.br/">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=20260803-legal">
-  <meta name="theme-color" content="#101411">
+  <meta name="theme-color" content="#1539db">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -46,8 +44,8 @@
           "logo": {
             "@type": "ImageObject",
             "@id": "https://cortaflow.com.br/#logo",
-            "url": "https://cortaflow.com.br/assets/cortaflow-logo-transparent.png",
-            "contentUrl": "https://cortaflow.com.br/assets/cortaflow-logo-transparent.png",
+            "url": "https://cortaflow.com.br/assets/fluxo-logo.svg",
+            "contentUrl": "https://cortaflow.com.br/assets/fluxo-logo.svg",
             "width": 1400,
             "height": 278,
             "caption": "Logo CortaFlow"
@@ -86,23 +84,19 @@
       ]
     }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/landing.css?v=acesso-1">
-  <link rel="stylesheet" href="/landing-agency.css?v=acesso-1">
-  <link rel="stylesheet" href="/cortaflow-2026.css?v=acesso-1">
-  <link rel="preload" href="/assets/anton.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/vitrine.css?v=studio-2">
-  <link rel="stylesheet" href="/acesso.css?v=acesso-1">
+  <link rel="preload" href="/assets/spacegrotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/acesso.css?v=fluxo-2">
+  <link rel="stylesheet" href="/fluxo-home.css?v=2">
 </head>
 <body>
   <header class="site-header" id="masthead">
     <a class="site-logo" href="#inicio" aria-label="CortaFlow — início">
-      <img class="site-logo-official" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow — agendamento para barbearias">
+      <img class="site-logo-official" src="/assets/fluxo-logo.svg" alt="CortaFlow — agendamento para barbearias">
     </a>
     <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
-      <a href="#produto">Simular reserva</a><a href="#demonstracao">Conhecer o painel</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a>
+      <a href="#recursos">Recursos</a><a href="#demonstracao">Como funciona</a><a href="#planos">Planos</a>
+      <a class="mobile-sim" href="#produto">Simular uma reserva</a>
       <div class="mobile-nav-actions">
         <button class="mobile-login" data-auth="login" type="button">Entrar no painel</button>
         <button class="header-cta" data-auth="register" type="button">Criar conta <span>→</span></button>
@@ -110,41 +104,55 @@
     </nav>
     <div class="header-actions">
       <button class="login-link" data-auth="login" type="button">Entrar</button>
-      <button class="header-cta" data-auth="register" type="button">Testar grátis</button>
+      <button class="header-cta" data-auth="register" type="button">Teste grátis <span aria-hidden="true">→</span></button>
     </div>
     <button id="menu-toggle" aria-controls="site-nav" class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button>
   </header>
 
   <main class="vitrine">
     <section id="inicio" class="shopfront">
-      <div class="wrap studio">
-        <div class="headline">
-          <div class="studio-label"><i aria-hidden="true"></i>Agenda online para barbearias</div>
-          <h1>Você corta.<br><em>A gente agenda.</em></h1>
-        </div>
-        <div class="machine" aria-hidden="true">
-          <svg viewBox="0 0 600 600" fill="none" class="machine-emblem">
-            <circle cx="300" cy="300" r="277" stroke="currentColor" opacity=".23" stroke-dasharray="1 6.25" stroke-width="8"/>
-            <circle cx="300" cy="300" r="259" stroke="currentColor" opacity=".18"/>
-            <path fill="currentColor" d="M525 219A239 239 0 1 0 99 430L226 344A92 92 0 1 1 387 266Z"/>
-            <path fill="currentColor" d="M108 449A239 239 0 0 0 527 377L375 360A92 92 0 0 1 255 381Z"/>
-          </svg>
-          <img class="clipper" src="/assets/cortaflow-clipper.webp" alt="" width="1400" height="1400" fetchpriority="high">
-        </div>
-        <div class="pitch">
-          <p>O cliente marca pelo link. Você acompanha os horários, as comissões e o caixa pelo celular.</p>
+      <div class="hero">
+        <div class="ribbon" aria-hidden="true"></div>
+        <div class="headline pitch">
+          <div class="tag"><i></i>CortaFlow para barbearias</div>
+          <h1>Uma agenda<br>que <em>flui.</em></h1>
+          <p>Receba reservas pelo link da barbearia, organize os horários da equipe e acompanhe o caixa pelo celular.</p>
           <div class="pitch-actions">
-            <button type="button" class="start" data-auth="register">Testar grátis por 14 dias <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
-            <a href="#produto">Simular uma reserva <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M4 13l8 8 8-8"/></svg></a>
+            <button type="button" class="start" data-auth="register">Começar grátis <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12H21M13 4L21 12L13 20"/></svg></button>
+            <small>14 dias grátis <span>•</span> Sem cartão</small>
           </div>
-          <small>Sem cartão. Planos a partir de R$ 29,90 por mês.</small>
+        </div>
+        <div class="machine">
+          <div class="phone" role="group" aria-label="Agenda de demonstração"><div class="status" aria-hidden="true">9:41<i></i><svg viewBox="0 0 40 12" fill="currentColor"><path d="M0 10V8H2V10ZM4 10V6H6V10ZM8 10V4H10V10ZM12 10V2H14V10ZM19 2H36V10H19ZM38 4H40V8H38Z"/></svg></div><div class="phbrand"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CortaFlow" viewBox="0 0 100.000 100.000"><g fill="currentColor"><path d="M49 6H95C95 19 86 27 73 27H49A23 23 0 0 0 49 73H65C65 86 57 94 44 94A44.1 44.1 0 0 1 49 6Z"/>
+<path d="M38 65V52C38 42 46 34 56 34H85C85 45 77 53 65 53H55C53 61 47 65 38 65Z"/></g></svg><span>RF</span></div><div class="phtitle">Agenda <a href="#produto" aria-label="Simular uma reserva"><b>+</b></a></div><div class="days"><button aria-label="Segunda, dia 8" aria-pressed="false">S<b>08</b></button><button aria-label="Terça, dia 9" aria-pressed="false">T<b>09</b></button><button aria-label="Quarta, dia 10" aria-pressed="false">Q<b>10</b></button><button aria-label="Quinta, dia 11" aria-pressed="false">Q<b>11</b></button><button aria-label="Sexta, dia 12" aria-pressed="false">S<b>12</b></button><button aria-label="Sábado, dia 13" aria-pressed="false">S<b>13</b></button><button aria-label="Domingo, dia 14" aria-pressed="false">D<b>14</b></button></div><div id="events"></div></div><div class="alert" aria-live="polite"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L10 18L20 6"/></svg></span><div><b>Horário confirmado</b><div id="person"></div></div></div>
         </div>
       </div>
+    </section>
+
+    <section id="demonstracao" class="tour wrap" aria-labelledby="demo-title">
+      <div class="tour-head">
+        <div><span class="eyebrow">Como funciona</span><h2 id="demo-title">Do link à cadeira.</h2></div>
+        <a class="text-link" href="#produto">Simular uma reserva <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="cinema">
+        <video id="tour-film" width="1920" height="1080" controls playsinline preload="none" poster="/assets/fluxo-poster.webp" aria-label="Como agendar um corte no CortaFlow" aria-describedby="tour-description">
+          <source src="/assets/fluxo-tour.mp4" type="video/mp4">
+          <track kind="descriptions" src="/assets/fluxo-tour.vtt" srclang="pt-BR" label="Passos do agendamento">
+          <a href="/assets/fluxo-tour.mp4">Ver vídeo de agendamento</a>
+        </video>
+      </div>
+      <div class="chapters" role="group" aria-label="Ir para uma etapa do vídeo">
+        <button type="button" data-seek="0"><span>00:00</span> Serviço e profissional</button>
+        <button type="button" data-seek="6"><span>00:06</span> Data e hora</button>
+        <button type="button" data-seek="15"><span>00:15</span> Seus dados</button>
+        <button type="button" data-seek="18"><span>00:18</span> Confirmação</button>
+      </div>
+      <p id="tour-description" class="sr-only">Demonstração com dados fictícios. Abra o link da barbearia, escolha um serviço e um profissional. Selecione dia, turno e horário. Continue com seu nome, WhatsApp e e-mail. Revise os dados e confirme. A reserva aparece na agenda da equipe.</p>
     </section>
     <section id="produto" class="try-booking" aria-labelledby="try-heading">
       <div class="wrap try-layout">
         <div>
-          <h2 id="try-heading">Do jeito que seu cliente vê.</h2>
+          <span class="eyebrow">Simulador</span><h2 id="try-heading">Experimente marcar um corte.</h2>
           <p>Compartilhe seu link no Instagram ou WhatsApp. Quem abre já vê os serviços, os preços e os horários disponíveis.</p>
           <p class="try-help">Experimente com dados de exemplo. A simulação funciona sem cadastro e não ocupa horários.</p>
         </div>
@@ -170,44 +178,26 @@
       </div>
     </section>
 
-    <section id="demonstracao" class="section showcase-section" aria-labelledby="demo-title">
-      <div class="container showcase-heading">
-        <h2 id="demo-title">Veja o CortaFlow por dentro.</h2>
-        <p>Explore as telas do painel com dados de exemplo.</p>
-      </div>
-      <div id="recursos" class="wrap panel-switch" role="group" aria-label="Explorar o painel"></div>
-      <div class="container showcase-list">
-        <article class="showcase-item">
-          <div class="showcase-copy"><span>01</span><h3>Agenda</h3><p>Marque horários e lance cortes já feitos, mesmo depois de encerrar o dia.</p></div>
-          <figure class="product-browser"><img src="/assets/showcase/agenda-preview-2026.png" loading="lazy" alt="Agenda semanal real do CortaFlow"></figure>
-        </article>
-        <article class="showcase-item">
-          <div class="showcase-copy"><span>02</span><h3>Equipe</h3><p>Profissionais, acessos e comissões individuais.</p></div>
-          <figure class="product-browser"><img src="/assets/showcase/admin-equipe.png?v=20260801-real-screens" loading="lazy" alt="Gestão de equipe no CortaFlow"></figure>
-        </article>
-        <article class="showcase-item">
-          <div class="showcase-copy"><span>03</span><h3>Clientes</h3><p>Histórico, retorno e relacionamento organizado.</p></div>
-          <figure class="product-browser"><img src="/assets/showcase/admin-clientes.png?v=20260801-real-screens" loading="lazy" alt="Gestão de clientes no CortaFlow"></figure>
-        </article>
-        <article class="showcase-item">
-          <div class="showcase-copy"><span>04</span><h3>Financeiro</h3><p>Confira Pix, dinheiro, cartão e pendências. Filtre as comissões por profissional e período.</p></div>
-          <figure class="product-browser"><img src="/assets/showcase/admin-financeiro.png?v=20260801-real-screens" loading="lazy" alt="Financeiro no CortaFlow"></figure>
-        </article>
-        <article class="showcase-item">
-          <div class="showcase-copy"><span>05</span><h3>Insights</h3><p>Indicadores e tendências para decidir com mais clareza.</p></div>
-          <figure class="product-browser"><img src="/assets/showcase/admin-insights.png?v=20260801-real-screens" loading="lazy" alt="Insights no CortaFlow"></figure>
-        </article>
+    <section id="recursos" class="wrap features">
+      <span class="eyebrow">Recursos</span>
+      <h2>Seu dia na barbearia.</h2>
+      <div class="feature-list">
+          <article><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><h3>Agenda</h3><p>Marque horários e lance cortes já feitos, mesmo depois de encerrar o dia.</p></article>
+          <article><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><h3>Equipe</h3><p>Defina a agenda, as pausas e a comissão de cada profissional.</p></article>
+          <article><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><h3>Clientes</h3><p>Consulte os últimos cortes de cada cliente antes do próximo atendimento.</p></article>
+          <article><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><path d="m3 6 6-3 6 5 6-4"/></svg><h3>Financeiro</h3><p>Confira Pix, dinheiro, cartão e pendências. Filtre as comissões por profissional e período.</p></article>
+          <article><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 16 4-5 3 3 5-7"/></svg><h3>Insights</h3><p>Descubra os dias mais movimentados e o valor médio por atendimento.</p></article>
       </div>
     </section>
 
     <section id="planos" class="offers">
       <div class="wrap">
-        <h2>Um plano para cada equipe.</h2>
+        <span class="eyebrow">Planos</span><h2>Um plano para cada equipe.</h2>
         <p>Teste por 14 dias sem cartão. Depois, escolha se quer continuar com a assinatura mensal.</p>
         <div class="offer-grid">
-          <article class="offer"><div class="offer-head"><span>ESSENCIAL</span><p>Para o profissional que trabalha sozinho.</p></div><div class="monthly"><small>R$</small><strong>29<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>1</b> barbeiro</li><li>Agenda e serviços</li><li>Cadastro de clientes</li><li>Confirmação por e-mail</li><li>Visão financeira básica</li></ul><button data-plan="essencial" type="button">Começar teste grátis</button></article>
-          <article class="offer"><div class="offer-head"><span>PROFISSIONAL</span><p>Para pequenas equipes com operação completa.</p></div><div class="monthly"><small>R$</small><strong>44<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Até 2</b> profissionais</li><li>Tudo do Essencial</li><li>Avisos por WhatsApp quando configurado</li><li>Equipe e comissões</li><li>Relatórios de atendimentos</li><li>Exportação de relatórios</li></ul><button data-plan="profissional" type="button">Começar teste grátis</button></article>
-          <article class="offer"><div class="offer-head"><span>PREMIUM</span><p>Para barbearias em expansão.</p></div><div class="monthly"><small>R$</small><strong>64<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Equipe ilimitada</b></li><li>Tudo do Profissional</li><li>Relatórios mensais e anuais</li><li>Comparativos avançados</li><li>Indicadores por profissional</li><li>Filtros de desempenho</li></ul><button data-plan="premium" type="button">Começar teste grátis</button></article>
+          <article class="offer"><div class="offer-head"><span>Essencial</span><p>Para o profissional que trabalha sozinho.</p></div><div class="monthly"><small>R$</small><strong>29<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>1</b> barbeiro</li><li>Agenda e serviços</li><li>Cadastro de clientes</li><li>Confirmação por e-mail</li><li>Visão financeira básica</li></ul><button data-plan="essencial" type="button">Começar teste grátis</button></article>
+          <article class="offer"><div class="offer-head"><span>Profissional</span><p>Para pequenas equipes com operação completa.</p></div><div class="monthly"><small>R$</small><strong>44<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Até 2</b> profissionais</li><li>Tudo do Essencial</li><li>Avisos por WhatsApp quando configurado</li><li>Equipe e comissões</li><li>Relatórios de atendimentos</li><li>Exportação de relatórios</li></ul><button data-plan="profissional" type="button">Começar teste grátis</button></article>
+          <article class="offer"><div class="offer-head"><span>Premium</span><p>Para barbearias em expansão.</p></div><div class="monthly"><small>R$</small><strong>64<sup>,90</sup></strong><span>/mês</span></div><ul><li><b>Equipe ilimitada</b></li><li>Tudo do Profissional</li><li>Relatórios mensais e anuais</li><li>Comparativos avançados</li><li>Indicadores por profissional</li><li>Filtros de desempenho</li></ul><button data-plan="premium" type="button">Começar teste grátis</button></article>
         </div>
         <p class="billing-line">Assinatura pela Stripe. Cancele quando quiser.</p>
       </div>
@@ -226,30 +216,30 @@
       </div>
     </section>
     <section id="aplicativo" class="install-strip">
-      <div class="wrap"><h2>O painel na tela inicial do celular.</h2><button type="button" data-install-app>Adicionar aplicativo <span aria-hidden="true">↓</span></button></div>
+      <div class="wrap"><h2>O painel na tela inicial do celular.</h2><button type="button" data-install-app><span>Adicionar aplicativo</span> <b aria-hidden="true">↓</b></button></div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-main">
-      <div class="footer-brand"><img src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow — agendamento para barbearias"><p>Agenda, equipe e resultados no ritmo da sua barbearia.</p></div>
-      <nav aria-label="Produto"><strong>PRODUTO</strong><a href="#produto">Como funciona</a><a href="#recursos">Funcionalidades</a><a href="#planos">Planos</a></nav>
+      <div class="footer-brand"><img src="/assets/fluxo-logo.svg" alt="CortaFlow — agendamento para barbearias"><p>Agenda, equipe e resultados no ritmo da sua barbearia.</p></div>
+      <nav aria-label="Produto"><strong>PRODUTO</strong><a href="#demonstracao">Como funciona</a><a href="#recursos">Funcionalidades</a><a href="#planos">Planos</a></nav>
       <nav aria-label="Suporte"><strong>SUPORTE</strong><a href="#aplicativo">Aplicativo</a><a href="#duvidas">Dúvidas frequentes</a><a href="mailto:cortaflow178@gmail.com">Falar com a equipe</a><a href="https://www.instagram.com/codeflow404/" target="_blank" rel="noopener noreferrer">Instagram @Codeflow404</a></nav>
-      <div class="footer-access"><span>JÁ USA O CORTAFLOW?</span><b>Sua operação continua daqui.</b><button data-auth="login" type="button">Entrar no painel <span>↗</span></button></div>
+      <div class="footer-access"><span>JÁ USA O CORTAFLOW?</span><b>Acesse sua agenda.</b><button data-auth="login" type="button">Entrar no painel <span>↗</span></button></div>
     </div>
-    <div class="container footer-bottom"><span>© 2026 CortaFlow</span><span class="footer-legal-links"><a href="/termos-de-uso">Termos de uso</a><b>·</b><a href="/politica-de-privacidade">Política de privacidade</a></span><a href="mailto:cortaflow178@gmail.com">cortaflow178@gmail.com</a><a href="https://wa.me/5588999592580" target="_blank" rel="noopener noreferrer">WhatsApp: (88) 99959-2580</a><span>Gestão premium para barbearias.</span></div>
+    <div class="container footer-bottom"><span>© 2026 CortaFlow</span><span class="footer-legal-links"><a href="/termos-de-uso">Termos de uso</a><b>·</b><a href="/politica-de-privacidade">Política de privacidade</a></span><a href="mailto:cortaflow178@gmail.com">cortaflow178@gmail.com</a><a href="https://wa.me/5588999592580" target="_blank" rel="noopener noreferrer">WhatsApp: (88) 99959-2580</a></div>
   </footer>
 
   <div id="auth-modal" class="auth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
     <section class="auth-panel" data-mode="login" tabindex="-1">
       <aside class="auth-context" aria-hidden="true">
-        <img class="access-logo" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="">
+        <img class="access-logo" src="/assets/fluxo-logo.svg" alt="">
         <div class="access-poster">Sua agenda,<br><strong>seu ritmo.</strong></div>
       </aside>
       <div class="auth-content">
         <div class="access-bar">
-          <img class="access-logo" src="/assets/cortaflow-logo-on-dark.png?v=20260801-brand-v2" alt="CortaFlow">
+          <img class="access-logo" src="/assets/fluxo-logo.svg" alt="CortaFlow">
           <button id="modal-close" class="modal-close" type="button" aria-label="Fechar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
           </button>
@@ -415,7 +405,7 @@
     <form method="dialog">
       <header>
         <span class="pwa-install-icon" aria-hidden="true">
-          <img src="/icons/icon-192.png" width="54" height="54" alt="">
+          <img src="/assets/fluxo-blue.svg" width="48" height="48" alt="">
         </span>
         <div><small>CORTAFLOW NO CELULAR</small><h2 id="pwa-install-title">Instalar aplicativo</h2></div>
         <button class="pwa-install-close" value="cancel" aria-label="Fechar instruções" type="submit">×</button>
@@ -435,6 +425,6 @@
     </form>
   </dialog>
   <div id="toast" class="site-toast" role="status" aria-live="polite"></div>
-  <script src="/landing.js?v=acesso-1"></script>
+  <script src="/landing.js?v=fluxo-2"></script>
 </body>
 </html>

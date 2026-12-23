@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cortaflow-shell-fluxo-1';
+const CACHE_NAME = 'cortaflow-shell-fluxo-2';
 const APP_SHELL = [
   '/painel',
   '/styles.css',
@@ -35,10 +35,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Leave video seeking and partial responses to the browser.
+  if (event.request.destination === 'video' || event.request.headers.has('range')) return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(fetch(event.request).then((response) => {
-    if (response.ok) {
+    if (response.status === 200) {
       const copy = response.clone();
       caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
     }

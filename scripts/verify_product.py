@@ -53,7 +53,12 @@ def verify_storefront(browser, base, width, height):
     page.route("**/*", storefront_route)
     page.goto(base + "/")
     page.evaluate("document.fonts.ready")
-    assert page.locator(".clipper").evaluate("el => el.complete && el.naturalWidth >= 1000")
+    assert page.locator(".site-logo img").evaluate("el => el.complete && el.naturalWidth > 0")
+    assert page.locator(".days button").count() == 7
+    page.locator(".days button").nth(3).click()
+    assert page.locator(".days button").nth(3).get_attribute("aria-pressed") == "true"
+    page.locator(".days button").nth(1).click()
+    page.evaluate("scrollTo(0,0)")
     assert page.locator(".machine").evaluate("el => getComputedStyle(el).animationName === 'none'")
     assert page.locator(".headline h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), width
     assert page.locator(".pitch .start").evaluate("el => el.getBoundingClientRect().bottom <= innerHeight"), width
@@ -115,11 +120,12 @@ def verify_storefront(browser, base, width, height):
     assert page.inner_text("#sample-summary") == "Corte e barba · Amanhã às 17:00 · R$ 50"
     page.click(".try-again")
     assert page.is_visible("#sample-booking")
-    for index in range(5):
-        page.locator("#recursos button").nth(index).click()
-        assert page.locator(".showcase-item:visible").count() == 1
-        assert page.is_visible(f"#screen-{index}")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+    assert page.locator("#recursos article").count() == 5
+    assert page.locator(".chapters button").count() == 4
+    page.click('[data-seek="6"]')
+    page.wait_for_function("document.querySelector('video').currentTime >= 6 && !document.querySelector('video').paused")
+    page.evaluate("document.querySelector('video').pause()")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
     page.evaluate("localStorage.setItem('selectedTeamSize','solo')")
     page.click('[data-plan="premium"]')
     assert page.input_value("#register-plan") == "premium"
@@ -206,7 +212,7 @@ def run():
         try:
             for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 verify_storefront(browser, base, width, height)
-            print("PASS: storefront, simulation, screen gallery and simulated checkout for every plan at six widths")
+            print("PASS: storefront, simulation, walkthrough video and simulated checkout for every plan at six widths")
             for width, height in [(360, 800), (390, 844), (768, 1024), (1024, 900), (1440, 900), (1920, 1080)]:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []

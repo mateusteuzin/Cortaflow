@@ -17,7 +17,7 @@ Aplique `sql/021_booking_appearance.sql` antes de publicar esta versão em um ba
 | Névoa `#F4F7FC` e marinho `#101C36` | Fundo e texto no modo claro. |
 | Noite `#0A101E` e branco frio `#F4F7FF` | Fundo e texto na reserva em modo escuro. |
 
-Use DM Sans para a interface e Space Grotesk para os títulos do painel e das reservas. Mantenha Archivo na apresentação do produto. Use números tabulares para preços, horários e totais. Organize o ritmo em múltiplos de 4 px e comece com margens móveis de 16 px. Use barra inferior fixa apenas quando ela tiver uma ação de etapa e reserve espaço equivalente no fluxo.
+Use DM Sans para a interface e Space Grotesk para os títulos do painel e das reservas. A página inicial usa as mesmas fontes locais. A demonstração em vídeo tem controles, capítulos e transcrição acessível. Mantenha o carregamento sob demanda e use dados fictícios nas gravações. Use números tabulares para preços, horários e totais. Organize o ritmo em múltiplos de 4 px e comece com margens móveis de 16 px. Use barra inferior fixa apenas quando ela tiver uma ação de etapa e reserve espaço equivalente no fluxo.
 
 Preserve os SVGs de Pix, dinheiro e cartão. Em ações e estados, combine ícone com texto ou nome acessível. Priorize as fotografias autorizadas do próprio estabelecimento para profissionais e trabalhos. Use fotos de referência apenas quando houver direitos e contexto claros. Reserve o enquadramento das imagens e adie o carregamento das que ficam abaixo da dobra.
 

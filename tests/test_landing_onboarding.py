@@ -27,21 +27,16 @@ class LandingOnboardingTests(unittest.TestCase):
         self.assertIn("if (!planIsCompatible(input.value, teamSize))", self.script)
         self.assertIn("Este plano não comporta o tamanho informado da sua equipe.", self.script)
 
-    def test_real_product_showcase_covers_the_five_product_areas(self):
-        self.assertIn('class="section showcase-section"', self.html)
-        self.assertIn('Veja o CortaFlow por dentro.', self.html)
-        product_images = {
-            'Agenda': 'agenda-preview-2026.png',
-            'Equipe': 'admin-equipe.png',
-            'Clientes': 'admin-clientes.png',
-            'Financeiro': 'admin-financeiro.png',
-            'Insights': 'admin-insights.png',
-        }
-        for index, area in enumerate(product_images, 1):
-            self.assertIn(f'<span>{index:02d}</span><h3>{area}</h3>', self.html)
-            self.assertIn(product_images[area], self.html)
-        self.assertNotIn('hero-phone-3d', self.html)
-        self.assertNotIn('mobile-agenda-cutout.png', self.html)
+    def test_tour_replaces_gallery_and_keeps_five_product_areas(self):
+        self.assertIn('id="tour-film"', self.html)
+        self.assertIn('preload="none"', self.html)
+        self.assertNotIn('assets/showcase/', self.html)
+        for ext in ('tour.mp4', 'tour.vtt', 'poster.webp', 'social.png'):
+            path = f'assets/fluxo-{ext}'
+            self.assertIn(path, self.html)
+            self.assertTrue((STATIC / path).is_file())
+        for area in ('Agenda', 'Equipe', 'Clientes', 'Financeiro', 'Insights'):
+            self.assertIn(f'<h3>{area}</h3>', self.html)
 
 
 if __name__ == "__main__":
