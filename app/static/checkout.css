@@ -1,0 +1,399 @@
+/* Appointment and payment dialogs. Only the middle section scrolls, keeping
+   dismiss and save in reach with long forms or an open payment history. */
+#modal:has(#modal-form:is(.cut-editor,.payment-editor)) {
+  --edge: clamp(14px, 4vw, 24px);
+  --control: 46px;
+  --hairline: var(--ws-border);
+  --usable: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  width: min(600px, calc(100% - 24px));
+  max-height: var(--usable);
+  margin: auto;
+  inset: 0;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--ws-surface);
+  color: var(--ws-heading);
+  overflow: hidden;
+}
+#modal:has(#modal-form.payment-editor) { width: min(450px, calc(100% - 24px)); }
+#modal:has(#modal-fields) #modal-form:is(.cut-editor,.payment-editor) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--usable) - 2px);
+  padding: 0 0 var(--edge);
+  gap: 0;
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields [hidden] { display: none !important; }
+#modal #modal-form:is(.cut-editor,.payment-editor) .modal-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  gap: 0;
+  align-items: center;
+  flex: none;
+  padding: 8px max(6px,calc(var(--edge) - 8px));
+  margin: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+#modal-form:is(.cut-editor,.payment-editor) .modal-head > div { grid-column: 2; }
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-title {
+  margin: 0;
+  font: 700 clamp(18px,4.6vw,21px)/1.15 var(--display);
+  letter-spacing: -.035em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ws-heading);
+}
+#modal:has(#modal-fields) #modal-form:is(.cut-editor,.payment-editor) #modal-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ws-muted);
+  font: 400 26px/1 var(--sans);
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ws-subtle) 51%, transparent 53%);
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px var(--edge);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ws-border) transparent;
+}
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields > * { flex: none; min-width: 0; }
+#modal:has(#modal-fields) #modal-form:is(.cut-editor,.payment-editor) #modal-submit {
+  width: calc(100% - 2 * var(--edge));
+  margin: 10px auto 0;
+  padding: 10px 12px;
+  flex: none;
+  min-height: 50px;
+  font: 700 16px/1.25 var(--sans);
+  letter-spacing: -.01em;
+  white-space: normal;
+  text-align: center;
+  border-radius: 13px;
+  border: 0;
+  background: var(--fluxo);
+  color: white;
+}
+#modal:has(#modal-fields) #modal-form.payment-editor #modal-submit::before { content: none; }
+#modal:has(#modal-fields) #modal-form:is(.cut-editor,.payment-editor) #modal-submit:hover { background: #102ba8; }
+#modal-form:is(.cut-editor,.payment-editor) #modal-error:not(:empty) {
+  font-size: 14px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  color: var(--ws-danger-ink);
+  margin: 4px var(--edge) 8px;
+  max-height: 16dvh;
+  overflow: auto;
+  flex: none;
+}
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields label,
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields legend {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  font: 650 14px/1.35 var(--sans);
+  color: var(--ws-heading);
+}
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields :is(input:not([type=radio]),select,textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control);
+  box-sizing: border-box;
+  border: 1px solid var(--ws-border);
+  border-radius: 11px;
+  font: 500 16px/1.25 var(--sans);
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 0;
+  padding: 10px 11px;
+  background: var(--ws-subtle);
+  color: var(--ws-heading);
+  text-overflow: ellipsis;
+}
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields input[type=radio] {
+  width: 1px;
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) :is(button,summary,textarea,select,input:not([type=radio])):focus-visible,
+#modal #modal-form.cut-editor .appointment-mode-options input:focus-visible + span,
+#modal #modal-form:is(.cut-editor,.payment-editor) .payment-option input:focus-visible + .payment-tile {
+  outline: 2px solid var(--ws-accent-ink);
+  outline-offset: 2px;
+}
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields :is(.appointment-form-hint,.payment-note,.price-feedback) {
+  display: block;
+  margin: 0;
+  color: var(--ws-muted);
+  font: 500 13px/1.4 var(--sans);
+  text-wrap: pretty;
+}
+
+/* Time and service, common to advance booking and completed work. */
+#modal #modal-form.cut-editor :is(.appointment-mode,#past-appointment-payment,.appointment-customer,.appointment-notes) {
+  margin: 0; padding: 0; border: 0; background: none;
+}
+#modal-form.cut-editor :is(.appointment-mode,.appointment-customer) legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#modal-form.cut-editor :is(.appointment-mode-options,.cut-shortcuts) {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--ws-subtle);
+}
+#modal-form.cut-editor .appointment-mode-options label { display: grid; }
+#modal-form.cut-editor .appointment-mode-options span,
+#modal-form.cut-editor .cut-shortcuts button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 3px;
+  border-radius: 10px;
+  border: 0;
+  text-align: center;
+  color: var(--ws-muted);
+  font: 650 14px/1.2 var(--sans);
+  text-wrap: balance;
+  background: transparent;
+}
+#modal-form.cut-editor .appointment-mode-options input:checked + span {
+  background: var(--fluxo);
+  color: white;
+}
+#modal-form.cut-editor .cut-shortcuts {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding: 0;
+  gap: 8px;
+  background: none;
+}
+#modal-form.cut-editor .cut-shortcuts button { border: 1px solid var(--hairline); }
+#modal-form.cut-editor .cut-shortcuts button[aria-pressed=true],
+#modal #modal-form.cut-editor .appointment-options button[aria-pressed=true] {
+  background: var(--ws-accent-soft);
+  border-color: var(--ws-accent-ink);
+  color: var(--ws-accent-ink);
+}
+#modal-form.cut-editor #modal-fields .grid2 {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  align-items: start;
+}
+#modal-form.cut-editor .cut-when { display: grid; gap: 10px; }
+#modal-form.cut-editor #modal-fields .cut-datetime { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); }
+#modal-form.cut-editor .cut-datetime input::-webkit-date-and-time-value { text-align: left; }
+#modal-form.cut-editor .cut-service small { display: none; }
+#modal-form.cut-editor #modal-fields .cut-service { align-items: end; }
+#modal #modal-form.cut-editor:not(.is-completed) #modal-fields .cut-contact:not([open]) > summary[hidden] {
+  display: list-item !important;
+}
+#modal #modal-form.cut-editor .appointment-options button { min-height: 44px; text-align: center; }
+#modal-form.cut-editor #appointment-customer-results:empty { display: none; }
+#modal-form.cut-editor #appointment-customer-results button { min-width: 0; overflow-wrap: anywhere; }
+#modal #modal-form.cut-editor .appointment-customer { display: grid; gap: 10px; }
+
+#modal-form.cut-editor #modal-fields .appointment-customer small { font: 500 12px/1.3 var(--sans); color: var(--ws-muted); }
+#modal-form.cut-editor .appointment-customer label:has([name=cliente_nome]) { grid-column: 1 / -1; }
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields details { margin: 0; border: none; }
+#modal-form:is(.cut-editor,.payment-editor) #modal-fields summary {
+  min-height: 44px; padding: 10px 0; cursor: pointer; font: 650 14px/1.55 var(--sans);
+  border: 0; background: none; color: var(--ws-accent-ink);
+}
+
+#modal-form.cut-editor .cut-contact { margin: 0; }
+#modal-form.cut-editor #modal-fields .appointment-customer .cut-contact { margin-top: -4px; }
+#modal-form.cut-editor .cut-contact[open] summary { margin-bottom: 6px; }
+#modal-form.cut-editor #modal-fields .cut-contact .grid2 { gap: 10px; }
+#modal-form.cut-editor #modal-fields .appointment-customer:has(.cut-contact[open] summary[hidden]) .cut-contact { margin-top: 0; }
+
+/* Editable price and current charge */
+#modal-form:is(.cut-editor,.payment-editor) .final-price { display: grid; gap: 5px; }
+#modal-form:is(.cut-editor,.payment-editor) .price-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#modal-form:is(.cut-editor,.payment-editor) .price-reset {
+  min-height: 44px;
+  margin-block: -10px -5px;
+  padding: 0 4px;
+  color: var(--ws-accent-ink);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: 650 13px/1.25 var(--sans);
+}
+#modal-form:is(.cut-editor,.payment-editor) .price-box {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  padding: 0 14px;
+  gap: 8px;
+  color: var(--ws-accent-ink);
+  background: var(--ws-accent-soft);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: 650 18px/1 var(--display);
+}
+#modal-form:is(.cut-editor,.payment-editor) .price-box:focus-within {
+  border-color: var(--ws-accent-ink);
+  outline: 1px solid var(--ws-accent-ink);
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields #valor-final {
+  background: transparent;
+  color: inherit;
+  margin: 0;
+  border: none;
+  padding: 8px 0;
+  outline: none;
+  min-height: 52px;
+  font: 700 27px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+}
+
+#modal #modal-form.payment-editor #modal-fields .payment-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 0 0 14px;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+}
+#modal #modal-form.payment-editor .payment-summary::before {
+  content: attr(data-initials);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent-ink);
+  font-weight: 750;
+  border-radius: 50%;
+}
+#modal-form.payment-editor .payment-summary-client span { display: none; }
+#modal #modal-form.payment-editor .payment-summary-amount span {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ws-muted);
+}
+#modal-form.payment-editor .payment-summary-amount strong { font-size: 18px; }
+#modal-form.payment-editor .payment-current { margin: 0; }
+#modal-form.payment-editor :is(.payment-current,.payment-history-content) strong { color: var(--ws-heading); }
+#modal #modal-form.cut-editor #past-appointment-payment { display: grid; gap: 12px; }
+
+#modal #modal-form:is(.cut-editor,.payment-editor) .final-price:has([aria-invalid=true]) .price-box {
+  color: var(--ws-danger-ink);
+  background: var(--ws-danger-soft);
+  border-color: currentColor;
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) .final-price:has([aria-invalid=true]) .price-feedback { color: var(--ws-danger-ink); }
+
+/* Full rows for settling a booking. Compact, centered choices for the longer entry form. */
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields .payment-methods { margin: 0; }
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields .payment-options {
+  display: grid; gap: 8px; margin: 10px 0 0;
+  grid-template-columns: minmax(0,1fr);
+}
+#modal #modal-form.cut-editor #modal-fields .payment-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields .payment-option { display: grid; margin: 0; }
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields .payment-tile {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 40px 8px 14px;
+  font-size: 15px;
+  color: var(--ws-heading);
+  background: var(--ws-surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  min-height: 52px;
+}
+#modal #modal-form.cut-editor #modal-fields .payment-option:not(.payment-option-pending) .payment-tile {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 74px;
+  padding: 8px 2px;
+  font-size: clamp(13px,3.5vw,15px);
+  gap: 4px;
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields .payment-option input:checked + .payment-tile {
+  color: var(--ws-accent-ink);
+  background: var(--ws-accent-soft);
+  border-color: var(--ws-accent-ink);
+  box-shadow: inset 0 0 0 .5px var(--ws-accent-ink);
+}
+#modal-form:is(.cut-editor,.payment-editor) .payment-tile strong { font-weight: 650; }
+#modal-form:is(.cut-editor,.payment-editor) .payment-tile small { color: var(--ws-muted); }
+#modal #modal-form:is(.cut-editor,.payment-editor) .payment-icon {
+  color: inherit; width: 24px; height: 24px; background: none;
+}
+#modal #modal-form:is(.cut-editor,.payment-editor) .payment-icon img { filter: brightness(.35); }
+html[data-theme=dark] #modal #modal-form:is(.cut-editor,.payment-editor) .payment-icon img { filter: brightness(0) invert(.96); }
+#modal #modal-form:is(.cut-editor,.payment-editor) .payment-check {
+  top: 50%; right: 12px; transform: translateY(-50%);
+  width: 18px; height: 18px; background: var(--ws-accent-ink); color: var(--ws-surface);
+  border-radius: 50%;
+}
+#modal #modal-form.cut-editor .payment-option:not(.payment-option-pending) .payment-check {
+  top: 5px; right: 5px; transform: none; width: 16px; height: 16px;
+}
+#modal #modal-form.payment-editor #payment-destination { text-align: center; text-wrap: balance; }
+@media (max-width: 480px) {
+  #modal-form.cut-editor #modal-fields .appointment-customer .grid2 { grid-template-columns: minmax(0,1fr); }
+  #modal-form.cut-editor #modal-fields .cut-service { grid-template-columns: minmax(0,1fr); }
+  #modal-form.cut-editor #modal-fields .cut-service label:has(select:disabled) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #modal-form.cut-editor #modal-fields .cut-service select:disabled {
+    margin: 0;
+    appearance: none;
+    min-height: 28px;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    color: var(--ws-muted);
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
+    font-size: 14px;
+    text-align: end;
+    text-align-last: right;
+  }
+  #modal-form.cut-editor #modal-fields .cut-datetime input { padding-inline: 6px; }
+}
+@media (max-width: 350px) {
+  #modal #modal-form.payment-editor .payment-summary::before { display: none; }
+  #modal #modal-form.payment-editor #modal-fields .payment-summary { grid-template-columns: minmax(0,1fr) auto; }
+}
+@media (max-height: 700px) {
+  #modal #modal-form:is(.cut-editor,.payment-editor) #modal-fields { gap: 10px; padding-block: 10px; }
+  #modal #modal-form:is(.cut-editor,.payment-editor) .modal-head { padding-block: 3px; }
+  #modal #modal-form.payment-editor #modal-fields .payment-options { gap: 6px; margin-top: 6px; }
+  #modal #modal-form.payment-editor #modal-fields .payment-tile { min-height: 46px; padding-block: 6px; }
+}

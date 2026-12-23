@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cortaflow-shell-mobile-2';
+const CACHE_NAME = 'cortaflow-shell-checkout-1';
 const APP_SHELL = [
   '/painel',
   '/',
@@ -11,11 +11,12 @@ const APP_SHELL = [
   '/access-guard.css?v=1',
   '/panel-details.css?v=1',
   '/pwa.css?v=mobile-2',
+  '/checkout.css?v=1',
   '/booking-themes.js?v=1',
   '/clip.js?v=4',
   '/pwa.js?v=mobile-1',
   '/access-guard.js?v=1',
-  '/app.js?v=mobile-2',
+  '/app.js?v=checkout-1',
   '/acesso.css?v=fluxo-2',
   '/fluxo-home.css?v=voz1',
   '/landing.js?v=mobile-1',

@@ -49,6 +49,7 @@ from .services.appointments import (
     AppointmentNotFoundError,
     InvalidAppointmentStatusError,
     PaymentCorrectionReasonError,
+    PaymentSchemaRequiredError,
     complete_appointment,
     complete_saved_appointment,
     update_appointment_payment,
@@ -361,6 +362,7 @@ def ensure_current_schema():
           criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           UNIQUE(barbearia_id,telefone))""")
+        cur.execute((Path(__file__).resolve().parents[1] / "sql" / "023_appointment_final_price.sql").read_text(encoding="utf-8"))
         cur.execute("""INSERT INTO clientes(barbearia_id,nome,telefone,email,whatsapp_autorizado)
           SELECT DISTINCT ON (barbearia_id,cliente_telefone)
             barbearia_id,cliente_nome,cliente_telefone,cliente_email,whatsapp_autorizado
@@ -2285,9 +2287,13 @@ def create_appointment(data: Appointment,background_tasks:BackgroundTasks,user=D
     return row
 
 
+PRICE_SCHEMA_ERROR = "Atualize o banco com a migração 023 antes de ajustar o valor do atendimento."
+
+
 @app.post("/api/agendamentos/realizados", status_code=201)
 def record_completed_appointment(data: CompletedAppointment, user=Depends(panel_user)):
-    if data.data_hora > local_now():
+    now = local_now()
+    if data.data_hora > now:
         raise HTTPException(422, "Informe a data e a hora em que o corte já aconteceu.")
     if user.get("perfil") == "barbeiro":
         data = data.model_copy(update={"barbeiro_id": user["barbeiro_id"]})
@@ -2296,7 +2302,12 @@ def record_completed_appointment(data: CompletedAppointment, user=Depends(panel_
             row = _insert_appointment(cur, data, user["barbearia_id"])
             if not row:
                 raise HTTPException(404, "Profissional não encontrado")
-            return complete_saved_appointment(cur, row, data.forma_pagamento, actor=user)
+            visit_at = data.data_hora.replace(tzinfo=app_timezone())
+            return complete_saved_appointment(cur, row, data.forma_pagamento, actor=user,
+                                              final_price=data.valor_final, visit_at=visit_at,
+                                              received_today=data.recebido_hoje or data.data_hora.date() == now.date())
+    except PaymentSchemaRequiredError:
+        raise HTTPException(503, PRICE_SCHEMA_ERROR)
     except errors.UniqueViolation as error:
         if error.diag.constraint_name != "agenda_slot_ativo":
             raise
@@ -2321,9 +2332,9 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
     if data.status in ('concluido','realizado'):
         if data.forma_pagamento is None:
             raise HTTPException(422,"Informe a forma de pagamento ou marque como pendente.")
-        return _complete_panel_appointment(appointment_id, data.forma_pagamento, user)
-    if data.forma_pagamento is not None:
-        raise HTTPException(422,"Registre a forma de pagamento ao concluir o atendimento.")
+        return _complete_panel_appointment(appointment_id, data.forma_pagamento, user, data.valor_final)
+    if data.forma_pagamento is not None or data.valor_final is not None:
+        raise HTTPException(422,"Registre o valor e a forma de pagamento ao concluir o atendimento.")
     values=data.model_dump(exclude_none=True)
     # O preço e o nome do serviço sempre vêm do cadastro da própria barbearia.
     values.pop("preco",None)
@@ -2336,6 +2347,10 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
             (data.barbeiro_id,user["barbearia_id"]))
         if not valid_barber:raise HTTPException(404,"Profissional não encontrado")
     if data.servico_id is not None:
+        if before["status"] in ("concluido", "realizado"):
+            raise HTTPException(409, "Atendimento concluído. Para ajustar o valor, corrija o pagamento.")
+        # Uma conclusão concorrente também não pode ter o valor sobrescrito pelo catálogo.
+        access_clause += " AND status NOT IN ('concluido','realizado')"
         service=one("""SELECT id,nome,duracao_minutos,preco FROM servicos
             WHERE id=%s AND barbearia_id=%s AND ativo""",
             (data.servico_id,user["barbearia_id"]))
@@ -2391,10 +2406,13 @@ def update_appointment(appointment_id:int,data:AppointmentUpdate,
         background_tasks.add_task(send_appointment_push,appointment_id,"reagendado")
     return current
 
-def _complete_panel_appointment(appointment_id: int, payment_method: str, user: dict):
+def _complete_panel_appointment(appointment_id: int, payment_method: str, user: dict,
+                                final_price: Decimal | None = None):
     try:
         return complete_appointment(appointment_id, user["barbearia_id"], payment_method,
-                                    actor=user, barber_id=user.get("barbeiro_id"))
+                                    actor=user, barber_id=user.get("barbeiro_id"), final_price=final_price)
+    except PaymentSchemaRequiredError:
+        raise HTTPException(503, PRICE_SCHEMA_ERROR)
     except AppointmentNotFoundError:
         raise HTTPException(404,"Agendamento não encontrado")
     except InvalidAppointmentStatusError:
@@ -2405,7 +2423,7 @@ def _complete_panel_appointment(appointment_id: int, payment_method: str, user: 
 def conclude_appointment(appointment_id:int,data:AppointmentCompletion,user=Depends(panel_user)):
     return {
         "message":"Agendamento concluído e dados de contato removidos com sucesso.",
-        "agendamento":_complete_panel_appointment(appointment_id, data.forma_pagamento, user),
+        "agendamento":_complete_panel_appointment(appointment_id, data.forma_pagamento, user, data.valor_final),
     }
 
 
@@ -2413,13 +2431,16 @@ def conclude_appointment(appointment_id:int,data:AppointmentCompletion,user=Depe
 def register_appointment_payment(appointment_id: int, data: AppointmentPaymentUpdate, user=Depends(panel_user)):
     try:
         appointment = update_appointment_payment(appointment_id, user["barbearia_id"], data.forma_pagamento,
-                                                 actor=user, barber_id=user.get("barbeiro_id"), reason=data.motivo)
+                                                 actor=user, barber_id=user.get("barbeiro_id"), reason=data.motivo,
+                                                 final_price=data.valor_final)
+    except PaymentSchemaRequiredError:
+        raise HTTPException(503, PRICE_SCHEMA_ERROR)
     except AppointmentNotFoundError:
         raise HTTPException(404, "Agendamento não encontrado")
     except InvalidAppointmentStatusError:
         raise HTTPException(409, "Conclua o atendimento antes de registrar o pagamento.")
     except PaymentCorrectionReasonError:
-        raise HTTPException(422, "Informe o motivo da correção da forma de pagamento.")
+        raise HTTPException(422, "Informe o motivo da correção do pagamento.")
     return {"message": "Pagamento atualizado com sucesso.", "agendamento": appointment}
 
 
@@ -2431,7 +2452,9 @@ def appointment_payment_history(appointment_id: int, user=Depends(panel_user)):
     if barber_id is not None:
         barber_filter = " AND a.barbeiro_id=%s"
         params += (barber_id,)
-    rows = all_rows("""SELECT h.acao,h.forma_anterior,h.forma_nova,h.usuario_nome,h.criado_em,h.motivo
+    rows = all_rows("""SELECT h.acao,h.forma_anterior,h.forma_nova,h.usuario_nome,h.criado_em,h.motivo,
+        (to_jsonb(h)->>'valor_anterior')::numeric AS valor_anterior,
+        (to_jsonb(h)->>'valor_novo')::numeric AS valor_novo
         FROM agendamentos a LEFT JOIN agendamento_pagamento_historico h
           ON h.agendamento_id=a.id AND h.barbearia_id=a.barbearia_id
         WHERE a.id=%s AND a.barbearia_id=%s""" + barber_filter + " ORDER BY h.id DESC", params)
@@ -2689,7 +2712,7 @@ def daily_cash(user=Depends(panel_user), data: date | None = None):
         barber_filter = " AND a.barbeiro_id=%s"
         params += (barber_id,)
     rows = all_rows("""SELECT a.id,a.barbeiro_id,a.cliente_nome,a.servico,COALESCE(a.valor_recebido,a.preco) preco,
-        b.nome barbeiro_nome,a.data_hora,
+        b.nome barbeiro_nome,a.data_hora,(to_jsonb(a)->>'preco_original')::numeric AS preco_original,
         a.forma_pagamento,a.pagamento_pendente,COALESCE(a.pago_em,a.concluido_em) pago_em
         FROM agendamentos a JOIN barbeiros b ON b.id=a.barbeiro_id AND b.barbearia_id=a.barbearia_id
         WHERE a.barbearia_id=%s AND a.status IN ('concluido','realizado')

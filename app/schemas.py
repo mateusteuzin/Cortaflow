@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, NaiveDatetime, field_validator
 
@@ -197,6 +197,7 @@ class Appointment(BaseModel):
 
 PaymentMethod = Literal["pix", "dinheiro", "cartao"]
 CompletionPaymentMethod = Literal["pix", "dinheiro", "cartao", "pendente"]
+FinalPrice = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2, allow_inf_nan=False)]
 
 
 class CompletedAppointment(Appointment):
@@ -205,6 +206,8 @@ class CompletedAppointment(Appointment):
     cliente_telefone: str = ""
     data_hora: NaiveDatetime
     forma_pagamento: CompletionPaymentMethod
+    valor_final: FinalPrice | None = None
+    recebido_hoje: bool = False
     whatsapp_autorizado: Literal[False] = False
 
     @field_validator("cliente_telefone")
@@ -222,12 +225,14 @@ class AppointmentCompletion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     forma_pagamento: CompletionPaymentMethod
+    valor_final: FinalPrice | None = None
 
 
 class AppointmentPaymentUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     forma_pagamento: PaymentMethod
+    valor_final: FinalPrice | None = None
     motivo: str | None = Field(default=None, max_length=240)
 
 
@@ -242,6 +247,7 @@ class AppointmentUpdate(BaseModel):
     data_hora: datetime | None = None
     status: str | None = None
     forma_pagamento: CompletionPaymentMethod | None = None
+    valor_final: FinalPrice | None = None
     servico: str | None = None
     preco: Decimal | None = None
     observacoes: str | None = Field(default=None, max_length=500)

@@ -1697,11 +1697,28 @@ async function removeClient(id) {
 
 function fields(html, title, handler, submitLabel = 'Salvar alterações') {
   const modal = $('#modal');
+  $('#modal-form').classList.remove('cut-editor', 'payment-editor', 'is-completed');
   $('#modal-title').textContent = title;
   $('#modal-fields').innerHTML = html;
+  $('#modal-fields').scrollTop = 0;
   $('#modal-error').textContent = '';
   $('#modal-submit').textContent = submitLabel;
   bindImagePreview();
+  const methods = modal.querySelector('.payment-methods');
+  if (methods) {
+    // Os rádios usam ícones. Mostre o grupo inteiro quando faltar a escolha.
+    const warning = 'Escolha uma opção de pagamento.';
+    methods.addEventListener('invalid', event => {
+      event.preventDefault();
+      if (event.target !== methods.querySelector('input')) return;
+      $('#modal-error').textContent = warning;
+      methods.scrollIntoView({ block: 'center' });
+      event.target.focus({ preventScroll: true });
+    }, true);
+    methods.addEventListener('change', () => {
+      if ($('#modal-error').textContent === warning) $('#modal-error').textContent = '';
+    });
+  }
   $('#modal-form').onsubmit = async (event) => {
     event.preventDefault();
     const submit = $('#modal-submit');
@@ -1743,15 +1760,12 @@ async function removeBarber(id) {
   toast('Profissional desativado');
 }
 
-function nextAppointmentDateTime() {
-  const next = new Date(Date.now() + 30 * 60000);
-  next.setMinutes(Math.ceil(next.getMinutes() / 30) * 30, 0, 0);
-  const offset = next.getTimezoneOffset() * 60000;
-  return new Date(next.getTime() - offset).toISOString().slice(0, 16);
-}
-
-function customerFields(preset = {}, appointment = false) {
-  return `<div class="grid2"><label>Nome do cliente<input name="cliente_nome" autocomplete="name" minlength="2" maxlength="160" value="${escapeHTML(preset.cliente_nome || '')}" required></label><label>WhatsApp com DDD${appointment ? '<small id="appointment-phone-optional" class="hidden">Opcional</small>' : ''}<input name="cliente_telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" value="${escapeHTML(preset.cliente_telefone || '')}" placeholder="(00) 00000-0000" required></label><label>E-mail <small>Opcional</small><input name="cliente_email" type="email" autocomplete="email" value="${escapeHTML(preset.cliente_email || '')}" placeholder="cliente@email.com"></label></div>`;
+function customerFields(preset = {}, appointment = false, lookup = false) {
+  const name = `<label>Nome do cliente<input name="cliente_nome" ${lookup ? 'id="appointment-customer-search" placeholder="Nome ou telefone para buscar" autocomplete="off"' : 'autocomplete="name"'} minlength="2" maxlength="160" value="${escapeHTML(preset.cliente_nome || '')}" required></label>`;
+  const contacts = `<label>WhatsApp com DDD${appointment ? '<small id="appointment-phone-optional" class="hidden">Opcional</small>' : ''}<input name="cliente_telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" value="${escapeHTML(preset.cliente_telefone || '')}" placeholder="(00) 00000-0000" required></label><label>E-mail <small>Opcional</small><input name="cliente_email" type="email" autocomplete="email" value="${escapeHTML(preset.cliente_email || '')}" placeholder="cliente@email.com"></label>`;
+  if (!appointment) return `<div class="grid2">${name}${contacts}</div>`;
+  return `${name}${lookup ? '<div id="appointment-customer-results" class="appointment-options" aria-live="polite"></div>' : ''}
+    <details class="cut-contact" open><summary hidden>Adicionar WhatsApp ou e-mail</summary><div class="grid2">${contacts}</div></details>`;
 }
 
 function customerPhone(value) {
@@ -1782,6 +1796,10 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
   const loadSlots = async () => {
     const current = ++requestId;
     if (form.elements.appointment_mode.value === 'realizado') return;
+    if (date.value && date.value < shopDateTime().slice(0, 10)) {
+      availability.innerHTML = '<button type="button" data-log-cut>Dia passado · Lançar corte feito</button>';
+      return;
+    }
     const selectedBarber = barberMode ? sessionContext.barbeiro_id : form.elements.barbeiro_id.value;
     const service = form.elements.servico_id.value;
     if (!date.value || !selectedBarber || !service) {
@@ -1805,6 +1823,11 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
     button.setAttribute('aria-pressed', String(button.dataset.time === time.value));
   });
   availability.onclick = (event) => {
+    if (event.target.closest('[data-log-cut]')) {
+      form.querySelector('[name="appointment_mode"][value="realizado"]').click();
+      time.focus();
+      return;
+    }
     const button = event.target.closest('button[data-time]');
     if (!button) return;
     time.value = button.dataset.time;
@@ -1827,9 +1850,17 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
       || (/\d/.test(query) && customerPhone(client.telefone).includes(customerPhone(query))));
     results.innerHTML = match.slice(0, 5).map((client) =>
       `<button type="button" data-customer="${Number(client.id)}"><b>${escapeHTML(client.nome)}</b><small>${escapeHTML(client.telefone || '')}</small></button>`
-    ).join('') || 'Nenhum cliente encontrado. Preencha os dados abaixo para cadastrar um novo.';
+    ).join('') || 'Cliente novo. Confira o nome antes de salvar.';
   };
-  search.oninput = render;
+  let selectedContact = false;
+  search.oninput = () => {
+    if (selectedContact) {
+      form.elements.cliente_telefone.value = '';
+      form.elements.cliente_email.value = '';
+      selectedContact = false;
+    }
+    render();
+  };
   results.onclick = (event) => {
     const button = event.target.closest('button[data-customer]');
     if (!button) return;
@@ -1837,13 +1868,14 @@ function bindAppointmentSuggestions({ barberMode, searchClients }) {
     form.elements.cliente_nome.value = client.nome || '';
     form.elements.cliente_telefone.value = client.telefone || '';
     form.elements.cliente_email.value = client.email || '';
-    search.value = '';
-    render();
+    selectedContact = true;
+    results.textContent = '';
+    form.querySelector('.cut-contact').open = true;
     form.elements.cliente_nome.focus();
   };
   search.addEventListener('focus', async () => {
     try { clients = await api('/clientes'); render(); }
-    catch { results.textContent = 'Busca indisponível. Você pode preencher os dados manualmente.'; }
+    catch { results.textContent = 'Busca indisponível. Digite o nome para continuar.'; }
   }, { once: true });
   return loadSlots;
 }
@@ -1852,37 +1884,148 @@ function shopDateTime() {
   return new Date().toLocaleString('sv-SE', { timeZone: shopTimeZone }).replace(' ', 'T').slice(0, 16);
 }
 
-function bindAppointmentMode(reloadSuggestions, initialDate) {
+function finalPriceField() {
+  return `<div class="final-price">
+    <div class="price-heading"><label for="valor-final">Valor final</label>
+      <button type="button" class="price-reset" hidden>Restaurar</button></div>
+    <div class="price-box"><span aria-hidden="true">R$</span>
+      <input id="valor-final" name="valor_final" aria-label="Valor final em reais" aria-describedby="price-feedback" type="text" inputmode="decimal" autocomplete="off" maxlength="16" required>
+    </div>
+    <small class="price-feedback" id="price-feedback" aria-live="polite"></small>
+  </div>`;
+}
+
+// Compara em centavos e envia uma string decimal apenas se o total foi alterado.
+function bindFinalPrice(base, onChange) {
+  const input = $('#valor-final');
+  const reset = $('.final-price .price-reset');
+  const feedback = $('#price-feedback');
+  let original;
+  const format = cents => (cents / 100).toFixed(2).replace('.', ',');
+  function read() {
+    const raw = input.value.trim().replace(/^R\$\s*/i, '');
+    const match = /^(\d{1,8})(?:[,.](\d{1,2}))?$/.exec(raw);
+    return match ? Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0')) : null;
+  }
+  function sync() {
+    const cents = read();
+    const error = 'Informe o valor em reais, por exemplo 30,00.';
+    input.setCustomValidity(cents === null ? error : '');
+    input.setAttribute('aria-invalid', String(cents === null && !!input.value));
+    reset.hidden = cents === original || original === null;
+    reset.textContent = original === null ? '' : `Restaurar ${money(original / 100)}`;
+    const diff = original - cents;
+    feedback.textContent = original === null ? 'Escolha um serviço.' : cents === null ? error :
+      diff > 0 ? `Desconto de ${money(diff / 100)} · só neste atendimento.` :
+      diff < 0 ? `Acréscimo de ${money(-diff / 100)} só neste atendimento.` :
+      'Edite se o valor combinado foi diferente.';
+    onChange?.(cents === null ? null : cents / 100, cents !== null && cents !== original);
+  }
+  function setPrice(price) {
+    original = price == null ? null : Math.round(Number(price) * 100);
+    input.value = original === null ? '' : format(original);
+    sync();
+  }
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('input', sync);
+  input.addEventListener('blur', () => {
+    const cents = read();
+    if (cents !== null) input.value = format(cents);
+  });
+  reset.onclick = () => setPrice(original / 100);
+  setPrice(base);
+  return {
+    setPrice, sync,
+    apply(data) {
+      const cents = read();
+      if (cents === null) throw new Error('Confira o valor final do atendimento.');
+      if (cents === original) delete data.valor_final;
+      else data.valor_final = (cents / 100).toFixed(2);
+    }
+  };
+}
+
+function bindAppointmentMode(reloadSuggestions, initialDate, preset) {
   const form = $('#modal-form');
+  form.classList.add('cut-editor');
   const date = form.elements.appointment_date;
   const time = form.elements.appointment_time;
   const payment = $('#past-appointment-payment');
+  const receipt = form.elements.recebido_hoje;
+  const shortcuts = form.querySelector('.cut-shortcuts');
+  const servicePrice = () => services.find(service => String(service.id) === form.elements.servico_id.value)?.preco;
   const values = { agendado: [initialDate, ''] };
   let previous = 'agendado';
-  form.querySelectorAll('[name="appointment_mode"]').forEach((option) => {
-    option.addEventListener('change', () => {
-      values[previous] = [date.value, time.value];
-      previous = option.value;
-      const completed = previous === 'realizado';
-      const today = shopDateTime().slice(0, 10);
-      if (completed) date.max = today;
-      else date.removeAttribute('max');
-      [date.value, time.value] = values[previous] || [initialDate <= today ? initialDate : today, ''];
-      $('#appointment-suggestions').classList.toggle('hidden', completed);
-      $('#appointment-past-time-hint').classList.toggle('hidden', !completed);
-      $('#appointment-phone-optional').classList.toggle('hidden', !completed);
-      form.elements.cliente_telefone.required = !completed;
-      payment.classList.toggle('hidden', !completed);
-      payment.disabled = !completed;
-      $('#appointment-customer-hint').textContent = completed
-        ? 'Se informar o WhatsApp, o contato fica no cadastro do cliente.'
-        : 'Salvaremos o contato. Se houver e-mail, enviaremos a confirmação.';
-      $('#modal-submit').textContent = completed ? 'Lançar corte' : 'Salvar agendamento';
-      $('#modal-error').textContent = '';
-      reloadSuggestions();
-    });
+  const today = () => shopDateTime().slice(0, 10);
+  const yesterday = () => isoDate(addDays(new Date(today() + 'T12:00:00'), -1));
+  function syncDay() {
+    const completed = form.elements.appointment_mode.value === 'realizado';
+    const shopDay = today();
+    const day = date.value === shopDay ? 'today' : date.value === yesterday() ? 'yesterday' : 'custom';
+    shortcuts.querySelectorAll('button').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.day === day)));
+    const pending = form.elements.forma_pagamento.value === 'pendente';
+    const past = date.value && date.value < shopDay;
+    receipt.disabled = !completed || !past || pending;
+    receipt.closest('.cut-receipt').hidden = receipt.disabled;
+    const stamp = date.value ? date.value.split('-').reverse().join('/') : '';
+    receipt.options[0].textContent = `No dia do corte · ${stamp}`;
+    const note = payment.querySelector('.payment-note');
+    note.textContent = pending ? 'Fica em A receber até registrar o pagamento.' :
+      past && receipt.value !== 'true' ? `Entra no Caixa de ${stamp}.` : 'Entra no Caixa de hoje.';
+    $('#appointment-past-time-hint').hidden = !completed || !date.value || date.value <= shopDay;
+  }
+  const price = bindFinalPrice(servicePrice());
+  form.elements.servico_id.addEventListener('change', () => price.setPrice(servicePrice()));
+  shortcuts.onclick = event => {
+    const button = event.target.closest('[data-day]');
+    if (!button) return;
+    if (button.dataset.day === 'custom') {
+      date.focus();
+      try { date.showPicker?.(); } catch { /* A edição nativa permanece disponível. */ }
+      return;
+    }
+    date.value = button.dataset.day === 'today' ? today() : yesterday();
+    date.dispatchEvent(new Event('change'));
+  };
+  date.addEventListener('change', () => {
+    receipt.value = 'false';
+    syncDay();
   });
+  receipt.addEventListener('change', syncDay);
+  payment.querySelectorAll('[name="forma_pagamento"]').forEach(radio => radio.addEventListener('change', syncDay));
+  function changeMode() {
+    values[previous] = [date.value, time.value];
+    previous = form.elements.appointment_mode.value;
+    const completed = previous === 'realizado';
+    form.classList.toggle('is-completed', completed);
+    const shopDay = today();
+    if (completed) date.max = shopDay;
+    else date.removeAttribute('max');
+    if (completed && date.value && date.value < shopDay) values.realizado = [date.value, time.value];
+    [date.value, time.value] = values[previous] || [initialDate <= shopDay ? initialDate : shopDay, ''];
+    if (!completed && date.value < shopDay) { date.value = shopDay; time.value = ''; }
+    shortcuts.hidden = !completed;
+    $('#appointment-suggestions').classList.toggle('hidden', completed);
+    $('#appointment-phone-optional').classList.toggle('hidden', !completed);
+    form.elements.cliente_telefone.required = !completed;
+    const contacts = form.querySelector('.cut-contact');
+    contacts.open = !completed || Boolean(form.elements.cliente_telefone.value || form.elements.cliente_email.value);
+    contacts.querySelector('summary').hidden = !completed;
+    payment.classList.toggle('hidden', !completed);
+    payment.disabled = !completed;
+    $('#appointment-customer-hint').hidden = completed;
+    $('#modal-submit').textContent = completed ? 'Lançar corte' : 'Salvar agendamento';
+    $('#modal-title').textContent = completed ? (preset.clip ? 'Revisar corte com o Clip' : 'Lançar corte') : 'Novo agendamento';
+    $('#modal-error').textContent = '';
+    syncDay();
+    reloadSuggestions();
+  }
+  form.querySelectorAll('[name="appointment_mode"]').forEach(option => option.addEventListener('change', changeMode));
+  if (preset.completed) changeMode();
+  return { syncDay, price, servicePrice };
 }
+
 
 function openAppointment(id = null, preset = {}) {
   const barberMode = sessionContext?.perfil === 'barbeiro';
@@ -1891,14 +2034,12 @@ function openAppointment(id = null, preset = {}) {
   if (!services.length) return toast('Cadastre um serviço primeiro.');
   const appointment = id ? appointmentCache.get(Number(id)) : null;
   if (id && !appointment) return toast('Agendamento não encontrado. Atualize a agenda e tente novamente.');
-  const dateValue = appointment
-    ? new Date(appointment.data_hora).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T')
-    : nextAppointmentDateTime();
   const selectedBarber = barberMode ? sessionContext.barbeiro_id : appointment?.barbeiro_id || $('#agenda-barber').value;
   const barberOptions = active.map((item) => `<option value="${item.id}"${Number(item.id) === Number(selectedBarber) ? ' selected' : ''}>${escapeHTML(item.nome)}</option>`).join('');
   const serviceOptions = services.map((service) => `<option value="${service.id}"${Number(service.id) === Number(appointment?.servico_id) ? ' selected' : ''}>${escapeHTML(service.nome)} · ${money(service.preco)}</option>`).join('');
-  const barberField = `<label>Responsável pelo atendimento<select name="barbeiro_id" required${barberMode ? ' disabled' : ''}>${barberOptions}</select>${barberMode ? `<input name="barbeiro_id" type="hidden" value="${sessionContext.barbeiro_id}"><small>O atendimento fica no seu nome.</small>` : ''}</label>`;
+  const barberField = `<label>Profissional<select name="barbeiro_id" required${barberMode ? ' disabled' : ''}>${barberOptions}</select>${barberMode ? `<input name="barbeiro_id" type="hidden" value="${sessionContext.barbeiro_id}"><small>O atendimento fica no seu nome.</small>` : ''}</label>`;
   if (appointment) {
+    const dateValue = new Date(appointment.data_hora).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T');
     const ownerFields = `<div class="appointment-edit-notice"><b>Editar agendamento #${String(appointment.id).padStart(4, '0')}</b><span>${escapeHTML(appointment.cliente_nome)} · ${escapeHTML(appointment.servico)}</span><small>Alterações de horário ou profissional geram um novo aviso.</small></div><div class="grid2"><label>Cliente<input name="cliente_nome" value="${escapeHTML(appointment.cliente_nome || '')}" required></label><label>Telefone<input name="cliente_telefone" type="tel" value="${escapeHTML(appointment.cliente_telefone || '')}"></label><label>E-mail do cliente<input name="cliente_email" type="email" value="${escapeHTML(appointment.cliente_email || '')}" placeholder="cliente@email.com"></label>${barberField}<label>Data e hora<input name="data_hora" type="datetime-local" value="${dateValue}" required></label><label>Serviço<select name="servico_id" required>${serviceOptions}</select></label></div><label>Observações<textarea name="observacoes" maxlength="500" rows="3" placeholder="Preferências ou informações importantes">${escapeHTML(appointment.observacoes || '')}</textarea></label>`;
     const barberFields = `<div class="appointment-edit-notice"><b>Reagendar #${String(appointment.id).padStart(4, '0')}</b><span>${escapeHTML(appointment.cliente_nome)} · ${escapeHTML(appointment.servico)}</span><small>Você pode alterar somente o horário e as observações deste atendimento.</small></div><div class="grid2">${barberField}<label>Nova data e hora<input name="data_hora" type="datetime-local" value="${dateValue}" required></label></div><label>Observações<textarea name="observacoes" maxlength="500" rows="3" placeholder="Preferências ou informações importantes">${escapeHTML(appointment.observacoes || '')}</textarea></label>`;
     fields(barberMode ? barberFields : ownerFields, barberMode ? 'Reagendar atendimento' : 'Editar agendamento', async (data) => {
@@ -1914,7 +2055,10 @@ function openAppointment(id = null, preset = {}) {
     return;
   }
   const agendaDate = $('#agenda').classList.contains('hidden') ? '' : $('#agenda-date').value;
-  const date = preset.date || (agendaDate >= localDate() ? agendaDate : dateValue.slice(0, 10));
+  const today = shopDateTime().slice(0, 10);
+  const date = preset.date || agendaDate || today;
+  if (date < today) preset = { ...preset, completed: true };
+  let editor;
   const searchClients = !barberMode && !preset.cliente_nome;
   fields(`<fieldset class="appointment-mode"><legend>O que você quer fazer?</legend>
       <div class="appointment-mode-options">
@@ -1922,20 +2066,39 @@ function openAppointment(id = null, preset = {}) {
         <label><input type="radio" name="appointment_mode" value="realizado"><span>Lançar corte feito</span></label>
       </div>
     </fieldset>
-    <div class="grid2">${barberField}<label>Serviço<select name="servico_id" required>${serviceOptions}</select></label><label>Dia<input name="appointment_date" type="date" value="${escapeHTML(date)}" required></label><label>Hora<input name="appointment_time" type="time" required></label></div>
+    <div class="grid2 cut-service">${barberField}<label>Serviço<select name="servico_id" required>${serviceOptions}</select></label></div>
+    <div class="cut-when">
+      <div class="cut-shortcuts" role="group" aria-label="Dia do atendimento" hidden>
+        <button type="button" data-day="today">Hoje</button>
+        <button type="button" data-day="yesterday">Ontem</button>
+        <button type="button" data-day="custom">Outra data</button>
+      </div>
+      <div class="grid2 cut-datetime"><label>Dia<input name="appointment_date" type="date" value="${escapeHTML(date)}" required></label><label>Hora<input name="appointment_time" type="time" required></label></div>
+    </div>
     <div id="appointment-suggestions" class="appointment-form-hint">Horários sugeridos<div id="appointment-availability" class="appointment-options" role="status"></div></div>
-    <p id="appointment-past-time-hint" class="appointment-form-hint hidden">Digite a hora em que o corte aconteceu.</p>
+    <p id="appointment-past-time-hint" class="appointment-form-hint" hidden>Escolha hoje ou um dia anterior.</p>
     <fieldset class="appointment-customer"><legend>Cliente</legend>
-      ${searchClients ? '<label>Buscar cliente pelo nome ou telefone<input id="appointment-customer-search" type="search" autocomplete="off"></label><div id="appointment-customer-results" class="appointment-options" aria-live="polite"></div>' : ''}
-      ${customerFields(preset, true)}<p id="appointment-customer-hint" class="appointment-form-hint">Salvaremos o contato. Se houver e-mail, enviaremos a confirmação.</p>
+      ${customerFields(preset, true, searchClients)}<p id="appointment-customer-hint" class="appointment-form-hint">Salvaremos o contato. Se houver e-mail, enviaremos a confirmação.</p>
     </fieldset>
     <fieldset id="past-appointment-payment" class="hidden" disabled>
+      ${finalPriceField()}
       ${paymentOptions({ allowPending: true })}
-      <p class="payment-note">Pagamentos registrados aqui entram no Caixa de hoje.</p>
+      <div class="cut-receipt" hidden><label>Quando recebeu?<select name="recebido_hoje" disabled><option value="false">No dia do corte</option><option value="true">Hoje</option></select></label></div>
+      <p class="payment-note" aria-live="polite"></p>
     </fieldset>
     <details class="appointment-notes"><summary>Adicionar observações</summary><label>Observações<textarea name="observacoes" maxlength="500" rows="2"></textarea></label></details>`, 'Novo agendamento', async (data) => {
     const completed = data.appointment_mode === 'realizado';
+    if (!completed && data.appointment_date < shopDateTime().slice(0, 10)) {
+      $('#appointment-availability').scrollIntoView({ block: 'center' });
+      throw new Error('Para um dia passado, escolha “Lançar corte feito”.');
+    }
+    data.cliente_nome = data.cliente_nome.trim();
     delete data.appointment_mode;
+    if (data.cliente_nome.length < 2 || /^[\d\s()+.-]+$/.test(data.cliente_nome)) throw new Error('Selecione um cliente ou informe o nome.');
+    if (completed) {
+      editor.price.apply(data);
+      if ('recebido_hoje' in data) data.recebido_hoje = data.recebido_hoje === 'true';
+    }
     data.barbeiro_id = Number(data.barbeiro_id);
     data.servico_id = Number(data.servico_id);
     data.cliente_email = data.cliente_email.trim() || null;
@@ -1958,8 +2121,7 @@ function openAppointment(id = null, preset = {}) {
   }, 'Salvar agendamento');
   const completed = $('#modal-form [name="appointment_mode"][value="realizado"]');
   if (preset.completed) completed.checked = true;
-  bindAppointmentMode(bindAppointmentSuggestions({ barberMode, searchClients }), date);
-  if (preset.completed) completed.dispatchEvent(new Event('change'));
+  editor = bindAppointmentMode(bindAppointmentSuggestions({ barberMode, searchClients }), date, preset);
   if (preset.clip) {
     const form = $('#modal-form');
     $('#modal-title').textContent = 'Revisar corte com o Clip';
@@ -1971,7 +2133,8 @@ function openAppointment(id = null, preset = {}) {
     }
     form.elements.appointment_time.value = preset.hour || '';
     form.elements.forma_pagamento.value = preset.payment || '';
-    $('#appointment-past-time-hint').textContent = 'Confira serviço, preço, profissional e pagamento. Só será salvo ao tocar em Lançar corte.';
+    editor.price.setPrice(editor.servicePrice());
+    editor.syncDay();
   }
 }
 
@@ -2091,30 +2254,36 @@ function paymentSummary(appointment) {
     .map(part => Array.from(part)[0]).join('').toUpperCase();
   return `<div class="payment-summary" data-initials="${escapeHTML(initials)}">
     <div class="payment-summary-client"><span>Atendimento</span><strong>${escapeHTML(appointment.cliente_nome)}</strong><small>${escapeHTML(appointment.servico)}</small></div>
-    <div class="payment-summary-amount"><span>Valor do serviço</span><strong>${money(appointment.preco)}</strong></div>
+    <div class="payment-summary-amount"><span>Valor atual</span><strong>${money(appointment.preco)}</strong></div>
   </div>`;
 }
 
 async function concludeAppointment(id) {
   const appointment = appointmentCache.get(id);
   if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
+  let price;
   fields(`${paymentSummary(appointment)}
+    ${finalPriceField()}
     ${paymentOptions({ allowPending: true })}
     <p class="payment-note" id="payment-destination" aria-live="polite">Escolha uma opção para concluir.</p>`,
   'Concluir atendimento', async (data) => {
+    price.apply(data);
     const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
     const saved = result.agendamento;
     const status = saved.pagamento_pendente ? 'Pagamento pendente' : paymentMethods[saved.forma_pagamento];
     return refreshAfterAppointment(`Atendimento concluído · ${status}`);
   }, 'Registrar e concluir');
   const form = $('#modal-form');
-  form.querySelectorAll('[name="forma_pagamento"]').forEach((option) => option.addEventListener('change', () => {
-    const pending = option.value === 'pendente';
+  form.classList.add('payment-editor');
+  price = bindFinalPrice(appointment.preco, amount => {
+    const method = form.elements.forma_pagamento.value;
+    const pending = method === 'pendente';
     $('#modal-submit').textContent = pending ? 'Concluir com pagamento pendente' : 'Registrar e concluir';
-    $('#payment-destination').textContent = pending
-      ? 'Registre o pagamento na Agenda ou no Caixa quando o cliente pagar.'
-      : `${paymentMethods[option.value]} · ${money(appointment.preco)} no Caixa de hoje.`;
-  }));
+    $('#payment-destination').textContent = amount === null ? 'Confira o valor final.' : pending
+      ? `${money(amount)} em A receber. Nada entra no Caixa agora.`
+      : method ? `${paymentMethods[method]} · ${money(amount)} no Caixa de hoje.` : 'Escolha uma opção para concluir.';
+  });
+  form.querySelectorAll('[name="forma_pagamento"]').forEach(option => option.addEventListener('change', price.sync));
 }
 
 function openPayment(id, fromCash) {
@@ -2122,17 +2291,20 @@ function openPayment(id, fromCash) {
   if (!appointment) return toast('Atendimento não encontrado. Atualize a lista.');
   if ($('#modal').open) return;
   const current = recordedPaymentMethods.includes(appointment.forma_pagamento) ? appointment.forma_pagamento : null;
-  const title = current ? 'Corrigir forma de pagamento' : 'Registrar pagamento';
+  let price;
+  const title = current ? 'Corrigir pagamento' : 'Registrar pagamento';
   const status = appointment.pagamento_pendente ? 'Pagamento pendente' : paymentMethods[current] || 'Pagamento sem registro';
   fields(`${paymentSummary(appointment)}
     <p class="payment-current">Situação atual <strong>${status}</strong></p>
+    ${finalPriceField()}
     ${paymentOptions({ current })}
     ${current ? '<div id="payment-reason" hidden><label>Motivo da correção<textarea name="motivo" rows="2" maxlength="240" disabled></textarea></label></div>' : ''}
     <details class="payment-history">
       <summary>Histórico de pagamento</summary>
       <div class="payment-history-content" aria-live="polite"></div>
     </details>`, title, async (data) => {
-    if (current === data.forma_pagamento) throw new Error('Escolha a forma correta para salvar a alteração.');
+    price.apply(data);
+    if (current === data.forma_pagamento && !data.valor_final) throw new Error('Altere o valor ou a forma de pagamento.');
     if (current && !data.motivo?.trim()) throw new Error('Informe o motivo da correção.');
     await api('/agendamentos/' + id + '/pagamento', { method: 'PATCH', body: JSON.stringify(data) });
     if (fromCash) {
@@ -2141,21 +2313,22 @@ function openPayment(id, fromCash) {
         const rowAction = $('#caixa [data-action="appointment-payment"][data-id="' + id + '"]');
         if (!$('#caixa').classList.contains('hidden')) (rowAction || $('#cash-received-title')).focus({ preventScroll: Boolean(current) });
       });
-      return current ? 'Forma de pagamento corrigida' : 'Pagamento registrado';
+      return current ? 'Pagamento corrigido' : 'Pagamento registrado';
     }
-    return refreshAfterAppointment(current ? 'Forma de pagamento corrigida' : 'Pagamento registrado');
+    return refreshAfterAppointment(current ? 'Pagamento corrigido' : 'Pagamento registrado');
   }, current ? 'Salvar correção' : 'Registrar pagamento');
   const form = $('#modal-form');
-  if (current) {
+  form.classList.add('payment-editor');
+  price = bindFinalPrice(appointment.preco, (_, changedValue) => {
+    if (!current) return;
     const reason = $('#payment-reason');
     const input = reason.querySelector('textarea');
-    form.querySelectorAll('[name="forma_pagamento"]').forEach((option) => option.addEventListener('change', () => {
-      const changed = option.value !== current;
-      reason.hidden = !changed;
-      input.disabled = !changed;
-      input.required = changed;
-    }));
-  }
+    const changed = changedValue || form.elements.forma_pagamento.value !== current;
+    reason.hidden = !changed;
+    input.disabled = !changed;
+    input.required = changed;
+  });
+  form.querySelectorAll('[name="forma_pagamento"]').forEach(option => option.addEventListener('change', price.sync));
   const history = form.querySelector('.payment-history');
   history.addEventListener('toggle', () => {
     if (history.open && !history.dataset.loaded) loadPaymentHistory(id, history);
@@ -2176,11 +2349,13 @@ async function loadPaymentHistory(id, history) {
     content.innerHTML = `<ol>${events.map((event) => {
       const previous = paymentMethods[event.forma_anterior] || 'Sem registro';
       const next = paymentMethods[event.forma_nova] || 'Pagamento pendente';
-      const description = event.acao === 'corrigido' ? `${previous} → ${next}` : next;
+      const description = event.acao === 'corrigido' && previous !== next ? `${previous} → ${next}` : next;
+      const adjustment = event.valor_anterior != null && event.valor_novo != null && Number(event.valor_anterior) !== Number(event.valor_novo)
+        ? `<small>${money(event.valor_anterior)} → ${money(event.valor_novo)}</small>` : '';
       const stamp = new Date(event.criado_em).toLocaleString('pt-BR', {
         timeZone: shopTimeZone, dateStyle: 'short', timeStyle: 'short'
       });
-      return `<li><strong>${description}</strong><small>${escapeHTML(event.usuario_nome || 'Usuário')} · ${stamp}</small>${event.motivo ? `<p>${escapeHTML(event.motivo)}</p>` : ''}</li>`;
+      return `<li><strong>${description}</strong>${adjustment}<small>${escapeHTML(event.usuario_nome || 'Usuário')} · ${stamp}</small>${event.motivo ? `<p>${escapeHTML(event.motivo)}</p>` : ''}</li>`;
     }).join('')}</ol>`;
   } catch {
     delete history.dataset.loaded;

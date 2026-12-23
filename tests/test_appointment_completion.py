@@ -2,12 +2,15 @@ import copy
 import unittest
 from contextlib import contextmanager
 from datetime import datetime
+from decimal import Decimal
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
-from app.main import appointment_payment_history, conclude_appointment, record_completed_appointment, register_appointment_payment
-from app.schemas import AppointmentCompletion, AppointmentPaymentUpdate, CompletedAppointment
+from app.main import (app_timezone, appointment_payment_history, conclude_appointment,
+                      record_completed_appointment, register_appointment_payment, update_appointment)
+from app.schemas import Appointment, AppointmentCompletion, AppointmentPaymentUpdate, AppointmentUpdate, CompletedAppointment
 from app.services.appointments import (
     AppointmentNotFoundError,
     InvalidAppointmentStatusError,
@@ -40,6 +43,7 @@ def appointment(appointment_id=1, shop_id=10, status="agendado", phone="11999999
         "valor_recebido": None,
         "servico": "Corte e barba",
         "preco": 75,
+        "preco_original": None,
         "data_hora": "2026-07-22T10:00:00",
         "criado_em": "2026-07-20T10:00:00",
         "concluido_em": None,
@@ -59,8 +63,15 @@ class FakeCursor:
             row = self.state["appointments"].get(appointment_id)
             self.result = copy.deepcopy(row) if (row and row["barbearia_id"] == shop_id
                                                  and (not barber or barber[0] == row["barbeiro_id"])) else None
+        elif normalized.startswith("UPDATE clientes SET total_gasto"):
+            delta, shop_id, history_shop, appointment_id = params
+            client = next((h[-1] for h in self.state["history"] if h[:2] == (appointment_id, history_shop)
+                           and len(h) == 11 and h[-1] is not None), None)
+            for row in self.state["clients"]:
+                if row["barbearia_id"] == shop_id and row["id"] == client:
+                    row["total_gasto"] += delta
         elif normalized.startswith("UPDATE clientes SET"):
-            price, service, name, shop_id, phone = params
+            price, visit, _, service, name, shop_id, phone = params
             row = next((item for item in self.state["clients"]
                         if item["barbearia_id"] == shop_id and item["telefone"] == phone), None)
             if row:
@@ -68,7 +79,7 @@ class FakeCursor:
                 row["total_gasto"] += price
                 row["ultimo_servico"] = service
                 row["nome"] = name
-            self.result = None
+            self.result = row
         elif normalized.startswith("INSERT INTO fidelidade_cliente"):
             shop_id, phone, name = params
             row = next((item for item in self.state["loyalty"] if item["barbearia_id"] == shop_id and item["cliente_telefone"] == phone), None)
@@ -92,38 +103,41 @@ class FakeCursor:
         elif normalized.startswith("UPDATE agendamentos SET status='concluido'"):
             if self.state.get("fail_update"):
                 raise RuntimeError("falha simulada no banco")
-            payment_method, pending, _pending_date, _pending_value, appointment_id, shop_id = params
+            payment_method, pending, amount, _, paid_at, received, visit, appointment_id, shop_id = params
             row = self.state["appointments"][appointment_id]
             if row["barbearia_id"] != shop_id:
                 self.result = None
                 return
+            if "preco_original=" in normalized and row.get("preco_original") is None:
+                row["preco_original"] = row["preco"]
             row.update({
                 "status": "concluido",
+                "preco": amount,
                 "forma_pagamento": payment_method,
                 "pagamento_pendente": pending,
-                "pago_em": (row["pago_em"] or row["concluido_em"] or self.state["now"]) if not pending else None,
-                "valor_recebido": (row["valor_recebido"] if row["valor_recebido"] is not None else row["preco"])
-                                  if not pending else None,
+                "pago_em": (row["pago_em"] or row["concluido_em"] or paid_at or self.state["now"]) if not pending else None,
+                "valor_recebido": received,
                 "cliente_email": None,
                 "cliente_telefone": None,
                 "whatsapp_telefone": None,
                 "whatsapp_autorizado": False,
                 "whatsapp_proxima_tentativa": None,
-                "concluido_em": row.get("concluido_em") or "agora",
+                "concluido_em": row.get("concluido_em") or visit or "agora",
                 "atualizado_em": "agora",
             })
             if row["whatsapp_status"] not in ("ENVIADO", "ENTREGUE", "LIDO"):
                 row["whatsapp_status"] = "ENCERRADO"
             self.result = copy.deepcopy(row)
         elif normalized.startswith("UPDATE agendamentos SET forma_pagamento="):
-            method, appointment_id, shop_id = params
+            method, price, amount, appointment_id, shop_id = params
             row = self.state["appointments"][appointment_id]
             if row["barbearia_id"] != shop_id:
                 self.result = None
                 return
             paid_at = (row["pago_em"] or row["concluido_em"]) if row["forma_pagamento"] else self.state["now"]
-            amount = row["preco"] if row["valor_recebido"] is None else row["valor_recebido"]
-            row.update(forma_pagamento=method, pagamento_pendente=False, pago_em=paid_at, valor_recebido=amount)
+            if "preco_original=" in normalized and row.get("preco_original") is None:
+                row["preco_original"] = row["preco"]
+            row.update(forma_pagamento=method, pagamento_pendente=False, pago_em=paid_at, valor_recebido=amount, preco=price)
             self.result = copy.deepcopy(row)
         elif normalized.startswith("INSERT INTO agendamento_pagamento_historico"):
             if self.state.get("fail_history"):
@@ -149,6 +163,7 @@ class FakeDatabase:
             if row.get("cliente_telefone"):
                 key = (row["barbearia_id"], row["cliente_telefone"])
                 client_rows[key] = {
+                    "id": len(client_rows)+1,
                     "barbearia_id": row["barbearia_id"],
                     "telefone": row["cliente_telefone"],
                     "nome": row["cliente_nome"],
@@ -177,9 +192,9 @@ class FakeDatabase:
 
 
 class AppointmentCompletionTests(unittest.TestCase):
-    def record(self, database, method, when="2026-07-22T10:00"):
+    def record(self, database, method, when="2026-07-22T10:00", **fields):
         payload = CompletedAppointment(barbeiro_id=99, servico_id=4, cliente_nome="Cliente Teste",
-                                       data_hora=when, forma_pagamento=method)
+                                       data_hora=when, forma_pagamento=method, **fields)
         user = {**ACTOR, "perfil": "barbeiro"}
 
         def insert(cur, data, shop_id):
@@ -216,6 +231,95 @@ class AppointmentCompletionTests(unittest.TestCase):
             self.record(database, "pix", when="2026-07-22T15:00")
         self.assertEqual(error.exception.status_code, 422)
         self.assertEqual(database.state["appointments"], {})
+
+    def test_yesterdays_cut_uses_local_receipt_day_and_barber_scope(self):
+        when = "2026-07-21T23:58"
+        visit = datetime.fromisoformat(when).replace(tzinfo=app_timezone())
+        for method, today in (("pix", False), ("cartao", True), ("pendente", False)):
+            with self.subTest(method=method):
+                database = FakeDatabase([])
+                row = self.record(database, method, when=when, valor_final="30.25", recebido_hoje=today)
+                self.assertEqual((row["preco_original"], row["preco"]), (75, Decimal("30.25")))
+                self.assertEqual(row["concluido_em"], visit)
+                self.assertEqual(row["barbeiro_id"], 7)
+                if method == "pendente":
+                    self.assertIsNone(row["valor_recebido"])
+                    self.assertIsNone(row["pago_em"])
+                    row = self.payment(database, "dinheiro")
+                    self.assertEqual(row["pago_em"], database.state["now"])
+                else:
+                    self.assertEqual(row["pago_em"], database.state["now"] if today else visit)
+                self.assertEqual(row["valor_recebido"], Decimal("30.25"))
+
+    def test_value_override_is_restricted_to_valid_internal_payment_requests(self):
+        for invalid in (-1, "1.005", "100000000", "NaN", "Infinity", True, "R$ 30,00"):
+            with self.subTest(value=invalid), self.assertRaises(ValidationError):
+                AppointmentCompletion(forma_pagamento="pix", valor_final=invalid)
+        with self.assertRaises(ValidationError):
+            Appointment(barbeiro_id=7, servico_id=4, cliente_nome="Teste", cliente_telefone="",
+                        data_hora="2026-07-21T10:00", valor_final=30)
+        with patch("app.main.one", return_value=appointment()), self.assertRaises(HTTPException) as error:
+            update_appointment(1, AppointmentUpdate(valor_final=30), None, ACTOR)
+        self.assertEqual(error.exception.status_code, 422)
+
+    def test_service_update_cannot_overwrite_a_completed_price(self):
+        for status in ("realizado", "concluido"):
+            with self.subTest(status=status), patch("app.main.one", return_value=appointment(status=status)):
+                with self.assertRaises(HTTPException) as error:
+                    update_appointment(1, AppointmentUpdate(servico_id=4), None, ACTOR)
+                self.assertEqual(error.exception.status_code, 409)
+
+    def test_discount_records_full_payment_and_same_method_correction_is_audited(self):
+        database = FakeDatabase([{**appointment(), "preco": 35}])
+        with patch("app.services.appointments.db", database.connection):
+            row = conclude_appointment(1, AppointmentCompletion(forma_pagamento="pix", valor_final=30), ACTOR)["agendamento"]
+            self.assertEqual((row["preco_original"], row["preco"], row["valor_recebido"]), (35, 30, 30))
+            self.assertFalse(row["pagamento_pendente"])
+            self.assertEqual(database.state["clients"][0]["total_gasto"], 30)
+            self.assertEqual(database.state["history"][0][8:10], (35, 30))
+            # A repetição da conclusão não pode substituir a transação inicial.
+            retry = conclude_appointment(1, AppointmentCompletion(forma_pagamento="pix", valor_final=35), ACTOR)
+            self.assertEqual(retry["agendamento"], row)
+            change = AppointmentPaymentUpdate(forma_pagamento="pix", valor_final="32.50")
+            with self.assertRaises(HTTPException) as error:
+                register_appointment_payment(1, change, ACTOR)
+            self.assertEqual(error.exception.status_code, 422)
+            change.motivo = "Conferência"
+            database.state["now"] = "outro dia"
+            updated = register_appointment_payment(1, change, ACTOR)["agendamento"]
+            self.assertEqual(updated["pago_em"], row["pago_em"])
+            self.assertEqual(updated["preco_original"], 35)
+            self.assertEqual(updated["preco"], Decimal("32.50"))
+            self.assertEqual(updated["valor_recebido"], Decimal("32.50"))
+            self.assertEqual(database.state["clients"][0]["total_gasto"], Decimal("32.50"))
+            register_appointment_payment(1, change, ACTOR)
+            self.assertEqual(len(database.state["history"]), 2)
+            self.assertEqual(database.state["history"][1][2:5], ("corrigido", "pix", "pix"))
+            self.assertEqual(database.state["history"][1][7:10], ("Conferência", 30, Decimal("32.50")))
+
+    def test_pending_price_can_change_at_receipt_without_counting_a_second_visit(self):
+        database = FakeDatabase([appointment()])
+        self.complete(database, payment_method="pendente")
+        with patch("app.services.appointments.db", database.connection):
+            update = AppointmentPaymentUpdate(forma_pagamento="dinheiro", valor_final=0)
+            result = register_appointment_payment(1, update, ACTOR)["agendamento"]
+        self.assertEqual(result["preco"], 0)
+        self.assertEqual(result["valor_recebido"], 0)
+        self.assertFalse(result["pagamento_pendente"])
+        self.assertEqual(database.state["clients"][0]["total_visitas"], 1)
+        self.assertEqual(database.state["clients"][0]["total_gasto"], 0)
+
+    def test_before_migration_unchanged_price_still_works_and_adjustments_fail_closed(self):
+        old = appointment()
+        old.pop("preco_original")
+        database = FakeDatabase([old])
+        with patch("app.services.appointments.db", database.connection):
+            with self.assertRaises(HTTPException) as error:
+                conclude_appointment(1, AppointmentCompletion(forma_pagamento="pix", valor_final=30), ACTOR)
+            self.assertEqual(error.exception.status_code, 503)
+            self.assertEqual(database.state["history"], [])
+            self.assertEqual(self.complete(database)["preco"], 75)
+            self.assertEqual(len(database.state["history"][0]), 8)
 
     def test_history_failure_rolls_back_the_new_appointment(self):
         database = FakeDatabase([])
@@ -289,9 +393,9 @@ class AppointmentCompletionTests(unittest.TestCase):
         self.assertEqual(result["valor_recebido"], 75)
         self.assertEqual(self.payment(database, "cartao"), result)
         self.assertEqual(database.state["history"], [
-            (1, 10, "pendente", None, None, 22, "Profissional Teste", None),
-            (1, 10, "registrado", None, "pix", 22, "Profissional Teste", None),
-            (1, 10, "corrigido", "pix", "cartao", 22, "Profissional Teste", "Confirmei no terminal"),
+            (1, 10, "pendente", None, None, 22, "Profissional Teste", None, 75, 75, 1),
+            (1, 10, "registrado", None, "pix", 22, "Profissional Teste", None, 75, 75, None),
+            (1, 10, "corrigido", "pix", "cartao", 22, "Profissional Teste", "Confirmei no terminal", 75, 75, None),
         ])
 
     def test_barber_cannot_change_coworkers_payment_and_open_visit_cannot_receive_payment(self):
@@ -352,7 +456,7 @@ class AppointmentCompletionTests(unittest.TestCase):
         completed["cliente_email"] = None
         with patch("app.main.complete_appointment", return_value=completed) as complete:
             response = conclude_appointment(1, AppointmentCompletion(forma_pagamento="dinheiro"), ACTOR)
-        complete.assert_called_once_with(1, 10, "dinheiro", actor=ACTOR, barber_id=7)
+        complete.assert_called_once_with(1, 10, "dinheiro", actor=ACTOR, barber_id=7, final_price=None)
         self.assertIsNone(response["agendamento"]["cliente_email"])
         self.assertIsNone(response["agendamento"]["cliente_telefone"])
         self.assertIn("dados de contato removidos", response["message"])
@@ -362,7 +466,7 @@ class AppointmentCompletionTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as captured:
                 register_appointment_payment(1, AppointmentPaymentUpdate(forma_pagamento="dinheiro", motivo=" "), ACTOR)
         self.assertEqual(captured.exception.status_code, 422)
-        update.assert_called_once_with(1, 10, "dinheiro", actor=ACTOR, barber_id=7, reason="")
+        update.assert_called_once_with(1, 10, "dinheiro", actor=ACTOR, barber_id=7, reason="", final_price=None)
 
     def test_history_lookup_limits_barber_to_their_own_appointments(self):
         with patch("app.main.all_rows", return_value=[]) as rows:

@@ -73,10 +73,11 @@ def verify(browser, width, staff=False):
 
     page.route("**/*", intercept)
     page.goto(BASE + "/painel")
-    page.locator("#clip-launch").wait_for()
+    launcher = page.locator('[data-shortcut="clip"]' if width <= 800 else '#clip-launch')
+    launcher.wait_for()
     page.wait_for_timeout(600)
     page.screenshot(path=ROOT / f"artifacts/clip-launch-{width}.png")
-    page.click("#clip-launch")
+    launcher.click()
     page.wait_for_timeout(350)
     page.screenshot(path=ROOT / f"artifacts/clip-chat-{width}.png")
     assert page.evaluate("document.querySelector('#clip-window').getBoundingClientRect().right<=innerWidth")
@@ -103,7 +104,7 @@ def verify(browser, width, staff=False):
     assert not page.locator("#clip-cloud").count()
     fixtures["/api/painel/contexto"]["clip_cloud"] = False
     page.reload()
-    page.click("#clip-launch")
+    launcher.click()
     page.click("#clip-mic")
     assert page.evaluate("window.dictating")
     page.click("#clip-mic")
@@ -113,7 +114,7 @@ def verify(browser, width, staff=False):
     assert not page.evaluate("window.dictating")
     fixtures["/api/painel/contexto"]["clip_cloud"] = True
     page.reload()
-    page.click("#clip-launch")
+    launcher.click()
     if not staff:
         page.select_option("#clip-team","1")
     page.evaluate("""() => {
@@ -140,7 +141,7 @@ def verify(browser, width, staff=False):
     page.wait_for_function("window.tracksClosed === false")
     page.keyboard.press("Escape")
     page.wait_for_function("window.tracksClosed")
-    page.click("#clip-launch")
+    launcher.click()
     assert calls.count("/api/clip/transcrever") == 1
     ask("Ontem fiz um degradê no João às 10h, pago no Pix", "João")
     page.wait_for_timeout(280)
