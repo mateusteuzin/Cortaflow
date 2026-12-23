@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/operations.css?v=operacao-2">
   <link rel="stylesheet" href="/fluxo.css?v=trial-1">
   <link rel="stylesheet" href="/clip.css?v=brief-1">
+  <link rel="stylesheet" href="/access-guard.css?v=1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen hidden">
@@ -522,6 +523,11 @@
       </section>
       <section id="conta" class="view hidden">
         <div class="section-heading"><div><span class="eyebrow">CONTA E IDENTIDADE</span><h2>Minha conta</h2><p>Consulte seu acesso atual e mantenha os dados da barbearia organizados.</p></div></div>
+        <section class="cf-security" aria-labelledby="cf-security-title" hidden>
+          <div><strong id="cf-security-title">Verificação em duas etapas</strong>
+            <p id="cf-security-status" role="status"></p></div>
+          <button id="cf-security-manage" type="button"></button>
+        </section>
         <section class="account-subscription-summary owner-only" aria-labelledby="account-subscription-title">
           <div class="account-subscription-plan">
             <span id="account-subscription-badge" class="subscription-badge">ASSINATURA</span>
@@ -667,6 +673,7 @@
   </dialog>
   <script src="/booking-themes.js?v=1"></script>
   <script src="/clip.js?v=4"></script>
-  <script src="/app.js?v=brief-1"></script>
+  <script src="/access-guard.js?v=1"></script>
+  <script src="/app.js?v=security-1"></script>
 </body>
 </html>

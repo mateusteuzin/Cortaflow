@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
-from .services import clip
+from .services import clip, access_guard
 from jwt import InvalidTokenError as JWTError
 from psycopg2 import IntegrityError, errors
 from .database import all_rows, db, one
@@ -26,7 +26,6 @@ from .security import (
     hash_password,
     oidc_state,
     owner_user as current_user,
-    token,
     verify_password,
 )
 from .services.whatsapp import verify_webhook_signature
@@ -62,6 +61,9 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None if is_vercel() else "/api/openapi.json",
 )
+
+
+app.include_router(access_guard.router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -136,6 +138,10 @@ def local_now() -> datetime:
     """Horário local usado pela agenda pública, sem depender do fuso do servidor."""
     return datetime.now(app_timezone()).replace(tzinfo=None)
 AUTH_RATE_LIMITS = {
+    "/api/auth/2fa/preparar": (5, 300),
+    "/api/auth/2fa/ativar": (8, 300),
+    "/api/auth/2fa/verificar": (10, 300),
+    "/api/auth/2fa/desativar": (5, 300),
     "/api/auth/register": (5, 600),
     "/api/auth/login": (10, 300),
     "/api/auth/reenviar-confirmacao": (5, 900),
@@ -385,6 +391,12 @@ def dispatch_whatsapp(background_tasks: BackgroundTasks | None = None):
 @app.middleware("http")
 async def security_and_rate_limit(request: Request, call_next):
     response = await _rate_limited_response(request, call_next)
+    path = request.url.path.rstrip("/")
+    if response.status_code == 429 or (path in AUTH_RATE_LIMITS and response.status_code in (401, 403)):
+        event = "request_blocked" if response.status_code == 429 else "auth_denied"
+        logging.warning("security event=%s scope=%s source=%s status=%s", event,
+                        path if path in AUTH_RATE_LIMITS else "general",
+                        access_guard.fingerprint(request.state.guard_ip), response.status_code)
     return _with_security_headers(request, response)
 
 
@@ -393,6 +405,7 @@ async def _rate_limited_response(request: Request, call_next):
         ip = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip() or "unknown"
     else:
         ip = request.client.host if request.client else "unknown"
+    request.state.guard_ip = ip
     now = time_module.time()
     _prune_rate_limit_buckets(now)
     bucket = hits[ip]
@@ -404,10 +417,11 @@ async def _rate_limited_response(request: Request, call_next):
             headers={"Retry-After": "60"},
         )
     bucket.append(now)
-    auth_limit = AUTH_RATE_LIMITS.get(request.url.path)
+    path = request.url.path.rstrip("/")
+    auth_limit = AUTH_RATE_LIMITS.get(path)
     if auth_limit and request.method in {"GET", "POST"}:
         limit, window = auth_limit
-        auth_bucket = auth_hits[(ip, request.url.path)]
+        auth_bucket = auth_hits[(ip, path)]
         while auth_bucket and auth_bucket[0] < now - window:
             auth_bucket.popleft()
         if len(auth_bucket) >= limit:
@@ -418,6 +432,11 @@ async def _rate_limited_response(request: Request, call_next):
                 headers={"Retry-After": str(retry_after)},
             )
         auth_bucket.append(now)
+        if is_vercel() or os.getenv("SHARED_AUTH_LIMITS") == "1":
+            retry = await run_in_threadpool(access_guard.throttle, path, ip, limit, window)
+            if retry:
+                return JSONResponse({"detail": "Muitas tentativas. Aguarde antes de tentar novamente."},
+                                    429, headers={"Retry-After": str(retry)})
     normalized_path = request.url.path
     if normalized_path.startswith("/api/public/barbearias/"):
         parts = normalized_path.split("/")
@@ -1551,6 +1570,7 @@ def register(data: Register):
 @app.post("/api/auth/login")
 def login(data: Login):
     user=one("""SELECT u.*,b.plano_ativo,b.subscription_plan,b.subscription_status,
+        EXISTS(SELECT 1 FROM cf_guard.factors WHERE user_id=u.id) AS has_factor,
         CASE WHEN owned.id IS NOT NULL THEN 'administrador' ELSE 'barbeiro' END perfil,
         CASE WHEN owned.id IS NULL THEN staff.id ELSE NULL END barbeiro_id
         FROM usuarios u
@@ -1559,14 +1579,15 @@ def login(data: Login):
         JOIN barbearias b ON b.id=COALESCE(owned.id,staff.barbearia_id)
         WHERE u.email=%s
         ORDER BY (owned.id IS NOT NULL) DESC LIMIT 1""",(data.email.lower(),))
-    if not user or not verify_password(data.senha,user["senha_hash"]): raise HTTPException(401,"E-mail ou senha inválidos")
+    if not user or not verify_password(data.senha,user["senha_hash"]):
+        if is_vercel() or os.getenv("SHARED_AUTH_LIMITS") == "1":
+            access_guard.observe_login_failure(data.email.lower())
+        raise HTTPException(401,"E-mail ou senha inválidos")
     if not user.get("email_verificado"):
         raise HTTPException(403,"Confirme seu e-mail antes de entrar. Confira também a caixa de spam.")
-    return {"access_token":token(user["id"], user.get("auth_version", 1)),"token_type":"bearer","nome":user["nome"],
-        "subscription_required":not bool(user["plano_ativo"]),
-        "subscription_plan":user["subscription_plan"],
-        "subscription_status":user["subscription_status"],
-        "perfil":user["perfil"],"barbeiro_id":user.get("barbeiro_id")}
+    return access_guard.issue(user, subscription_required=not bool(user["plano_ativo"]),
+        subscription_plan=user["subscription_plan"], subscription_status=user["subscription_status"],
+        perfil=user["perfil"], barbeiro_id=user.get("barbeiro_id"))
 
 
 @app.post("/api/auth/logout")
@@ -1591,6 +1612,7 @@ def access_context(user=Depends(panel_user)):
 def panel_context(user=Depends(authenticated_user)):
     context = access_context(user)
     context["clip_cloud"] = clip.configured()
+    context["two_factor_enabled"] = bool(user.get("has_factor"))
     if user["perfil"] == "barbeiro":
         if not user["plano_ativo"]:
             raise HTTPException(402, "Escolha uma assinatura para liberar o painel")
@@ -1800,19 +1822,14 @@ def confirm_verification_session(data: VerificationSession, request: Request):
         return {"checkout_url": session.url, "subscription_plan": pending["plano"]}
     user = one("""UPDATE usuarios SET email_login_token_hash=NULL,email_login_expires_at=NULL
         WHERE email_login_token_hash=%s AND email_login_expires_at>NOW()
-        RETURNING id,nome,auth_version""", (code_hash,))
+        RETURNING id,nome,auth_version,
+        EXISTS(SELECT 1 FROM cf_guard.factors WHERE user_id=usuarios.id) AS has_factor""", (code_hash,))
     if not user:
         raise HTTPException(401, "Este acesso de confirmação expirou ou já foi utilizado.")
     shop = one("""SELECT plano_ativo,subscription_plan,subscription_status
         FROM barbearias WHERE usuario_id=%s""", (user["id"],))
-    return {
-        "access_token": token(user["id"], user.get("auth_version", 1)),
-        "token_type": "bearer",
-        "nome": user["nome"],
-        "subscription_required": not bool(shop["plano_ativo"]),
-        "subscription_plan": shop["subscription_plan"],
-        "subscription_status": shop["subscription_status"],
-    }
+    return access_guard.issue(user, subscription_required=not bool(shop["plano_ativo"]),
+        subscription_plan=shop["subscription_plan"], subscription_status=shop["subscription_status"])
 
 @app.post("/api/auth/concluir-pagamento")
 def finish_paid_signup(data: CheckoutSessionRequest):
@@ -1825,14 +1842,11 @@ def finish_paid_signup(data: CheckoutSessionRequest):
           AND b.subscription_status IN ('active','trialing')
           AND pending.checkout_login_consumed_at IS NULL
           AND pending.concluido_em>NOW()-INTERVAL '30 minutes'
-        RETURNING u.id,u.nome,u.auth_version""", (data.session_id,))
+        RETURNING u.id,u.nome,u.auth_version,
+        EXISTS(SELECT 1 FROM cf_guard.factors WHERE user_id=u.id) AS has_factor""", (data.session_id,))
     if not created:
         raise HTTPException(409, "A assinatura ainda está sendo processada.")
-    return {
-        "access_token": token(created["id"], created.get("auth_version", 1)),
-        "token_type": "bearer",
-        "nome": created["nome"],
-    }
+    return access_guard.issue(created)
 
 @app.get("/api/barbearia/perfil")
 def profile(user=Depends(current_user)): return one("SELECT * FROM barbearias WHERE id=%s",(user["barbearia_id"],))

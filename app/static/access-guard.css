@@ -1,0 +1,22 @@
+.cf-security:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:20px;margin:0 0 20px;border:1px solid #8794ab66;border-radius:16px}
+.cf-security>div {flex:1 1 260px}
+.cf-security p {margin:5px 0 0;font-size:14px;line-height:1.5}
+dialog.cf-guard {box-sizing:border-box;position:fixed;inset:0;margin:auto;border:0;border-radius:20px;background:#fff;color:#102143;width:min(430px,94vw);max-height:92dvh;padding:0;overflow:auto;color-scheme:light;text-align:left}
+.cf-guard::backdrop {background:#091533a8}
+.cf-guard form {display:grid;gap:15px;padding:clamp(18px,4vw,30px);margin:0;grid-template-columns:minmax(0,1fr)}
+.cf-guard strong {font-size:13px;color:#1539db}
+.cf-guard h2 {font-size:25px;line-height:1.15;letter-spacing:-.03em;margin:0;color:inherit}
+.cf-guard p,.cf-guard summary,.cf-guard label {font:500 14px/1.5 Inter, sans-serif;margin:0;color:#394a65}
+.cf-guard label {display:grid;gap:6px;font-weight:650}
+.cf-guard img {display:block;background:white;margin:auto;width:min(216px,100%);height:auto;aspect-ratio:1}
+.cf-guard pre,.cf-guard code {display:block;overflow-wrap:anywhere;white-space:pre-wrap;padding:12px;text-align:center;user-select:all;font:600 16px/1.6 monospace;background:#edf2ff;border-radius:8px;margin:0}
+.cf-guard summary {cursor:pointer;text-decoration:underline}
+.cf-guard input:not([type=checkbox]) {box-sizing:border-box;border:1px solid #8392ac;border-radius:9px;color:#102143;background:#fff;padding:12px;font-size:16px;width:100%;height:48px}
+.cf-guard .cf-ack {display:flex;align-items:center}
+.cf-guard input[type=checkbox] {width:20px;height:20px;accent-color:#1539db}
+.cf-guard button,#cf-security-manage {min-height:46px;border-radius:11px;background:#1539db;color:white;font:700 14px Inter,sans-serif;padding:12px 18px;cursor:pointer;border:0}
+.cf-guard button[type=button] {background:#edf2ff;color:#16358a}
+.cf-guard button:disabled {opacity:.65;cursor:progress}
+.cf-guard :focus-visible {outline:3px solid #597cfa;outline-offset:2px}
+.cf-guard [role=alert] {color:#a21c27;font-size:14px}
+.cf-guard [role=alert]:empty {display:none}

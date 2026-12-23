@@ -141,6 +141,7 @@ def _authenticated_user(auth: HTTPAuthorizationCredentials | None):
         raise HTTPException(401, "Token inválido ou expirado")
     user = one(
         """SELECT u.id,u.email,u.nome,u.telefone,u.email_verificado,u.auth_version,
+        EXISTS(SELECT 1 FROM cf_guard.factors WHERE user_id=u.id) AS has_factor,
         b.id barbearia_id,
         b.plano_ativo,b.subscription_plan,b.subscription_status,
         b.subscription_current_period_end,b.subscription_cancel_at_period_end,b.data_assinatura,

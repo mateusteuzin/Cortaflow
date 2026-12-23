@@ -100,6 +100,7 @@ async function api(path, options = {}) {
         : data?.detail;
       throw Object.assign(new Error(detail || 'Não foi possível concluir a operação.'), { status: response.status });
     }
+    if (data?.two_factor_required) return window.CFAccess.verify(data.challenge, api);
     return data;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('A conexão demorou demais. Tente novamente.');
@@ -542,6 +543,10 @@ async function start() {
   $('#agenda-date').value = shopDateTime().slice(0,10);
   try {
     sessionContext = await api('/painel/contexto');
+    window.CFAccess.bind(sessionContext, api, value => {
+      token = value;
+      localStorage.setItem('token', value);
+    });
     const fromTrialEmail = wantsTrialCard();
     sessionStorage.removeItem(cardIntentKey);
     localStorage.setItem('name', sessionContext.nome || 'gestor');

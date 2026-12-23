@@ -137,6 +137,7 @@ async function api(path, options = {}) {
       status: response.status
     });
   }
+  if (data?.two_factor_required) return window.CFAccess.verify(data.challenge, api);
   return data;
 }
 
