@@ -15,7 +15,11 @@ def verify(browser, live, width):
     origin = "https://cortaflow.com.br" if live else "https://panel.test"
     page = browser.new_page(viewport={"width": width, "height": 850}, service_workers="block")
     page.set_default_timeout(8000)
-    page.add_init_script("localStorage.setItem('token','synthetic-test');localStorage.setItem('cortaflow-theme','light')")
+    page.add_init_script("""if (!sessionStorage.getItem('initialized')) {
+      sessionStorage.setItem('initialized','1');
+      localStorage.setItem('token','synthetic-test');
+      localStorage.setItem('cortaflow-theme','light');
+    }""")
     errors, requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     plan = {"active": True, "status": "trialing", "managed_by_stripe": True, "plan": "premium",
@@ -23,6 +27,7 @@ def verify(browser, live, width):
     context = {"perfil": "administrador", "nome": "Teste", "assinatura": plan}
     responses = {
         "/api/painel/contexto": context,
+        "/api/auth/login": {"access_token": "synthetic-test", "nome": "Teste", "perfil": "administrador"},
         "/api/painel/resumo": {"total": 0, "cortes": 0, "agendamentos": [], "estoque": [], "fidelidade": []},
         "/api/barbearia/perfil": {"nome": "Estúdio", "slug": "studio"},
         "/api/push/config": {"enabled": False},
@@ -45,7 +50,7 @@ def verify(browser, live, width):
             return route.abort()
         if live:
             return route.continue_()
-        file = STATIC / ("index.html" if url.path == "/painel" else url.path.lstrip("/"))
+        file = STATIC / {"/painel": "index.html", "/": "landing.html"}.get(url.path, url.path.lstrip("/"))
         return route.fulfill(path=file) if file.is_file() else route.abort()
 
     page.route("**/*", route_request)
@@ -80,6 +85,22 @@ def verify(browser, live, width):
     page.locator("#trial-add-card").click()
     page.wait_for_url("https://stripe.test/card")
     assert [r for r in requests if r[0] != "GET"] == [("POST", "/api/billing/portal", "update_card=true")]
+    # The email link keeps its intent through login, but must never start a checkout.
+    for signed_in in (True, False):
+        page.goto(origin + "/painel")
+        notice.wait_for()
+        if not signed_in:
+            page.evaluate("localStorage.removeItem('token')")
+        requests.clear()
+        page.goto(origin + "/painel?acao=cadastrar-cartao", wait_until="commit")
+        if not signed_in:
+            page.locator("#login-form #email").fill("owner@example.test")
+            page.locator("#login-form #password").fill("synthetic-only")
+            assert not requests
+            page.locator('#login-form [type="submit"]').click()
+        page.wait_for_url("https://stripe.test/card")
+        expected = [] if signed_in else [("POST", "/api/auth/login", "")]
+        assert requests == expected + [("POST", "/api/billing/portal", "update_card=true")], requests
     assert not errors, errors
     page.close()
     print(f"PASS {origin} {width}px, simulated Stripe")

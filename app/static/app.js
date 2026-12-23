@@ -16,6 +16,13 @@ const recordedPaymentMethods = ['pix', 'dinheiro', 'cartao'];
 const shopTimeZone = 'America/Fortaleza';
 
 let token = localStorage.getItem('token');
+// Only remember a fixed action in this tab. Stripe sessions are created after owner authentication.
+const cardIntentKey = 'cf-trial-card-until';
+if (new URLSearchParams(location.search).get('acao') === 'cadastrar-cartao') {
+  sessionStorage.setItem(cardIntentKey, String(Date.now() + 15 * 60 * 1000));
+  history.replaceState({}, '', '/painel');
+}
+const wantsTrialCard = () => Number(sessionStorage.getItem(cardIntentKey)) > Date.now();
 let barbers = [];
 let products = [];
 let services = [];
@@ -166,7 +173,7 @@ async function logout({ revoke = true } = {}) {
       // A sessão local ainda é encerrada se a rede estiver indisponível.
     }
   }
-  location.replace('/');
+  location.replace(wantsTrialCard() ? '/?access=login' : '/');
 }
 
 function createAppearanceEditor() {
@@ -447,8 +454,8 @@ function bindNavigation() {
     if (file) $('#barber-account-photo-preview').src = URL.createObjectURL(file);
   };
   $('#copy-booking-link').onclick = copyBookingLink;
-  $('#manage-subscription').onclick = openBillingPortal;
-  $('#trial-add-card').onclick = openBillingPortal;
+  $('#manage-subscription').onclick = (event) => openBillingPortal(event.currentTarget);
+  $('#trial-add-card').onclick = (event) => openBillingPortal(event.currentTarget);
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
       $('#manage-subscription').disabled = $('#trial-add-card').disabled = false;
@@ -535,6 +542,8 @@ async function start() {
   $('#agenda-date').value = shopDateTime().slice(0,10);
   try {
     sessionContext = await api('/painel/contexto');
+    const fromTrialEmail = wantsTrialCard();
+    sessionStorage.removeItem(cardIntentKey);
     localStorage.setItem('name', sessionContext.nome || 'gestor');
     const currentName = sessionContext.nome?.trim().split(/\s+/)[0] || ownerName;
     $('#owner-name').textContent = currentName;
@@ -556,6 +565,11 @@ async function start() {
       return;
     }
     subscription = confirmedCheckout ? await api('/billing/subscription') : sessionContext.assinatura;
+    if (fromTrialEmail && sessionContext.perfil === 'administrador' && subscription.active &&
+        subscription.managed_by_stripe && subscription.status === 'trialing' &&
+        !subscription.cancel_at_period_end && Date.parse(subscription.current_period_end) > Date.now()) {
+      if (await openBillingPortal($('#trial-add-card'))) return;
+    }
     applyPlanAccess(subscription);
     if (!subscription.active) {
       document.body.classList.add('subscription-locked');
@@ -831,14 +845,14 @@ async function cancelSubscription() {
   }
 }
 
-async function openBillingPortal(event) {
-  const button = event.currentTarget;
+async function openBillingPortal(button) {
   const updateCard = button.id === 'trial-add-card';
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   try {
     const result = await api(updateCard ? '/billing/portal?update_card=true' : '/billing/portal', { method: 'POST' });
     location.href = result.url;
+    return true;
   } catch (error) {
     button.disabled = false;
     toast(error.message);
@@ -2889,4 +2903,4 @@ bindPwaInstall();
 $('#push-notifications').onclick = togglePushNotifications;
 $('#push-test').onclick = sendPushTest;
 if (token) start();
-else location.replace('/');
+else location.replace(wantsTrialCard() ? '/?access=login' : '/');

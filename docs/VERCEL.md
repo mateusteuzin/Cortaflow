@@ -85,6 +85,24 @@ a renovação, uma falha de pagamento e a reativação de assinatura encerrada.
 Confira a entrega dos eventos no painel da Stripe. A presença das variáveis
 na Vercel, sozinha, não confirma essa entrega.
 
+### Lembretes do teste grátis
+
+O agendamento em `vercel.json` chama `GET /api/internal/billing/trial-emails` às 12h UTC
+(entre 9h e 10h de Brasília no Hobby). Em Production, mantenha `CRON_SECRET`,
+`RESEND_API_KEY`, `EMAIL_FROM` e `STRIPE_SECRET_KEY` configurados. A Vercel envia
+o segredo de autenticação da tarefa automaticamente.
+
+A rotina usa as datas de Brasília, três dias antes do vencimento e na véspera.
+Só recebe o titular com e-mail verificado, teste ativo, sem cancelamento agendado
+e sem pagamento padrão na Stripe. O link passa pelo login e abre o portal do titular.
+O Resend recebe uma chave por assinatura, vencimento e prazo para deduplicar
+execuções no mesmo dia. Uma falha retorna HTTP 502 com contadores de envio.
+Verifique os logs antes de repetir a execução no mesmo dia.
+
+Use `python -m pytest -q tests/test_trial_emails.py` para testar com serviços simulados.
+O comando `python -m scripts.verify_trial_reminder --production` testa a interface publicada
+com as requisições de autenticação e de cobrança interceptadas no navegador.
+
 ## 4. Primeiro deploy e domínio
 
 1. Clique em **Deploy** e teste primeiro a URL `*.vercel.app`.

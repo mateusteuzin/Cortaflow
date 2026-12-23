@@ -44,7 +44,13 @@ def _transactional_html(
     closing_text: str,
     footer_text: str,
     details_html: str = "",
+    fluxo: bool = False,
 ) -> str:
+    accent = "#b9fbe5" if fluxo else "#e6cf38"
+    header = "#1539db" if fluxo else "#202124"
+    brand = '<strong style="font-size:24px;color:#ffffff">CortaFlow</strong>' if fluxo else (
+        f'<img src="{BRAND_ICON_URL}" width="168" height="34" alt="CortaFlow" style="display:block;width:168px;height:auto;">'
+    )
     safe_url = escape(action_url, quote=True)
     safe_name = escape(owner_name.strip() or "cliente CortaFlow")
     expiry_html = ""
@@ -86,11 +92,11 @@ def _transactional_html(
       <td class="email-wrap" align="center" style="padding:32px 12px;">
         <table role="presentation" class="email-card" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;overflow:hidden;">
           <tr>
-            <td class="email-header" style="background:#202124;padding:22px 32px;border-bottom:2px solid #e6cf38;">
+            <td class="email-header" style="background:{header};padding:22px 32px;border-bottom:2px solid {accent};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="vertical-align:middle;">
-                    <img src="{BRAND_ICON_URL}" width="168" height="34" alt="CortaFlow" style="display:block;width:168px;height:auto;">
+                    {brand}
                   </td>
                 </tr>
               </table>
@@ -105,7 +111,7 @@ def _transactional_html(
               {details_html}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:28px 0 24px;">
                 <tr>
-                  <td align="center" style="border-radius:8px;background:#e6cf38;">
+                  <td align="center" style="border-radius:8px;background:{accent};">
                     <a class="email-button" href="{safe_url}" target="_blank" style="display:inline-block;min-width:230px;padding:16px 24px;color:#0d0d11;text-decoration:none;font-size:15px;line-height:1.2;font-weight:800;text-align:center;">{escape(action_label)} →</a>
                   </td>
                 </tr>
@@ -158,7 +164,9 @@ def _send_transactional_email(
         "text": text,
         "headers": {
             **TRANSACTIONAL_HEADERS,
-            "X-Entity-Ref-ID": f"cortaflow-{uuid4().hex}",
+            "X-Entity-Ref-ID": "cortaflow-" + (
+                hashlib.sha256(idempotency_key.encode()).hexdigest()[:32] if idempotency_key else uuid4().hex
+            ),
         },
     }).encode("utf-8")
     headers = {
@@ -319,6 +327,34 @@ def send_barber_invitation(
             f"barber-invite/{barber_id}/"
             f"{hashlib.sha256(reset_token.encode('utf-8')).hexdigest()[:16]}"
         ),
+    )
+
+
+def send_trial_reminder(email: str, owner_name: str, shop_name: str, trial_end: datetime,
+                        days: int, subscription_id: str) -> bool:
+    """The link carries no payment credentials. The owner signs in before opening Stripe."""
+    when = {3: "em 3 dias", 1: "amanhã"}[days]
+    title = f"Seu teste grátis termina {when}"
+    deadline = trial_end.strftime("%d/%m/%Y às %H:%M")
+    url = _public_url("/painel?acao=cadastrar-cartao")
+    intro = (f"O teste grátis de {shop_name} termina em {deadline} (horário de Brasília). "
+             "Cadastre um cartão para continuar usando a agenda e o painel sem interrupção.")
+    terms = ("Com o cartão cadastrado, a mensalidade do seu plano começa no fim do teste. "
+             "Sem uma forma de pagamento, o acesso será encerrado nessa data.")
+    security = "Entre na conta do titular e informe os dados do cartão somente na Stripe."
+    html = _transactional_html(
+        fluxo=True, preheader=f"{shop_name} · {deadline}", eyebrow="Sua assinatura", title=title,
+        owner_name=owner_name, intro=intro, action_label="Cadastrar cartão", action_url=url,
+        callout_title="O que acontece no fim do teste?", callout_text=terms,
+        expiry_text=None, closing_text=security,
+        footer_text="Se você já cadastrou um cartão, pode ignorar este lembrete.",
+    )
+    text = (f"Olá, {owner_name}.\n\n{title}.\n{intro}\n\nCadastrar cartão: {url}\n\n"
+            f"{terms}\n\n{security}\nSe você já cadastrou um cartão, pode ignorar este lembrete.")
+    key = hashlib.sha256(f"{subscription_id}:{int(trial_end.timestamp())}:{days}".encode()).hexdigest()
+    return _send_transactional_email(
+        email=email, subject=f"CortaFlow | {title}", html=html, text=text,
+        log_label="lembrete de fim do teste", idempotency_key=f"trial-ending-{key}",
     )
 
 

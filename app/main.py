@@ -36,6 +36,7 @@ from .services.email import (
     send_owner_notification,
     send_password_reset,
     send_subscription_confirmation,
+    send_trial_reminder,
 )
 from .services.storage import StorageConfigurationError, StorageUploadError, image_storage
 from .services.slugs import unique_shop_slug
@@ -1206,6 +1207,12 @@ def trial_reminder(user=Depends(billing_owner)):
     end = shop["subscription_current_period_end"]
     if not end or not now < end <= now + timedelta(days=3):
         return {"show": False}
+    trial_end = _unfunded_trial_end(shop)
+    return {"show": bool(trial_end and now < trial_end <= now + timedelta(days=3))}
+
+
+def _unfunded_trial_end(shop: dict) -> datetime | None:
+    """Use the live subscription and its matching customer for both reminder channels."""
     stripe = _stripe_client()
     try:
         sub = stripe.Subscription.retrieve(shop["stripe_subscription_id"], expand=["customer"])
@@ -1213,14 +1220,14 @@ def trial_reminder(user=Depends(billing_owner)):
         raise HTTPException(502, "Não foi possível consultar a forma de pagamento.") from error
     customer = sub.get("customer") or {}
     if not isinstance(customer, dict) or customer.get("id") != shop["stripe_customer_id"]:
-        return {"show": False}
+        return None
     has_payment = (sub.get("default_payment_method") or sub.get("default_source")
                    or (customer.get("invoice_settings") or {}).get("default_payment_method")
                    or customer.get("default_source"))
-    trial_end = _timestamp(sub.get("trial_end"))
-    return {"show": bool(sub.get("status") == "trialing" and not has_payment
-                         and not sub.get("cancel_at_period_end") and not sub.get("cancel_at")
-                         and trial_end and now < trial_end <= now + timedelta(days=3))}
+    if (sub.get("status") != "trialing" or has_payment or customer.get("deleted")
+            or sub.get("cancel_at_period_end") or sub.get("cancel_at")):
+        return None
+    return _timestamp(sub.get("trial_end"))
 
 
 @app.post("/api/billing/portal")
@@ -2794,12 +2801,57 @@ def whatsapp_reminder(agendamento_id:int,background_tasks:BackgroundTasks,user=D
     dispatch_whatsapp(background_tasks)
     return {"enfileirado":True,"agendamento_id":agendamento_id}
 
-@app.get("/api/internal/whatsapp/processar",include_in_schema=False)
-def process_whatsapp_queue(request:Request):
+def _require_cron_secret(request: Request):
     expected=os.getenv("CRON_SECRET","").strip()
     provided=request.headers.get("authorization","")
     if not expected or not secrets.compare_digest(provided, f"Bearer {expected}"):
         raise HTTPException(401,"Acesso recusado")
+
+
+def _process_trial_emails(now: datetime) -> dict:
+    # Use calendar dates in Brasília. Vercel can invoke the job at any minute of the hour.
+    zone = timezone(timedelta(hours=-3))
+    today = now.astimezone(zone).date()
+    midnight = datetime.combine(today, time.min, tzinfo=zone)
+    shops = all_rows("""SELECT b.nome AS shop_name,b.stripe_customer_id,b.stripe_subscription_id,
+            u.email,u.nome AS owner_name
+        FROM barbearias b JOIN usuarios u ON u.id=b.usuario_id
+        WHERE b.plano_ativo AND b.subscription_status='trialing'
+          AND NOT b.subscription_cancel_at_period_end AND u.email_verificado
+          AND NULLIF(TRIM(u.email),'') IS NOT NULL
+          AND NULLIF(b.stripe_customer_id,'') IS NOT NULL AND NULLIF(b.stripe_subscription_id,'') IS NOT NULL
+          AND ((b.subscription_current_period_end >= %s AND b.subscription_current_period_end < %s)
+            OR (b.subscription_current_period_end >= %s AND b.subscription_current_period_end < %s))
+        ORDER BY b.subscription_current_period_end""",
+        tuple(midnight + timedelta(days=d) for d in (1, 2, 3, 4)))
+    counts = {"sent": 0, "skipped": 0, "failed": 0}
+    for shop in shops:
+        try:
+            end = _unfunded_trial_end(shop)
+            days = (end.astimezone(zone).date() - today).days if end else None
+            if days not in (3, 1):
+                counts["skipped"] += 1
+                continue
+            sent = send_trial_reminder(shop["email"], shop["owner_name"], shop["shop_name"],
+                                       end.astimezone(zone), days, shop["stripe_subscription_id"])
+            counts["sent" if sent else "failed"] += 1
+        except Exception as error:
+            logging.warning("Trial reminder failed (%s)", type(error).__name__)
+            counts["failed"] += 1
+    return counts
+
+
+@app.get("/api/internal/billing/trial-emails", include_in_schema=False)
+def process_trial_emails(request: Request):
+    _require_cron_secret(request)
+    counts = _process_trial_emails(datetime.now(timezone.utc))
+    return JSONResponse(counts, status_code=502 if counts["failed"] else 200,
+                        headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/internal/whatsapp/processar",include_in_schema=False)
+def process_whatsapp_queue(request:Request):
+    _require_cron_secret(request)
     processed=0
     while processed < 10 and whatsapp_worker.process_next():
         processed+=1
