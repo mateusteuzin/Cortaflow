@@ -127,6 +127,11 @@ externa aciona os comandos locais. Em caso de falha de áudio, digite a mensagem
 Teste com `python -m pytest -q tests/test_clip.py` e `python -m scripts.verify_clip`.
 Os testes simulam gravação, transcrição e gravações no banco.
 
+Para conferir a integração externa, `python -m scripts.verify_clip_provider`
+usa a chave do ambiente e consome cota da Groq. O teste envia três perguntas
+fictícias e duas gravações de voz sintética geradas no navegador em 390 e
+1440 px. Ele não consulta o banco. Execute apenas sob demanda.
+
 ## 4. Primeiro deploy e domínio
 
 1. Clique em **Deploy** e teste primeiro a URL `*.vercel.app`.
