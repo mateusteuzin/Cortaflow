@@ -21,6 +21,10 @@
   <link rel="stylesheet" href="/clip.css?v=brief-1">
   <link rel="stylesheet" href="/access-guard.css?v=1">
   <link rel="stylesheet" href="/panel-details.css?v=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CortaFlow">
+  <link rel="stylesheet" href="/pwa.css?v=mobile-1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen hidden">
@@ -110,6 +114,7 @@
   </section>
 
   <div id="app" class="app-shell hidden">
+    <div class="cf-start" aria-hidden="true"><img src="/assets/fluxo-logo.svg" alt=""></div>
     <aside id="sidebar" class="sidebar">
       <img class="fluxo-wordmark" src="/assets/fluxo-logo.svg" width="146" height="34" alt="CortaFlow">
       <div class="sidebar-top">
@@ -628,16 +633,23 @@
         <div><small>CORTAFLOW NO CELULAR</small><h2 id="pwa-install-title">Instalar aplicativo</h2></div>
         <button class="pwa-install-close" value="cancel" aria-label="Fechar instruções" type="submit">×</button>
       </header>
+      <p data-install-external hidden>Abra este link fora do aplicativo de mensagens. Use o Safari no iPhone ou o Chrome no Android.</p>
       <div data-install-ios class="hidden">
-        <p>No Safari do iPhone ou iPad:</p>
+        <p>No Safari do iPhone ou iPad</p>
         <ol>
-          <li>Toque em <b>Compartilhar</b> <span class="ios-share-symbol" aria-hidden="true">□↑</span></li>
-          <li>Escolha <b>Adicionar à Tela de Início</b></li>
-          <li>Confirme em <b>Adicionar</b></li>
+          <li>Toque em <b>Compartilhar</b>. Se necessário, abra o menu de mais opções.</li>
+          <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+          <li>Se aparecer, ative <b>Abrir como App da Web</b>. Toque em <b>Adicionar</b>.</li>
         </ol>
       </div>
       <div data-install-browser class="hidden">
-        <p>Abra o menu do navegador e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.</p>
+        <p>No Chrome do Android</p>
+        <ol>
+          <li>Abra o menu de três pontos <b>⋮</b>.</li>
+          <li>Escolha <b>Instalar e criar atalho</b> ou <b>Adicionar à tela inicial</b>.</li>
+          <li>Toque em <b>Instalar</b> e confirme.</li>
+        </ol>
+        <p>No computador, procure o ícone de instalação na barra de endereço.</p>
       </div>
       <button class="pwa-install-done" value="done" type="submit">Entendi</button>
     </form>
@@ -674,7 +686,8 @@
   </dialog>
   <script src="/booking-themes.js?v=1"></script>
   <script src="/clip.js?v=4"></script>
+  <script src="/pwa.js?v=mobile-1"></script>
   <script src="/access-guard.js?v=1"></script>
-  <script src="/app.js?v=details-1"></script>
+  <script src="/app.js?v=mobile-1"></script>
 </body>
 </html>

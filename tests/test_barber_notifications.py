@@ -129,7 +129,7 @@ class PwaAssetsTests(unittest.TestCase):
         for icon in manifest["icons"]:
             self.assertTrue((self.static / icon["src"].lstrip("/")).is_file())
         worker = (self.static / "sw.js").read_text("utf-8")
-        self.assertIn("cortaflow-shell-fluxo-4", worker)
+        self.assertIn("cortaflow-shell-mobile-1", worker)
         self.assertIn("/panel-details.css?v=1", worker)
         self.assertIn("event.request.headers.has('range')", worker)
         self.assertIn("url.pathname.startsWith('/api/')", worker)
@@ -138,7 +138,8 @@ class PwaAssetsTests(unittest.TestCase):
 
     def test_landing_offers_cross_platform_install_flow(self):
         landing = (self.static / "landing.html").read_text("utf-8")
-        script = (self.static / "landing.js").read_text("utf-8")
+        script = (self.static / "pwa.js").read_text("utf-8")
+        self.assertIn("/pwa.js?", landing)
         self.assertIn("data-install-app", landing)
         self.assertIn("Adicionar à Tela de Início", landing)
         self.assertIn("beforeinstallprompt", script)
@@ -149,8 +150,8 @@ class PwaAssetsTests(unittest.TestCase):
         panel_script = (self.static / "app.js").read_text("utf-8")
         self.assertIn("pwa-account-title", panel)
         self.assertIn("data-install-app", panel)
-        self.assertIn("beforeinstallprompt", panel_script)
-        self.assertIn("navigator.standalone", panel_script)
+        self.assertIn("/pwa.js?", panel)
+        self.assertIn("refreshShortcuts", panel_script)
 
 
 class NotificationDispatchTests(unittest.TestCase):

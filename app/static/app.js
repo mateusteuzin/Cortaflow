@@ -43,24 +43,6 @@ let agendaWeekAppointments = [];
 let appointmentCache = new Map();
 let cashAppointments = new Map();
 let cashRequest = 0;
-let deferredInstallPrompt = null;
-
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  $$('[data-install-app]').forEach((button) => button.classList.add('install-ready'));
-});
-
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-  $$('[data-install-app]').forEach((button) => {
-    button.classList.remove('install-ready');
-    button.classList.add('is-installed');
-    button.querySelector('span').textContent = 'Aplicativo instalado';
-  });
-  toast('CortaFlow instalado com sucesso.');
-});
-
 function setTheme(theme) {
   const dark = theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -174,7 +156,7 @@ async function logout({ revoke = true } = {}) {
       // A sessão local ainda é encerrada se a rede estiver indisponível.
     }
   }
-  location.replace(wantsTrialCard() ? '/?access=login' : '/');
+  location.replace((wantsTrialCard() || window.CFInstall?.standalone()) ? '/?access=login' : '/');
 }
 
 function createAppearanceEditor() {
@@ -267,6 +249,7 @@ function show(view) {
   $('#title').textContent = label;
   closeSidebar();
   const loaders = { dashboard: loadDashboard, agenda: loadAppointments, clientes: loadClients, servicos: loadServices, produtos: loadProducts, caixa: loadCash, financeiro: loadFinance, relatorios: loadReports, assinatura: loadSubscription, aparencia: openAppearance, conta: loadProfile };
+  window.scrollTo({top: 0, behavior: 'instant'});
   if (loaders[view]) loaders[view]().catch((error) => toast(error.message));
 }
 
@@ -1150,53 +1133,6 @@ async function loadBarbers() {
   }).join('') || '<p class="empty">Adicione o primeiro profissional.</p>';
 }
 
-function isPwaInstalled() {
-  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-}
-
-function isAppleMobile() {
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
-function openInstallInstructions() {
-  const dialog = $('#pwa-install-dialog');
-  const appleMobile = isAppleMobile();
-  dialog.querySelector('[data-install-ios]').classList.toggle('hidden', !appleMobile);
-  dialog.querySelector('[data-install-browser]').classList.toggle('hidden', appleMobile);
-  if (typeof dialog.showModal === 'function') dialog.showModal();
-  else dialog.setAttribute('open', '');
-}
-
-function bindPwaInstall() {
-  const buttons = $$('[data-install-app]');
-  if (!buttons.length) return;
-  if (isPwaInstalled()) {
-    buttons.forEach((button) => {
-      button.classList.add('is-installed');
-      button.querySelector('span').textContent = 'Aplicativo instalado';
-    });
-  }
-  buttons.forEach((button) => {
-    button.addEventListener('click', async () => {
-      if (isPwaInstalled()) {
-        toast('O CortaFlow já está instalado neste aparelho.');
-        return;
-      }
-      if (!deferredInstallPrompt) {
-        openInstallInstructions();
-        return;
-      }
-      const promptEvent = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      button.classList.remove('install-ready');
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      if (choice.outcome === 'accepted') toast('Instalação iniciada.');
-    });
-  });
-}
-
 function urlBase64ToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -1217,6 +1153,10 @@ function setPushButton(label, status, { disabled = false, active = false } = {})
 
 async function refreshPushStatus() {
   if (!$('#push-notifications')) return;
+  if (window.CFInstall?.apple && !window.CFInstall.standalone()) {
+    setPushButton('Abra pela tela inicial', 'Adicione o CortaFlow à Tela de Início e abra pelo ícone para ativar os avisos.', { disabled: true });
+    return;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     setPushButton('Não compatível', 'Este aparelho ou navegador não oferece notificações para PWA.', { disabled: true });
     return;
@@ -1247,6 +1187,10 @@ async function togglePushNotifications() {
   if (!button || button.disabled) return;
   button.disabled = true;
   try {
+    // iOS requires the permission request to start during the tap.
+    const permission = Notification.permission === 'default'
+      ? await Notification.requestPermission() : Notification.permission;
+    if (permission !== 'granted') throw new Error('Permissão de notificação não concedida.');
     const config = await api('/push/config');
     if (!config.enabled) throw new Error('Notificações ainda não foram configuradas no servidor.');
     const registration = await navigator.serviceWorker.ready;
@@ -1257,8 +1201,6 @@ async function togglePushNotifications() {
       setPushButton('Ativar notificações', 'Notificações desativadas neste aparelho.');
       return;
     }
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') throw new Error('Permissão de notificação não concedida.');
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(config.public_key)
@@ -1271,7 +1213,7 @@ async function togglePushNotifications() {
     toast(error.message);
     await refreshPushStatus().catch(() => {});
   } finally {
-    button.disabled = false;
+    if (Notification.permission !== 'denied') button.disabled = false;
   }
 }
 
@@ -2156,7 +2098,7 @@ async function concludeAppointment(id) {
   if (!appointment) return toast('Agendamento não encontrado. Atualize a agenda.');
   fields(`${paymentSummary(appointment)}
     ${paymentOptions({ allowPending: true })}
-    <p class="payment-note" id="payment-destination" aria-live="polite">Os pagamentos recebidos aparecem no Caixa de hoje.</p>`,
+    <p class="payment-note" id="payment-destination" aria-live="polite">Escolha uma opção para concluir.</p>`,
   'Concluir atendimento', async (data) => {
     const result = await api('/agendamentos/' + id + '/concluir', { method: 'PATCH', body: JSON.stringify(data) });
     const saved = result.agendamento;
@@ -2169,7 +2111,7 @@ async function concludeAppointment(id) {
     $('#modal-submit').textContent = pending ? 'Concluir com pagamento pendente' : 'Registrar e concluir';
     $('#payment-destination').textContent = pending
       ? 'Registre o pagamento na Agenda ou no Caixa quando o cliente pagar.'
-      : 'Os pagamentos recebidos aparecem no Caixa de hoje.';
+      : `${paymentMethods[option.value]} · ${money(appointment.preco)} no Caixa de hoje.`;
   }));
 }
 
@@ -2959,10 +2901,52 @@ if (modal && modalClose) {
 
 bindAuth();
 bindNavigation();
+bindMobileShortcuts();
 bindTheme();
 bindPricing();
-bindPwaInstall();
 $('#push-notifications').onclick = togglePushNotifications;
 $('#push-test').onclick = sendPushTest;
 if (token) start();
-else location.replace(wantsTrialCard() ? '/?access=login' : '/');
+else location.replace((wantsTrialCard() || window.CFInstall?.standalone()) ? '/?access=login' : '/');
+
+// Atalhos no celular usam as mesmas ações e permissões do menu principal.
+function bindMobileShortcuts() {
+  const shortcuts = document.createElement('div');
+  shortcuts.id = 'shortcuts';
+  shortcuts.setAttribute('role', 'navigation');
+  shortcuts.setAttribute('aria-label', 'Atalhos do painel');
+  const links = new Map();
+  const options = { dashboard: 'Início', agenda: 'Agenda', clientes: 'Clientes', caixa: 'Caixa', clip: 'Clip' };
+  for (const [id, name] of Object.entries(options)) {
+    const source = id === 'clip' ? $('#clip-launch') : $(`nav [data-view="${id}"]`);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.shortcut = id;
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    if (id === 'clip') icon.className = 'clip-face';
+    else icon.append(source.querySelector('svg').cloneNode(true));
+    button.append(icon, document.createTextNode(name));
+    button.addEventListener('click', () => {
+      if (!sessionContext || document.body.classList.contains('subscription-locked')) return;
+      if (!source.hidden && !source.classList.contains('hidden')) source.click();
+    });
+    shortcuts.append(button);
+    links.set(button, source);
+  }
+  $('#app').append(shortcuts);
+  function refreshShortcuts() {
+    for (const [button, source] of links) {
+      button.hidden = source.hidden || source.classList.contains('hidden');
+      if (source.classList.contains('active')) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    shortcuts.hidden = !token || !sessionContext || (sessionContext.perfil !== 'barbeiro' && !subscription?.active);
+  }
+  const sync = new MutationObserver(refreshShortcuts);
+  for (const source of links.values()) {
+    sync.observe(source, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
+  sync.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  refreshShortcuts();
+}

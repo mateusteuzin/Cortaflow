@@ -1,11 +1,26 @@
-const CACHE_NAME = 'cortaflow-shell-fluxo-4';
+const CACHE_NAME = 'cortaflow-shell-mobile-1';
 const APP_SHELL = [
   '/painel',
-  '/styles.css',
-  '/app.js?v=details-1',
+  '/',
+  '/styles.css?v=20261208-lancar-corte',
+  '/product-system.css?v=20261201-agenda-acoes',
+  '/panel-workspace.css?v=insights-1',
+  '/operations.css?v=operacao-2',
+  '/fluxo.css?v=trial-1',
+  '/clip.css?v=brief-1',
+  '/access-guard.css?v=1',
   '/panel-details.css?v=1',
+  '/pwa.css?v=mobile-1',
   '/booking-themes.js?v=1',
-  '/fluxo.css?v=1',
+  '/clip.js?v=4',
+  '/pwa.js?v=mobile-1',
+  '/access-guard.js?v=1',
+  '/app.js?v=mobile-1',
+  '/acesso.css?v=fluxo-2',
+  '/fluxo-home.css?v=voz1',
+  '/landing.js?v=mobile-1',
+  '/assets/dmsans.woff2',
+  '/assets/spacegrotesk.woff2',
   '/assets/fluxo-logo.svg',
   '/assets/fluxo-icon.svg',
   '/assets/fluxo-blue.svg',
@@ -93,10 +108,9 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = new URL('/painel#agenda', self.location.origin).href;
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-    const existing = windows.find((client) => client.url.startsWith(self.location.origin));
+    const existing = windows.find(client => new URL(client.url).pathname === '/painel' && !new URL(client.url).search);
     if (existing) {
-      existing.navigate(target);
-      return existing.focus();
+      return existing.navigate(target).then(client => (client || existing).focus());
     }
     return clients.openWindow(target);
   }));

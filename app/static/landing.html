@@ -89,6 +89,10 @@
   <link rel="stylesheet" href="/acesso.css?v=fluxo-2">
   <link rel="stylesheet" href="/fluxo-home.css?v=voz1">
   <link rel="stylesheet" href="/access-guard.css?v=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CortaFlow">
+  <link rel="stylesheet" href="/pwa.css?v=mobile-1">
 </head>
 <body>
   <header class="site-header" id="masthead">
@@ -97,6 +101,7 @@
     </a>
     <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
       <a href="#recursos">Recursos</a><a href="#demonstracao">Como funciona</a><a href="#planos">Planos</a>
+      <a href="#aplicativo">Instalar app</a>
       <a class="mobile-sim" href="#produto">Simular uma reserva</a>
       <div class="mobile-nav-actions">
         <button class="mobile-login" data-auth="login" type="button">Entrar no painel</button>
@@ -121,6 +126,7 @@
           <div class="pitch-actions">
             <button type="button" class="start" data-auth="register">Começar grátis <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12H21M13 4L21 12L13 20"/></svg></button>
             <small>14 dias grátis <span>•</span> Sem cartão</small>
+            <button class="cf-quick-install" type="button" data-install-app><span>Instalar CortaFlow</span> ↓</button>
           </div>
         </div>
         <div class="machine">
@@ -239,7 +245,16 @@
       </div>
     </section>
     <section id="aplicativo" class="install-strip">
-      <div class="wrap"><h2>O painel na tela inicial do celular.</h2><button type="button" data-install-app><span>Adicionar aplicativo</span> <b aria-hidden="true">↓</b></button></div>
+      <div class="wrap">
+        <div class="cf-device">
+          <h2>O painel na tela inicial do celular.</h2>
+          <p>Instale pelo navegador no Android ou iPhone. Entre com a mesma conta do site.</p>
+        </div>
+        <div class="cf-install-actions">
+          <button type="button" data-install-app><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Instalar CortaFlow</span></button>
+          <button type="button" data-share-pwa>Compartilhar link</button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -433,22 +448,30 @@
         <div><small>CORTAFLOW NO CELULAR</small><h2 id="pwa-install-title">Instalar aplicativo</h2></div>
         <button class="pwa-install-close" value="cancel" aria-label="Fechar instruções" type="submit">×</button>
       </header>
+      <p data-install-external hidden>Abra este link fora do aplicativo de mensagens. Use o Safari no iPhone ou o Chrome no Android.</p>
       <div data-install-ios class="hidden">
-        <p>No Safari do iPhone ou iPad:</p>
+        <p>No Safari do iPhone ou iPad</p>
         <ol>
-          <li>Toque em <b>Compartilhar</b> <span class="ios-share-symbol" aria-hidden="true">□↑</span></li>
-          <li>Escolha <b>Adicionar à Tela de Início</b></li>
-          <li>Confirme em <b>Adicionar</b></li>
+          <li>Toque em <b>Compartilhar</b>. Se necessário, abra o menu de mais opções.</li>
+          <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+          <li>Se aparecer, ative <b>Abrir como App da Web</b>. Toque em <b>Adicionar</b>.</li>
         </ol>
       </div>
       <div data-install-browser class="hidden">
-        <p>Abra o menu do navegador e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.</p>
+        <p>No Chrome do Android</p>
+        <ol>
+          <li>Abra o menu de três pontos <b>⋮</b>.</li>
+          <li>Escolha <b>Instalar e criar atalho</b> ou <b>Adicionar à tela inicial</b>.</li>
+          <li>Toque em <b>Instalar</b> e confirme.</li>
+        </ol>
+        <p>No computador, procure o ícone de instalação na barra de endereço.</p>
       </div>
       <button class="pwa-install-done" value="done" type="submit">Entendi</button>
     </form>
   </dialog>
   <div id="toast" class="site-toast" role="status" aria-live="polite"></div>
+  <script src="/pwa.js?v=mobile-1"></script>
   <script src="/access-guard.js?v=1"></script>
-  <script src="/landing.js?v=security-1"></script>
+  <script src="/landing.js?v=mobile-1"></script>
 </body>
 </html>
