@@ -59,7 +59,8 @@ def verify(browser, width, staff=False):
         calls.append(path)
         if path == "/api/clip/interpretar":
             message = ClipMessage(**req.post_data_json)
-            assert not message.cloud
+            assert message.cloud
+            message.cloud = False  # No provider call in browser fixtures.
             response = interpret(message, TODAY)
             return route.fulfill(body=json.dumps(response,default=str),content_type="application/json")
         if path == "/api/clip/transcrever":
@@ -95,6 +96,10 @@ def verify(browser, width, staff=False):
         ask("Quanto faturei essa semana?", "95,00")
         ask("Qual a comissão do Daniel?", "105,00")
         page.select_option("#clip-team","1")
+    assert not page.locator("#clip-cloud").count()
+    fixtures["/api/painel/contexto"]["clip_cloud"] = False
+    page.reload()
+    page.click("#clip-launch")
     page.click("#clip-mic")
     assert page.evaluate("window.dictating")
     page.click("#clip-mic")
@@ -102,7 +107,11 @@ def verify(browser, width, staff=False):
     page.click("#clip-mic")
     page.click("#clip-close")
     assert not page.evaluate("window.dictating")
+    fixtures["/api/painel/contexto"]["clip_cloud"] = True
+    page.reload()
     page.click("#clip-launch")
+    if not staff:
+        page.select_option("#clip-team","1")
     page.evaluate("""() => {
       Object.defineProperty(navigator,'mediaDevices',{value:{
         getUserMedia: async () => ({getTracks:()=>[{stop:()=>{window.tracksClosed=true}}]})
@@ -118,7 +127,6 @@ def verify(browser, width, staff=False):
       };
     }""")
     page.fill("#clip-text","")
-    page.check("#clip-cloud")
     page.click("#clip-mic")
     page.wait_for_function("window.tracksClosed === false")
     page.click("#clip-mic")
@@ -129,7 +137,6 @@ def verify(browser, width, staff=False):
     page.keyboard.press("Escape")
     page.wait_for_function("window.tracksClosed")
     page.click("#clip-launch")
-    page.uncheck("#clip-cloud")
     assert calls.count("/api/clip/transcrever") == 1
     ask("Ontem fiz um degradê no João às 10h, pago no Pix", "João")
     page.wait_for_timeout(280)

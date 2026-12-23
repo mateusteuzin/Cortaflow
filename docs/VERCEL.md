@@ -110,10 +110,10 @@ exige um navegador compatível com reconhecimento de voz e permissão de microfo
 O navegador pode usar seu próprio serviço de voz. A captura só começa por ação
 do usuário em `/painel` e termina ao fechar a conversa ou após 30 segundos.
 
-Para habilitar **Usar Groq**, crie uma chave no [console da Groq](https://console.groq.com/keys),
+Para ativar a Groq, crie uma chave no [console da Groq](https://console.groq.com/keys),
 configure `GROQ_API_KEY` apenas no servidor do ambiente escolhido e publique novamente.
-Confira os [limites da conta](https://console.groq.com/docs/rate-limits). A opção começa
-desmarcada. Se ativada, a mensagem enviada é interpretada pelo modelo
+Confira os [limites da conta](https://console.groq.com/docs/rate-limits). Com a chave configurada,
+o Clip usa a Groq automaticamente. A mensagem enviada é interpretada pelo modelo
 `openai/gpt-oss-20b`. O áudio é transcrito pelo `whisper-large-v3-turbo` e volta
 para o campo de texto para revisão. O limite do servidor é de 3 MB.
 Não informe senhas, cartões ou dados pessoais desnecessários.

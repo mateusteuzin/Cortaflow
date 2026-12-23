@@ -3,7 +3,7 @@
 window.ClipUI = (() => {
   const el = id => document.getElementById('clip-' + id);
   const dialog = el('window'), log = el('log'), input = el('text'), team = el('team');
-  const cloud = el('cloud'), mic = el('mic'), launch = el('launch');
+  const mic = el('mic'), launch = el('launch');
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const contains = (a,b) => Boolean(norm(b)) && (' ' + norm(a) + ' ').includes(' ' + norm(b) + ' ');
@@ -40,7 +40,7 @@ window.ClipUI = (() => {
     mic.setAttribute('aria-pressed', String(!!listening));
     mic.setAttribute('aria-label', listening ? 'Parar de ouvir' : 'Ditar mensagem');
     mic.disabled = busy;
-    for (const item of dialog.querySelectorAll('#clip-prompts button,#clip-send,#clip-team,#clip-cloud,#clip-log button')) {
+    for (const item of dialog.querySelectorAll('#clip-prompts button,#clip-send,#clip-team,#clip-log button')) {
       item.disabled = busy || !!listening;
     }
     input.readOnly = !!listening;
@@ -48,15 +48,13 @@ window.ClipUI = (() => {
   }
 
   function syncPrivacy() {
-    el('privacy').textContent = cloud.checked
-      ? 'A Groq recebe sua mensagem ou áudio. Evite dados sensíveis. Confira a transcrição antes de enviar.'
+    el('privacy').textContent = Boolean(sessionContext.clip_cloud)
+      ? 'A Groq processa texto e áudio. Evite dados sensíveis e revise a transcrição.'
       : 'Comandos locais. O ditado pode usar o serviço de voz do navegador.';
   }
 
   function enable() {
     launch.hidden = false;
-    el('cloud-label').hidden = !sessionContext.clip_cloud;
-    if (!sessionContext.clip_cloud) cloud.checked = false;
     syncPrivacy();
   }
 
@@ -190,8 +188,8 @@ window.ClipUI = (() => {
     state('Consultando…');
     say(text,true);
     try {
-      const intent = await api('/clip/interpretar',{method:'POST',body:JSON.stringify({text,cloud:cloud.checked})});
-      if (cloud.checked && !intent.cloud) say('Groq indisponível. Vou usar os comandos locais.');
+      const intent = await api('/clip/interpretar',{method:'POST',body:JSON.stringify({text,cloud:Boolean(sessionContext.clip_cloud)})});
+      if (Boolean(sessionContext.clip_cloud) && !intent.cloud) say('Groq indisponível. Vou usar os comandos locais.');
       await answer(intent,text);
     } catch (error) {
       say(error.message || 'Não consegui consultar. Tente de novo.');
@@ -228,7 +226,7 @@ window.ClipUI = (() => {
     listening = {};
     state('Ouvindo…');
     try {
-      if (!cloud.checked) {
+      if (!Boolean(sessionContext.clip_cloud)) {
         if (!speech) throw Error('Este navegador não oferece ditado. Use o microfone do teclado ou digite a mensagem.');
         const recognition = new speech();
         recognition.lang = 'pt-BR';
@@ -294,7 +292,6 @@ window.ClipUI = (() => {
   });
   window.addEventListener('pagehide', () => stop(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(true); });
-  cloud.onchange = syncPrivacy;
   mic.onclick = dictate;
   el('form').onsubmit = event => {
     event.preventDefault();

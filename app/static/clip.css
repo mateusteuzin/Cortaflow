@@ -45,8 +45,6 @@ html[data-theme=dark] #clip-window {
 #clip-window #clip-close { margin-left:auto; background:#ffffff17 }
 #clip-window #clip-context { display:flex; gap:10px; align-items:center; padding:6px 16px; border-bottom:1px solid var(--line) }
 #clip-window #clip-team { flex:1; min-width:0; height:40px; min-height:0; width:auto; border:0; padding:0 4px; font:650 14px var(--sans); color:var(--ink); background:var(--paper) }
-#clip-window #clip-cloud-label:not([hidden]) { display:flex; align-items:center; font:600 13px var(--sans); gap:6px; margin:0; cursor:pointer }
-#clip-window #clip-cloud { appearance:auto; width:17px; height:17px; min-height:0; margin:0; accent-color:#1539db }
 #clip-log { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px; scrollbar-width:thin }
 #clip-log p { width:fit-content; max-width:94%; margin:0 0 12px; padding:12px 15px; white-space:pre-line; overflow-wrap:anywhere; font:inherit; color:inherit; background:var(--soft); border-radius:4px 17px 17px }
 #clip-log p.clip-user { background:#b9fbe5; color:#0b193e; margin-left:auto; border-radius:17px 4px 17px 17px }
