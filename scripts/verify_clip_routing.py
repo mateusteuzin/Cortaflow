@@ -7,7 +7,8 @@ from app.services import clip
 def run():
     if not clip.configured():
         raise RuntimeError("Missing provider")
-    today = date.today()
+    from datetime import datetime, timezone
+    today = datetime.now(timezone(timedelta(hours=-3))).date()
     result = {}
     real = clip.urlopen
     calls = []
@@ -26,6 +27,8 @@ def run():
                     raw = (Path(__file__).parent / "fixtures" / audio).read_bytes()
                     text = clip.transcribe(raw, "audio/webm")["text"]
                 answer = clip.interpret(clip.ClipMessage(text=text, cloud=True), today)
+                if name in ("complex_text","complex_audio","simple_audio","desktop_audio","desktop_text","0"):
+                    data["sample"] = {"text": text, "intent": answer}
                 data["action"] = answer["action"]
                 data["cloud"] = answer["cloud"]
                 if answer["fallback"]:
@@ -57,10 +60,12 @@ def run():
         check("simple_audio", "", "cortes", "clip-390.webm")
         check("complex_text", "Ontem às 10h fiz um corte de cabelo no João, ele pagou em dinheiro. Registre esse corte.", "registrar", draft=True)
         check("complex_audio", "", "registrar", "clip-complex.webm", True)
+        check("desktop_audio", "", "cortes", "clip-1440.webm")
+        check("desktop_text", "Ontem às 10h fiz um corte de cabelo no João, ele pagou em dinheiro. Registre esse corte.", "registrar", draft=True)
     finally:
         clip.urlopen = real
     return result
 
 
 if __name__ == "__main__":
-    print(json.dumps(run()))
+    print(json.dumps(run(), default=str))
