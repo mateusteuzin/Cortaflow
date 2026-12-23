@@ -108,7 +108,7 @@ def local_intent(text: str, today: date) -> Intent:
         ("livres", r"\b(?:livres?|vagas?|disponivel|disponiveis|encaix\w*|cabe|sobrou)\b"),
         ("proximo", r"\bproxim[oa]\b(?! semana)"),
         ("comissao", r"\b(?:comiss\w*|repasse\w*|quanto (?:devo|pagar|tenho que pagar))\b"),
-        ("cortes", r"\b(?:quantos?|total de|numero de)\s+(?:cortes?|atendimentos?|clientes? atendidos?)\b"),
+        ("cortes", r"\b(?:quantos?|total de|numero de)\s+(?:cortes?|atendimentos?|clientes? atendidos?)\b|^(?:cortes|atendimentos)\b"),
         ("registrar", r"\b(?:registr[ae]\w*|lanc[ae]\w*|anot[ae]\w*|cortei|atendi|terminei|fiz (?:um |uma |o |a )?(?:corte|degrade|barba|sobrancelha|pezinho))\b"),
         ("financeiro", r"\b(?:fatur\w*|lucro\w*|margem|despesas?|gastos?|financeiro|receita|ganhei|vendas?|saidas?)\b"),
         ("caixa", r"\b(?:caixa|pix|cartao|dinheiro|recebi\w*|a receber|entrou|pendente\w*)\b"),
@@ -165,9 +165,41 @@ def local_intent(text: str, today: date) -> Intent:
                   service="", professional="", payment=payment)
 
 
+_SIMPLE_WORDS = set("""
+a o os as um uma de do da dos das em no na nos nas por para pra pro ao e que qual quais
+quanto quantos quantas quanto eu meu minha meus minhas nossa nosso equipe toda hoje ontem
+anteontem amanha esta esse essa este neste nessa nesta nesse semana mes passada passado
+me mostra mostre ver diga diz saber quero favor pode como esta estao tem tenho total numero
+fiz fizemos feitos realizados concluidos cortes corte atendimento atendimentos atendidos
+agenda agendamentos agendamento reservas clientes cliente proximo proxima marcado marcados
+horario horarios livre livres disponivel disponiveis vaga vagas disponiveis
+caixa dinheiro pix cartao recebido recebi pagamentos entrou receber pendente pendentes
+financeiro faturamento faturei faturamos lucro liquido despesas gastos comissao comissoes
+""".split())
+
+
+def needs_cloud(text: str, local: Intent) -> bool:
+    s = plain(text)
+    words = re.findall(r"\w+", s)
+    if not words or s.strip(" .?!") in {"oi", "ola", "ajuda", "lancar corte", "registrar corte"}:
+        return False
+    if local.action in {"ajuda", "registrar"}:
+        return True
+    if len(words) > 12 or set(words) - _SIMPLE_WORDS:
+        return True
+    if len(set(words) & {"hoje", "ontem", "anteontem", "amanha", "semana", "mes"}) > 1:
+        return True
+    return bool(re.search(r"\be\b", text.lower())) or s.count("?") > 1
+
+
 def interpret(message: ClipMessage, today: date):
+    try:
+        local = local_intent(message.text, today)
+    except ValueError as error:
+        raise HTTPException(422, "Confira a data e a hora. Exemplo: 15/04 às 14:30.") from error
     intent = None
-    if message.cloud and configured():
+    attempted = message.cloud and configured() and needs_cloud(message.text, local)
+    if attempted:
         try:
             intent = cloud_intent(message.text, today)
             date.fromisoformat(intent.day)
@@ -175,7 +207,7 @@ def interpret(message: ClipMessage, today: date):
             intent = None
     used_cloud = intent is not None
     try:
-        intent = intent or local_intent(message.text, today)
+        intent = intent or local
         start = date.fromisoformat(intent.day)
         if not 2020 <= start.year <= 2099:
             raise ValueError
@@ -188,7 +220,8 @@ def interpret(message: ClipMessage, today: date):
     elif intent.period == "mes":
         start = start.replace(day=1)
         end = (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-    return {**intent.model_dump(), "day": date.fromisoformat(intent.day), "start": start, "end": end, "cloud": used_cloud}
+    return {**intent.model_dump(), "day": date.fromisoformat(intent.day), "start": start, "end": end,
+            "cloud": used_cloud, "fallback": attempted and not used_cloud}
 
 
 AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav"}

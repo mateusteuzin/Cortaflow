@@ -49,7 +49,7 @@ window.ClipUI = (() => {
 
   function syncPrivacy() {
     el('privacy').textContent = Boolean(sessionContext.clip_cloud)
-      ? 'A Groq processa texto e áudio. Evite dados sensíveis e revise a transcrição.'
+      ? 'Perguntas simples ficam no CortaFlow. A Groq recebe o áudio e pedidos complexos. Evite dados sensíveis.'
       : 'Comandos locais. O ditado pode usar o serviço de voz do navegador.';
   }
 
@@ -189,7 +189,7 @@ window.ClipUI = (() => {
     say(text,true);
     try {
       const intent = await api('/clip/interpretar',{method:'POST',body:JSON.stringify({text,cloud:Boolean(sessionContext.clip_cloud)})});
-      if (Boolean(sessionContext.clip_cloud) && !intent.cloud) say('Groq indisponível. Vou usar os comandos locais.');
+      if (intent.fallback) say('Groq indisponível. Vou usar os comandos locais.');
       await answer(intent,text);
     } catch (error) {
       say(error.message || 'Não consegui consultar. Tente de novo.');

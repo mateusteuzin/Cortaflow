@@ -64,10 +64,21 @@ def test_opt_in_and_structured_intent(provider):
     assert "tools" not in payload and "synthetic-test-only" not in str(payload)
 
 
+def test_common_requests_skip_provider_even_with_key(provider):
+    for phrase in ("Quantos cortes eu fiz hoje?", "Qual é o próximo cliente?", "Minha agenda amanhã",
+                   "Quanto entrou no caixa hoje?", "Quanto faturei esta semana?", "Lançar corte",
+                   "Quais horários estão livres amanhã?", "Quanto recebi no Pix?", "Minha comissão do mês"):
+        result = clip.interpret(clip.ClipMessage(text=phrase, cloud=True), TODAY)
+        assert not result["cloud"] and not result["fallback"], phrase
+        assert result["action"] != "ajuda"
+    provider.assert_not_called()
+
+
 def test_fallback_on_quota_or_unrecognized_action(provider):
-    message = clip.ClipMessage(text="Quanto faturei hoje?",cloud=True)
+    message = clip.ClipMessage(text="Quanto faturei com os serviços do Rafael hoje?",cloud=True)
     provider.side_effect = URLError("offline")
-    assert not clip.interpret(message,TODAY)["cloud"]
+    assert clip.interpret(message,TODAY)["fallback"]
+    provider.assert_called_once()
     provider.side_effect = None
     provider.return_value.__enter__.return_value.read.return_value = json.dumps(
         {"choices":[{"message":{"content":'{"action":"delete_all"}'}}]}).encode()
