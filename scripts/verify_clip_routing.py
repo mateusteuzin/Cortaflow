@@ -34,7 +34,8 @@ def run():
                                        "payment":"dinheiro"}.items():
                         data[key] = clip.plain(str(answer[key])) == str(value)
                         valid &= data[key]
-                    valid &= answer["cloud"] and bool(answer["service"])
+                    data["service"] = "corte" in clip.plain(answer["service"])
+                    valid &= answer["cloud"] and data["service"]
                 else:
                     valid &= not answer["cloud"] and "completions" not in calls
                 data["ok"] = valid

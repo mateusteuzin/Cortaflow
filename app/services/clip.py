@@ -93,7 +93,12 @@ def cloud_intent(text: str, today: date) -> Intent:
         body["response_format"] = {"type": "json_object"}
         body["messages"][0]["content"] += " Siga este esquema JSON: " + json.dumps(Intent.model_json_schema())
         response = _groq("chat/completions", json.dumps(body).encode(), "application/json")
-    return Intent.model_validate_json(response["choices"][0]["message"]["content"])
+    intent = Intent.model_validate_json(response["choices"][0]["message"]["content"])
+    if intent.action == "registrar" and not intent.service:
+        match = re.search(r"\b(?:corte de cabelo|(?:corte )?degrad[eê]|barba|sobrancelha)\b", text, re.I)
+        if match:
+            intent.service = match.group()
+    return intent
 
 
 def plain(value):
