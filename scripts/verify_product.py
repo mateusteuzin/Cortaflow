@@ -425,7 +425,7 @@ def run():
                 panel_logo = "/assets/cortaflow-logo-transparent.png" if width == 768 else "/uploads/panel-logo-missing.png"
                 expected_logo = (
                     panel_logo if width == 768 else "/assets/blackbarber-mark.webp"
-                    if shop_slug == "blackbarber" else "/assets/cortaflow-icon-default.png"
+                    if shop_slug == "blackbarber" else "/icons/icon-192.png"
                 )
                 def panel_route(route):
                     path = urlparse(route.request.url).path

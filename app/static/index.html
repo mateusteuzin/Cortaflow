@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/fluxo.css?v=trial-1">
   <link rel="stylesheet" href="/clip.css?v=brief-1">
   <link rel="stylesheet" href="/access-guard.css?v=1">
+  <link rel="stylesheet" href="/panel-details.css?v=1">
 </head>
 <body data-product="panel">
   <section id="login" class="auth-screen hidden">
@@ -113,7 +114,7 @@
       <img class="fluxo-wordmark" src="/assets/fluxo-logo.svg" width="146" height="34" alt="CortaFlow">
       <div class="sidebar-top">
         <div class="brand-lockup">
-          <span class="brand-mark"><img id="admin-shop-logo" src="/assets/cortaflow-icon-default.png" alt="" width="38" height="38"></span>
+          <span class="brand-mark"><img id="admin-shop-logo" src="/icons/icon-192.png" alt="" width="38" height="38"></span>
           <div class="brand-copy"><strong id="admin-shop-name">CORTAFLOW</strong><span>Painel de gestão</span></div>
         </div>
         <button id="menu-close" class="icon-button menu-close" type="button" aria-label="Fechar menu">×</button>
@@ -294,7 +295,7 @@
 
       <section id="caixa" class="view hidden" aria-label="Caixa">
         <header class="cash-header">
-          <div><h2>Recebimentos de serviços</h2><p id="cash-description">Acompanhe os pagamentos e as pendências da equipe.</p></div>
+          <div><h2>Movimento do caixa</h2><p id="cash-description">A data filtra os recebimentos. As pendências incluem todos os dias.</p></div>
           <div class="cash-filters">
             <label for="cash-filter-date">Dia do recebimento<input id="cash-filter-date" type="date"></label>
             <button id="cash-today" class="button button-outline" type="button">Hoje</button>
@@ -305,20 +306,20 @@
         <div id="cash-content" hidden>
           <section class="cash-summary" aria-label="Resumo dos recebimentos">
             <div class="cash-balance">
-              <time id="cash-date"></time>
-              <span>Recebido no dia</span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19M5 6v13h13"/></svg>Recebido no dia</span>
               <strong id="cash-received"></strong>
               <small id="cash-received-count"></small>
+              <time id="cash-date"></time>
             </div>
-            <dl id="cash-method-totals" class="cash-method-totals"></dl>
+            <div class="cash-breakdown"><h3>Por forma de pagamento</h3><dl id="cash-method-totals" class="cash-method-totals"></dl></div>
             <div class="cash-outstanding">
-              <div><span>Pendências atuais</span><strong id="cash-outstanding"></strong></div>
+              <div><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>A receber</span><strong id="cash-outstanding"></strong><small>Todos os dias</small></div>
               <a href="#cash-pending-title" id="cash-outstanding-count"></a>
             </div>
           </section>
           <div class="cash-ledger">
             <section aria-labelledby="cash-pending-title">
-              <h3 id="cash-pending-title" tabindex="-1">Pagamentos pendentes atuais</h3>
+              <h3 id="cash-pending-title" tabindex="-1">Pagamentos em aberto</h3>
               <ul id="cash-pending" class="cash-list"></ul>
               <p id="cash-pending-empty" class="cash-empty" hidden>Nenhum pagamento pendente.</p>
             </section>
@@ -460,7 +461,7 @@
       </section>
 
       <section id="assinatura" class="view hidden">
-        <div class="section-heading"><div><span class="eyebrow">RENOVAÇÃO E COBRANÇA</span><h2>Minha assinatura</h2><p>Renove seu acesso, altere o plano e gerencie a cobrança com segurança.</p></div></div>
+        <div class="section-heading"><div><span class="eyebrow">RENOVAÇÃO E COBRANÇA</span><h2>Seu plano</h2><p>Renove seu acesso, altere o plano e gerencie a cobrança com segurança.</p></div></div>
         <div id="subscription-loading" class="panel subscription-loading">Carregando sua assinatura...</div>
         <div id="subscription-content" class="hidden">
           <section class="subscription-summary">
@@ -558,15 +559,15 @@
             <h3>Identidade e funcionamento</h3>
             <p>As alterações abaixo afetam somente os dados da barbearia. Plano, renovação e pagamento ficam em Minha assinatura.</p>
           </div>
-          <button type="button" data-go="aparencia" class="button button-outline">Personalizar tema da agenda</button>
           <section class="booking-link-card" aria-labelledby="booking-link-title">
             <div><span class="eyebrow">AGENDA PÚBLICA</span><h3 id="booking-link-title">Link de agendamento</h3><p>Compartilhe este link para que seus clientes agendem diretamente na sua barbearia.</p></div>
+            <button type="button" data-go="aparencia" class="button button-outline">Personalizar tema da agenda</button>
             <div class="booking-link-value"><input id="booking-link-value" type="text" readonly aria-label="Link público de agendamento"><button id="copy-booking-link" class="button button-primary" type="button">Copiar link</button><a id="open-booking-link" class="button button-outline" href="#" target="_blank" rel="noopener">Abrir página</a></div>
           </section>
           <div class="account-branding">
             <div><span class="eyebrow">LOGO DA BARBEARIA</span><h3>Sua marca em destaque</h3><p>Use uma imagem quadrada ou horizontal, de preferência com fundo transparente.</p></div>
             <label class="account-logo-picker">
-              <span class="account-logo-preview"><img id="account-logo-preview" src="/assets/cortaflow-icon-default.png" alt="Prévia da logo"></span>
+              <span class="account-logo-preview"><img id="account-logo-preview" src="/icons/icon-192.png" alt="Prévia da logo"></span>
               <span><b>Escolher logo</b><small>JPG, PNG ou WebP · até 5 MB</small></span>
               <input id="account-logo-file" type="file" accept="image/jpeg,image/png,image/webp">
             </label>
@@ -599,7 +600,7 @@
           <div class="account-branding">
             <div><span class="eyebrow">FOTO PROFISSIONAL</span><h3>Sua imagem na agenda</h3><p>Use uma foto nítida e centralizada.</p></div>
             <label class="account-logo-picker">
-              <span class="account-logo-preview"><img id="barber-account-photo-preview" src="/assets/cortaflow-icon-default.png" alt="Prévia da foto"></span>
+              <span class="account-logo-preview"><img id="barber-account-photo-preview" src="/icons/icon-192.png" alt="Prévia da foto"></span>
               <span><b>Escolher foto</b><small>JPG, PNG ou WebP · até 5 MB</small></span>
               <input id="barber-account-photo-file" type="file" accept="image/jpeg,image/png,image/webp">
             </label>
@@ -674,6 +675,6 @@
   <script src="/booking-themes.js?v=1"></script>
   <script src="/clip.js?v=4"></script>
   <script src="/access-guard.js?v=1"></script>
-  <script src="/app.js?v=security-1"></script>
+  <script src="/app.js?v=details-1"></script>
 </body>
 </html>

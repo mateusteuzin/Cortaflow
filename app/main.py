@@ -1185,7 +1185,7 @@ def _save_stripe_subscription(shop_id: int, subscription, plan: str | None = Non
          bool(subscription.get("cancel_at_period_end")), active, subscription.get("id"),
          shop_id, subscription.get("id"), checkout and active))
 
-def _send_subscription_email_once(shop_id: int, plan: str | None, period_end=None):
+def _send_subscription_email_once(shop_id: int, plan: str | None, subscription, checkout):
     plan_data = STRIPE_PLANS.get(plan or "")
     if not plan_data:
         return
@@ -1194,8 +1194,12 @@ def _send_subscription_email_once(shop_id: int, plan: str | None, period_end=Non
         AND b.subscription_confirmation_email_sent_at IS NULL RETURNING u.email,u.nome""", (shop_id,))
     if not item:
         return
+    period_end = _timestamp(_subscription_period_end_value(subscription))
     sent = send_subscription_confirmation(
-        item["email"], item["nome"], plan_data["name"], plan_data["amount"], _timestamp(period_end)
+        item["email"], item["nome"], plan_data["name"], plan_data["amount"],
+        period_end.astimezone(app_timezone()) if period_end else None,
+        trial=subscription.get("status") == "trialing",
+        paid=checkout.get("payment_status") == "paid" and checkout.get("amount_total") != 0,
     )
     if not sent:
         one("""UPDATE barbearias SET subscription_confirmation_email_sent_at=NULL
@@ -1393,13 +1397,13 @@ def _process_stripe_event(stripe, event_type: str, obj) -> None:
                 _link_stripe_metadata(stripe, obj, subscription, created, metadata.get("plan", ""))
                 _send_subscription_email_once(
                     created["barbearia_id"], metadata.get("plan"),
-                    _subscription_period_end_value(subscription),
+                    subscription, obj,
                 )
         elif shop_id and subscription_id:
             subscription = stripe.Subscription.retrieve(subscription_id)
             if _save_stripe_subscription(shop_id, subscription, metadata.get("plan"), checkout=True):
                 _send_subscription_email_once(
-                    shop_id, metadata.get("plan"), _subscription_period_end_value(subscription)
+                    shop_id, metadata.get("plan"), subscription, obj
                 )
     elif event_type in {
         "checkout.session.expired",

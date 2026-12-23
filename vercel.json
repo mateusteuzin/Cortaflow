@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then python -m scripts.install_access_guard && echo '/* deployment check 022 complete */' >> app/static/access-guard.js; fi",
   "crons": [
     { "path": "/api/internal/billing/trial-emails", "schedule": "0 12 * * *" }
   ],

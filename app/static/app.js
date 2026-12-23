@@ -871,7 +871,7 @@ async function openBillingPortal(button) {
 function setShopLogo(image, profile) {
   const fallback = profile.slug === 'blackbarber'
     ? '/assets/blackbarber-mark.webp'
-    : '/assets/cortaflow-icon-default.png';
+    : '/icons/icon-192.png';
   const source = profile.logo_url || fallback;
   image.onerror = source === fallback ? null : () => {
     image.onerror = null;
@@ -1335,7 +1335,7 @@ function appointmentActions(appointment) {
 function appointmentHTML(appointment) {
   const status = appointment.status || 'agendado';
   const actions = appointmentActions(appointment);
-  return `<div class="appointment"><div class="appointment-time">${new Date(appointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="appointment-info"><b>${escapeHTML(appointment.cliente_nome)}</b><small><strong>Responsável:</strong> ${escapeHTML(appointment.barbeiro_nome || 'Equipe')} · ${escapeHTML(appointment.servico)} · ${money(appointment.preco)}</small>${appointmentPaymentTag(appointment)}</div><span class="badge status-${escapeHTML(status)}">${escapeHTML(statusLabel[status] || status)}</span><div class="appointment-actions">${actions}</div></div>`;
+  return `<div class="appointment"><div class="appointment-time">${new Date(appointment.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><div class="appointment-info"><b>${escapeHTML(appointment.cliente_nome)}</b><small>${escapeHTML(appointment.barbeiro_nome || 'Equipe')} · ${escapeHTML(appointment.servico)} · ${money(appointment.preco)}</small>${appointmentPaymentTag(appointment)}</div><span class="badge status-${escapeHTML(status)}">${escapeHTML(statusLabel[status] || status)}</span><div class="appointment-actions">${actions}</div></div>`;
 }
 
 function appointmentPaymentTag(appointment) {
@@ -2274,9 +2274,13 @@ async function loadProducts() {
   $('#product-grid').innerHTML = products.map((product) => `<article><span class="badge">${product.quantidade_estoque} em estoque</span><h3>${escapeHTML(product.nome)}</h3><strong>${money(product.preco)}</strong><p>Custo: ${money(product.custo_unitario)}</p><footer><button class="link" type="button" data-action="edit-product" data-id="${product.id}">Editar</button><button class="danger" type="button" data-action="remove-product" data-id="${product.id}">Excluir</button></footer></article>`).join('') || '<p class="empty">Nenhum produto cadastrado.</p>';
 }
 
+$('#service-grid').addEventListener('error', (event) => {
+  if (event.target.matches('.service-admin-photo img')) event.target.remove();
+}, true);
+
 async function loadServices() {
   services = await api('/servicos');
-  $('#service-grid').innerHTML = services.map((service) => `<article class="media-card"><div class="admin-card-photo service-admin-photo">${service.imagem_url ? `<img src="${escapeHTML(service.imagem_url)}" alt="${escapeHTML(service.nome)}" loading="lazy">` : '<img src="/assets/cortaflow-icon-default.png" alt="CortaFlow">'}</div><div class="admin-card-body"><span class="badge">${service.duracao_minutos} minutos</span><h3>${escapeHTML(service.nome)}</h3><p>${escapeHTML(service.descricao || 'Sem descrição')}</p><strong>${money(service.preco)}</strong><footer><button class="link" type="button" data-action="edit-service" data-id="${service.id}">Editar</button><button class="danger" type="button" data-action="remove-service" data-id="${service.id}">Desativar</button></footer></div></article>`).join('') || '<p class="empty">Cadastre o primeiro serviço oferecido pela barbearia.</p>';
+  $('#service-grid').innerHTML = services.map((service) => `<article class="media-card"><div class="admin-card-photo service-admin-photo">${service.imagem_url && service.imagem_url !== '/assets/cortaflow-icon-default.png' ? `<img src="${escapeHTML(service.imagem_url)}" alt="${escapeHTML(service.nome)}" loading="lazy">` : ''}</div><div class="admin-card-body"><span class="badge">${service.duracao_minutos} minutos</span><h3>${escapeHTML(service.nome)}</h3>${service.descricao ? `<p>${escapeHTML(service.descricao)}</p>` : ''}<strong>${money(service.preco)}</strong><footer><button class="link" type="button" data-action="edit-service" data-id="${service.id}">Editar</button><button class="danger" type="button" data-action="remove-service" data-id="${service.id}">Desativar</button></footer></div></article>`).join('') || '<p class="empty">Cadastre o primeiro serviço oferecido pela barbearia.</p>';
 }
 
 function openService(id) {
@@ -2324,7 +2328,7 @@ function applyAccessMode() {
     button.classList.toggle('hidden', barberMode && !['dashboard', 'agenda', 'caixa', 'relatorios', 'conta'].includes(button.dataset.view));
   });
   if (barberMode) {
-    $('#cash-description').textContent = 'Acompanhe os pagamentos e as pendências dos seus atendimentos.';
+    $('#cash-description').textContent = 'Seus recebimentos do dia e suas pendências de todas as datas.';
     $('#metric-revenue-label').textContent = 'MEU FATURAMENTO HOJE';
     $('#metric-revenue-note').textContent = 'somente meus serviços realizados';
     $('#metric-team-label').textContent = 'MINHA COMISSÃO HOJE';
@@ -2526,7 +2530,7 @@ function cashRow(item, pending) {
   const client = escapeHTML(item.cliente_nome || 'Cliente');
   return `<li class="cash-row">
     <div class="cash-client"><strong>${client}</strong><small>${escapeHTML(item.servico || 'Atendimento')}${item.barbeiro_nome ? ` · ${escapeHTML(item.barbeiro_nome)}` : ''}</small></div>
-    <div class="cash-row-method">${method ? `${paymentIcon(method)}<span>${paymentMethods[method]}</span>` : '<span>Em aberto</span>'}${stamp ? `<time datetime="${escapeHTML(timestamp)}">${stamp}</time>` : ''}</div>
+    <div class="cash-row-method">${method ? `${paymentIcon(method)}<span>${paymentMethods[method]}</span>` : '<span class="cash-due">Em aberto</span>'}${stamp ? `<time datetime="${escapeHTML(timestamp)}">${stamp}</time>` : ''}</div>
     <strong class="cash-row-value">${money(item.preco)}</strong>
     <button type="button" class="button button-outline cash-row-button" data-action="appointment-payment" data-id="${id}" aria-label="${action} de ${client}">${action}</button>
   </li>`;
@@ -2559,7 +2563,7 @@ async function loadCash() {
     });
     date.textContent = formattedDate[0].toLocaleUpperCase('pt-BR') + formattedDate.slice(1);
     $('#cash-received').textContent = money(result.recebido);
-    $('#cash-received-count').textContent = received.length === 1 ? '1 pagamento recebido' : `${received.length} pagamentos recebidos`;
+    $('#cash-received-count').textContent = received.length === 1 ? '1 pagamento' : `${received.length} pagamentos`;
     $('#cash-outstanding').textContent = money(result.a_receber);
     $('#cash-outstanding-count').textContent = pending.length === 1 ? 'Ver 1 pendência' : pending.length ? `Ver ${pending.length} pendências` : 'Nenhuma pendência';
     $('#cash-outstanding-count').hidden = !pending.length;

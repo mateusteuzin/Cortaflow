@@ -1,8 +1,9 @@
-const CACHE_NAME = 'cortaflow-shell-fluxo-3';
+const CACHE_NAME = 'cortaflow-shell-fluxo-4';
 const APP_SHELL = [
   '/painel',
   '/styles.css',
-  '/app.js',
+  '/app.js?v=details-1',
+  '/panel-details.css?v=1',
   '/booking-themes.js?v=1',
   '/fluxo.css?v=1',
   '/assets/fluxo-logo.svg',

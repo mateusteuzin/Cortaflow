@@ -33,6 +33,30 @@ def notification_item(phone="(11) 99999-8888"):
 
 
 class OwnerEmailNotificationTests(unittest.TestCase):
+    @patch("app.services.email._send_transactional_email")
+    def test_trial_and_free_activation_do_not_claim_payment(self, send):
+        for trial, label in ((True, "Teste grátis ativado"), (False, "Assinatura ativada")):
+            send_subscription_confirmation("owner@example.test", "Ana", "Essencial", 2990,
+                                           datetime(2026, 8, 23), trial=trial, paid=False)
+            message = send.call_args.kwargs
+            self.assertIn(label, message["subject"])
+            for key in ("html", "text"):
+                self.assertNotIn("pagamento confirmado", message[key].lower())
+                self.assertIn("Fim do teste" if trial else "Próxima renovação", message[key])
+                self.assertIn("23/08/2026", message[key])
+
+    def test_booking_emails_show_local_values_and_keep_notes_private(self):
+        item = dict(notification_item(), observacoes="Preferência da equipe")
+        client = _email_html(item)
+        staff = _barber_notification_html(item, "reagendado")
+        self.assertNotIn(item["observacoes"], client)
+        self.assertIn(item["observacoes"], staff)
+        for html in (client, staff, _owner_email_html(item)):
+            self.assertIn("14:30", html)
+            self.assertIn("R$ 50,00", html)
+            self.assertIn("#1539db", html)
+            self.assertNotIn("#e6cf38", html)
+
     def test_booking_templates_share_responsive_white_table_layout(self):
         item = notification_item()
         for html in (_email_html(item), _owner_email_html(item),
@@ -86,7 +110,9 @@ class OwnerEmailNotificationTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", payload["html"])
         self.assertIn('<meta name="viewport"', payload["html"])
         self.assertIn("@media only screen and (max-width: 640px)", payload["html"])
-        self.assertIn("Sua conta só será ativada depois da confirmação do pagamento.", payload["text"])
+        for body in (payload["text"], payload["html"]):
+            self.assertIn("A confirmação do e-mail não gera cobrança.", body)
+            self.assertNotIn("só será ativada depois da confirmação do pagamento", body)
         for marker in ("Ã", "Â", "â€"):
             self.assertNotIn(marker, payload["html"])
             self.assertNotIn(marker, payload["text"])
