@@ -94,10 +94,12 @@ def verify(browser, live, width):
         requests.clear()
         page.goto(origin + "/painel?acao=cadastrar-cartao", wait_until="commit")
         if not signed_in:
-            page.locator("#login-form #email").fill("owner@example.test")
-            page.locator("#login-form #password").fill("synthetic-only")
+            # Wait for the landing modal, not the transient form in the panel shell.
+            login = page.locator("#auth-modal #login-form")
+            login.locator("#email").fill("owner@example.test")
+            login.locator("#password").fill("synthetic-only")
             assert not requests
-            page.locator('#login-form [type="submit"]').click()
+            login.locator('[type="submit"]').click()
         page.wait_for_url("https://stripe.test/card")
         expected = [] if signed_in else [("POST", "/api/auth/login", "")]
         assert requests == expected + [("POST", "/api/billing/portal", "update_card=true")], requests
