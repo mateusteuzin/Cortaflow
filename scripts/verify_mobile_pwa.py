@@ -82,7 +82,13 @@ def check(browser, iphone, panel, barber=False):
         if not barber:
             page.evaluate('''()=>{appointmentCache.set(100,{cliente_nome:"Rafael Lima",servico:"Degradê",preco:55});
                 concludeAppointment(100)}''')
-            page.locator('#modal .payment-option').first.click()
+            options=page.locator('#modal .payment-option')
+            assert page.locator('#modal .payment-summary').get_attribute('data-initials')=='RL'
+            assert not page.locator('#modal input:checked').count()
+            rows=[option.bounding_box() for option in options.all()]
+            assert len(rows)==4 and all(a['y']+a['height']<=b['y'] for a,b in zip(rows,rows[1:]))
+            options.filter(has_text='Dinheiro').click()
+            assert 'Dinheiro' in page.inner_text('#payment-destination')
             assert page.locator('#modal .payment-check:visible').count()==1
             assert page.locator('#modal').evaluate('el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight')
             page.screenshot(path=str(ART/(label+'-payment.png')))

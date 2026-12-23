@@ -79,29 +79,61 @@
 #modal:has(#payment-destination) #modal-title { font-size:clamp(18px,5vw,21px); letter-spacing:-.03em }
 #modal:has(#payment-destination) :is(.eyebrow,#modal-error:empty) { display:none }
 #modal #modal-fields:has(#payment-destination) { display:grid; gap:16px; min-width:0 }
-#modal #modal-fields:has(#payment-destination) .payment-summary {
-  margin:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
-  padding:14px; gap:10px; border:none; background:#1539db; border-radius:14px;
+
+#modal:has(#payment-destination) #modal-close {
+  border:0; border-radius:50%; width:34px; height:34px;
+  color:var(--ws-muted); background:var(--ws-subtle); font-weight:400;
 }
-#modal #modal-fields:has(#payment-destination) .payment-summary :is(span,small) { color:#e0eaff; font-size:13px }
-#modal #modal-fields:has(#payment-destination) .payment-summary-client span { display:none }
-#modal #modal-fields:has(#payment-destination) .payment-summary strong { color:white; font-size:16px }
-#modal #modal-fields:has(#payment-destination) .payment-summary-amount strong { color:#b9fbe5; font-size:clamp(18px,5.5vw,23px) }
+#modal #modal-fields:has(#payment-destination) .payment-summary {
+  margin:4px 0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  padding:0 0 20px; gap:11px; background:transparent; border:0; border-radius:0;
+  border-bottom:1px solid var(--ws-border);
+}
+#modal:has(#payment-destination) .payment-summary::before {
+  content:attr(data-initials); display:grid; place-items:center; border-radius:50%;
+  width:44px; height:44px; font-size:15px; font-weight:750; color:#1539db; background:#eaf0ff;
+}
+#modal:has(#payment-destination) .payment-summary span { display:none }
+#modal:has(#payment-destination) .payment-summary small { font-size:13px }
+#modal:has(#payment-destination) .payment-summary-client strong { font-size:16px }
+#modal:has(#payment-destination) .payment-summary-amount strong { font-size:clamp(18px,5.5vw,22px); letter-spacing:-.04em }
 #modal #modal-fields:has(#payment-destination) .payment-methods { margin:0 }
 #modal #modal-fields:has(#payment-destination) legend { padding:0; margin:0; color:var(--ws-heading) }
-#modal #modal-fields:has(#payment-destination) .payment-options { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 0 }
+#modal #modal-fields:has(#payment-destination) .payment-options { grid-template-columns:1fr; gap:8px; margin:12px 0 0 }
 #modal #modal-fields:has(#payment-destination) .payment-option { margin:0; display:grid; min-width:0 }
 #modal #modal-fields:has(#payment-destination) .payment-tile {
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
-  min-height:88px; padding:12px 2px 9px; font-size:14px; color:var(--ws-heading); border-radius:13px;
+  display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:11px;
+  min-height:54px; padding:9px 44px 9px 14px; font-size:15px; color:var(--ws-heading); border-radius:13px;
 }
-#modal #modal-fields:has(#payment-destination) .payment-option-pending { grid-column:1/-1 }
-#modal #modal-fields:has(#payment-destination) .payment-option-pending .payment-tile {
-  flex-direction:row; justify-content:flex-start; padding:10px 34px 10px 12px; gap:10px; min-height:62px;
+#modal:has(#payment-destination) .payment-tile strong { font-weight:650; color:inherit }
+#modal:has(#payment-destination) .payment-tile small { margin:0; color:var(--ws-muted); font-size:13px }
+#modal:has(#payment-destination) .payment-icon { background:transparent; width:24px; height:24px; flex:none; color:var(--ws-muted) }
+#modal:has(#payment-destination) .payment-icon svg { width:24px; height:24px; stroke:currentColor }
+#modal:has(#payment-destination) .payment-icon img { filter:brightness(0) saturate(100%) invert(34%) sepia(10%) saturate(1400%) hue-rotate(180deg) }
+#modal #modal-fields:has(#payment-destination) input:checked + .payment-tile {
+  color:#163fde; border-color:#163fde; background:#f0f5ff; box-shadow:inset 0 0 0 .5px #163fde;
 }
-#modal #modal-fields:has(#payment-destination) .payment-option-pending small { margin:0; color:var(--ws-muted) }
-#modal:has(#payment-destination) .payment-check { top:4px; right:4px; transform:none; width:17px; height:17px; border-radius:50%; background:#1539db }
-#modal:has(#payment-destination) .payment-option-pending .payment-check { top:50%; right:12px; transform:translateY(-50%) }
+#modal:has(#payment-destination) input:checked + .payment-tile .payment-icon { color:inherit }
+#modal:has(#payment-destination) input:checked + .payment-tile img { filter:brightness(0) saturate(100%) invert(20%) sepia(95%) saturate(4012%) hue-rotate(231deg) }
+#modal:has(#payment-destination) .payment-check,
+#modal:has(#payment-destination) input:not(:checked) + .payment-tile::after {
+  position:absolute; top:50%; right:14px; transform:translateY(-50%); width:18px; height:18px;
+  border-radius:50%; background:#163fde;
+}
+#modal:has(#payment-destination) input:not(:checked) + .payment-tile::after {
+  content:''; box-sizing:border-box; border:1px solid #bcc8d9; background:transparent;
+}
 #modal #payment-destination { margin:0; font-size:13px; line-height:1.4; color:var(--ws-muted); text-align:center }
-#modal:has(#payment-destination) #modal-submit { width:100%; margin:0; padding:12px; min-height:48px; border:none; background:#1539db; color:white; border-radius:12px }
+#modal:has(#payment-destination) #modal-submit { width:100%; margin:0; padding:12px; min-height:52px; border:none; background:#163fde; color:white; border-radius:14px }
+#modal:has(#payment-destination) #modal-submit::before { content:''; display:inline-block; width:14px; height:8px; border:solid currentColor; border-width:0 0 2px 2px; transform:translateY(-2px) rotate(-45deg); margin-right:6px }
 #modal:has(#payment-destination) #modal-submit:hover { background:#102ba8 }
+html[data-theme=dark] #modal:has(#payment-destination) input:not(:checked) + .payment-tile img { filter:brightness(0) invert(1) }
+@media(max-width:350px) {
+  #modal:has(#payment-destination) .payment-summary::before { display:none }
+  #modal #modal-fields:has(#payment-destination) .payment-summary { grid-template-columns:minmax(0,1fr) auto }
+}
+#modal:has(.payment-option input:checked) #payment-destination::before {
+  content:''; display:inline-block; width:16px; height:16px; margin-right:6px; vertical-align:-3px;
+  background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 7h18v13H3zM3 7V5l14-3v5M21 12h-6v4h6'/%3E%3C/svg%3E") center/contain no-repeat;
+}

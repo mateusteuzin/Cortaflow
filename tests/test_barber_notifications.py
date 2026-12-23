@@ -129,7 +129,7 @@ class PwaAssetsTests(unittest.TestCase):
         for icon in manifest["icons"]:
             self.assertTrue((self.static / icon["src"].lstrip("/")).is_file())
         worker = (self.static / "sw.js").read_text("utf-8")
-        self.assertIn("cortaflow-shell-mobile-1", worker)
+        self.assertIn("cortaflow-shell-mobile-2", worker)
         self.assertIn("/panel-details.css?v=1", worker)
         self.assertIn("event.request.headers.has('range')", worker)
         self.assertIn("url.pathname.startsWith('/api/')", worker)

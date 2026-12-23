@@ -2079,7 +2079,7 @@ function paymentOptions({ allowPending = false, current } = {}) {
       <input type="radio" name="forma_pagamento" value="pendente" required>
       <span class="payment-tile">
         <span class="payment-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
-        <span><strong>Ainda não pagou</strong><small>O valor fica em A receber.</small></span>
+        <span><strong>Ainda não pagou</strong><small>Manter em A receber</small></span>
         <span class="payment-check" aria-hidden="true"></span>
       </span>
     </label>` : '';
@@ -2087,7 +2087,9 @@ function paymentOptions({ allowPending = false, current } = {}) {
 }
 
 function paymentSummary(appointment) {
-  return `<div class="payment-summary">
+  const initials = (appointment.cliente_nome || '').trim().split(/\s+/).slice(0, 2)
+    .map(part => Array.from(part)[0]).join('').toUpperCase();
+  return `<div class="payment-summary" data-initials="${escapeHTML(initials)}">
     <div class="payment-summary-client"><span>Atendimento</span><strong>${escapeHTML(appointment.cliente_nome)}</strong><small>${escapeHTML(appointment.servico)}</small></div>
     <div class="payment-summary-amount"><span>Valor do serviço</span><strong>${money(appointment.preco)}</strong></div>
   </div>`;
